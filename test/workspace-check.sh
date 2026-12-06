@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks a student workspace (such as T1D1-workspace's D1a.2 branch) against
-# the image: every lab builds, and no text file is stored with CRLF line
-# endings.
+# the image: no text file is stored with CRLF line endings, the dev container
+# and VS Code files are consistent with the image and myrio, and every lab
+# builds.
 #
 # usage: test/workspace-check.sh WORKSPACE
 #
@@ -33,6 +34,18 @@ fi
 for f in C_Support/MyRio.c C_Support/MyRio.h T1/T1.h T1/lib/libT1.a; do
   if [ -f "$ws/$f" ]; then ok "$f"; else bad "$f is missing"; fi
 done
+
+# Dev container and VS Code files, then the image paths they name.
+config=$(python3 "$here/test/workspace-check/config.py" "$ws") || failed=1
+echo "$config" | grep -v '^image-path ' | grep .
+paths=$(echo "$config" | sed -n 's/^image-path //p')
+if [ -n "$paths" ]; then
+  # shellcheck disable=SC2086
+  missing=$(docker run --rm "$image" sh -c 'for p; do [ -e "$p" ] || echo "$p"; done' sh $paths)
+  for p in $paths; do
+    case " $(echo $missing) " in *" $p "*) bad "$p (named in .vscode) is missing in the image" ;; *) ok "$p is in the image" ;; esac
+  done
+fi
 
 # Build every lab in the image.
 # macOS tar would add extended attributes and ._ files, which GNU tar warns about.
