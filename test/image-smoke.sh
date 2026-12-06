@@ -21,5 +21,9 @@ check "user is UID 1000"            bash -c '[ "$(id -u)" = 1000 ]'
 check "sudo needs no password"      sudo -n true
 check "socat is installed"          socat -V
 check "ip is installed"             ip -V
+check "cross compiler builds for the board" bash -c 'echo "int main(void){return 0;}" > /tmp/b.c && arm-linux-gnueabi-gcc --sysroot=/opt/nilrt-sysroot -o /tmp/b /tmp/b.c && readelf -h /tmp/b | grep -q "Machine:.*ARM"'
+check "sandbox rules are installed" test -f /opt/d1a/make/sandbox.mk
+check "native compiler builds a program that runs" bash -c 'echo "int main(void){return 7;}" > /tmp/n.c && gcc -o /tmp/n /tmp/n.c; /tmp/n; [ $? = 7 ]'
+check "gdbserver for sandboxes is installed" gdbserver --version
 exit $failed
 CHECKS

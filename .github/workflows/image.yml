@@ -65,7 +65,8 @@ jobs:
             type=match,pattern=^D1a\.(\d+\.\d+)$,group=1
             type=match,pattern=^D1a\.(\d+)\.\d+$,group=1
             type=match,pattern=^D1a\.(\d+\.\d+-.+)$,group=1
-      - uses: docker/build-push-action@v7
+      - id: push
+        uses: docker/build-push-action@v7
         with:
           context: image
           platforms: linux/amd64,linux/arm64
@@ -75,3 +76,13 @@ jobs:
           build-args: D1A_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # The published image is a separate build from the tested one: check
+      # each platform of what was pushed (arm64 under QEMU).
+      - name: Smoke-test the published image
+        env:
+          IMAGE: ghcr.io/rtc-book/d1a@${{ steps.push.outputs.digest }}
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            echo "== $platform"
+            DOCKER_DEFAULT_PLATFORM=$platform test/image-smoke.sh "$IMAGE" || exit 1
+          done
