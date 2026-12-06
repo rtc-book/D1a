@@ -23,7 +23,7 @@
   "main": "./dist/extension.js",
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --external:usb --outfile=dist/extension.js",
-    "test": "tsc -p . && node --test \"out/test/**/*.test.js\""
+    "test": "tsc -p . && node --test --test-force-exit --test-timeout=30000 \"out/test/**/*.test.js\""
   },
   "dependencies": {
     "usb": "3.3.1"
