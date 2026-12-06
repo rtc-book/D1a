@@ -153,8 +153,9 @@ copy() {
   check_login
   local to=$dir/$name
   echo "myrio: copying $name to $host:$to"
-  # Older tools put each program straight in $dir, so a file there with the
-  # lab's name is an old program: the lab's folder replaces it.
+  # Test builds before D1a.2 put each program straight in $dir, so a file
+  # there with the lab's name is an old program: the lab's folder replaces it.
+  # D1a.1 (Eclipse) puts its programs in /home/admin, outside $dir.
   # Write to a temporary name, then rename, so a running copy doesn't block it.
   on_board "{ [ -d $to ] || rm -f $to; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
