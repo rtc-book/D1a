@@ -16,7 +16,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 - [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
 - [ ] In `docs/setup.md`, change `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
 - [ ] If the workspace's `main` branch becomes D1a.2, change the clone command and the zip link in `docs/setup.md`, and the guide link in the workspace's `README.md`.
-- [ ] In `extension/package.json`, the version is `2.0.0` (the publish job requires `2.0.x` for the tag `D1a.2.0`).
+- [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`) and higher than the version on the Marketplace, which never takes a version twice.
 
 ## Release
 
