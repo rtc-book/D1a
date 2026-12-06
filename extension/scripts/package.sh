@@ -26,7 +26,7 @@ out=$here/d1a-link-$target-$version.vsix
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp -R package.json package-lock.json README.md CHANGELOG.md .vscodeignore dist "$stage/"
+cp -R package.json package-lock.json README.md CHANGELOG.md .vscodeignore dist images "$stage/"
 cp ../LICENSE "$stage/"
 (cd "$stage" && npm ci --silent --omit=dev --os="$os" --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund)
 

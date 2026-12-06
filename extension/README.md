@@ -36,3 +36,7 @@ Tested on macOS on Apple Silicon. Packages for macOS on Intel, Windows (x64 and 
 
 - `d1aLink.enabled`: connect the board when a D1a container window opens. Default `true`.
 - `d1aLink.listenAddresses`: where to listen for the container, on UDP port 3922. The default is 127.0.0.1, plus docker0's address on Linux.
+
+## Icon
+
+The icon is from Wassily Kandinsky's *Circles in a Circle* (1923), which is in the public domain.
