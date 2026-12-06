@@ -43,10 +43,12 @@ LABEL org.opencontainers.image.title="D1a" \
       org.opencontainers.image.version="$D1A_VERSION"
 
 ARG DEBIAN_FRONTEND=noninteractive
-# socat, iproute2 and sudo are for the USB link (myrio0).
+# socat, iproute2 and sudo are for the USB link (myrio0). gcc, libc6-dev and
+# gdbserver are for sandbox programs, which run here (make/sandbox.mk).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gcc-arm-linux-gnueabi gdb-multiarch make binutils \
+      gcc libc6-dev gdbserver \
       openssh-client ca-certificates curl git less \
       socat iproute2 sudo \
  && rm -rf /var/lib/apt/lists/*

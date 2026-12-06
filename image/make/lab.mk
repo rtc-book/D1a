@@ -11,7 +11,7 @@ D1A_WORKSPACE ?= $(abspath ..)
 ROOT    := $(abspath $(D1A_WORKSPACE))
 # Headers that fix up the case of NI's includes (see ../include/myRIO.h).
 D1A_INCLUDE := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../include)
-NAME    ?= $(notdir $(CURDIR))
+NAME    := $(notdir $(CURDIR))
 SYSROOT ?= $(or $(MYRIO_SYSROOT),/opt/nilrt-sysroot)
 CROSS   ?= arm-linux-gnueabi-
 CC      := $(CROSS)gcc
@@ -40,8 +40,12 @@ build/C_Support/%.o: $(ROOT)/C_Support/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -w -MMD -MP -c -o $@ $<
 
-.PHONY: clean
+.PHONY: clean d1a-target
 clean:
 	rm -rf build
+
+# Where the program runs, for myrio: on the board.
+d1a-target:
+	@echo myrio
 
 -include $(OBJ:.o=.d)

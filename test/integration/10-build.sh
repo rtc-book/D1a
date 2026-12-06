@@ -53,3 +53,10 @@ assert_file hello-world/build/hello-world "make in a lab folder builds without D
 mkdir -p /tmp/case && cp -R /workspaces/w/. /tmp/case/ && rm -rf /tmp/case/hello-world/build
 out=$(D1A_WORKSPACE=/tmp/case myrio build /tmp/case/hello-world 2>&1)
 assert_file /tmp/case/hello-world/build/hello-world "builds on a case-sensitive file system"
+
+rm -rf hello-world/build
+out=$(NAME=other myrio build hello-world 2>&1)
+assert_file hello-world/build/hello-world "NAME in the environment doesn't rename the program"
+
+out=$(myrio build sandbox 2>&1)
+assert_contains "$(file sandbox/build/sandbox 2>&1; readelf -h sandbox/build/sandbox 2>&1)" "$(case $(uname -m) in x86_64) echo X86-64;; aarch64) echo AArch64;; esac)" "a sandbox is built for this computer's processor"

@@ -17,6 +17,8 @@
 #                 automatically when the board's address is 172.22.11.2)
 #
 # PATH is any file or folder inside a lab folder (default: current folder).
+# A sandbox, a folder whose Makefile includes sandbox.mk, runs and debugs on
+# this computer instead, without the board.
 #
 # Settings, from the environment (VS Code's tasks set them from settings.json):
 #   MYRIO_HOST      board address        default 172.22.11.2 (USB)
@@ -149,11 +151,55 @@ copy() {
   # Write to a temporary name, then rename, so a running copy doesn't block it.
   on_board "{ [ -d $to ] || rm -f $to; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
+  record_current "$1" myrio
+}
+
+# record_current MODE WHERE: the session that's starting, for VS Code's
+# debugger (build/current), stop and fetch. Sets previous, the last lab.
+record_current() {
   previous=$(current_name)
   mkdir -p "$(dirname "$current")"
   ln -sfn "$lab/build/$name" "$current"
   echo "$lab" > "$current.lab"
   echo "$1" > "$current.mode"
+  echo "$2" > "$current.where"
+}
+
+# Where the lab's program runs: myrio (lab.mk) or computer (sandbox.mk).
+where_runs() {
+  make -s --no-print-directory -C "$lab" d1a-target 2>/dev/null || echo myrio
+}
+
+# A sandbox's program, or gdbserver for it, runs here as a child of myrio,
+# whose process ID is in build/current.pid while it runs. Ctrl-C reaches the
+# program; myrio waits for it (trap :) and says how it ended.
+# here COMMAND...: run COMMAND in the lab folder; sets status. Bash's own
+# report of a crash ("line N: ... Segmentation fault") goes to /dev/null;
+# the program keeps myrio's standard error (3), and say_ended names the crash.
+here() {
+  status=0
+  trap : INT TERM
+  exec 3>&2
+  { (echo "$BASHPID" > "$current.pid"; cd "$lab" && exec "$@" 2>&3 3>&-) || status=$?; } 2>/dev/null
+  exec 3>&-
+  trap - INT TERM
+  rm -f "$current.pid"
+}
+
+# stop_here: stop the sandbox session that's running, if any: SIGTERM, then
+# SIGKILL after 2.5 seconds, as on the board. gdbserver ends the program it
+# started when it exits.
+stop_here() {
+  local pid i
+  pid=$(cat "$current.pid" 2>/dev/null) || return 0
+  if [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; then
+    for i in $(seq 25); do
+      kill -0 "$pid" 2>/dev/null || break
+      [ "$i" = 13 ] && kill -KILL "$pid" 2>/dev/null
+      sleep 0.2
+    done
+  fi
+  rm -f "$current.pid"
 }
 
 # The name of the last lab run or debugged, from build/current.lab.
@@ -332,7 +378,15 @@ case $cmd in
   # ignores Ctrl-C and myrio stop (trap :), and the program keeps their
   # default actions.
   run)
-    build "${1:-.}"; copy run; stop_on_board $previous $name
+    build "${1:-.}"
+    if [ "$(where_runs)" = computer ]; then
+      stop_here; record_current run computer
+      echo "myrio: running $name on this computer (Ctrl-C stops it)"
+      here "./build/$name"
+      say_ended "$name" $status
+      exit $status
+    fi
+    copy run; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
     status=0
     on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && ./$name; exit \$?" || status=$?
@@ -342,7 +396,18 @@ case $cmd in
     exit $status
     ;;
   debug)
-    build "${1:-.}"; copy debug; stop_on_board $previous $name
+    build "${1:-.}"
+    if [ "$(where_runs)" = computer ]; then
+      stop_here; record_current debug computer
+      echo "myrio: starting gdbserver on port $gdb_port"
+      # Docker doesn't let gdbserver turn off address randomization; don't try.
+      here gdbserver --no-disable-randomization "127.0.0.1:$gdb_port" "./build/$name"
+      case $status in
+        130|137|143) echo "myrio: debugging stopped"; exit 0 ;;
+      esac
+      exit $status
+    fi
+    copy debug; stop_on_board $previous $name
     gdbserver=$(board_gdbserver)
     echo "myrio: starting gdbserver on port $gdb_port"
     status=0
@@ -357,6 +422,7 @@ case $cmd in
     if [ "${1:-}" = --debug ] && [ "$(cat "$current.mode" 2>/dev/null)" != debug ]; then
       exit 0   # the last session is a run, which handles its own ending
     fi
+    if [ "$(cat "$current.where" 2>/dev/null)" = computer ]; then stop_here; exit 0; fi
     check_login
     name=$(current_name)
     stop_on_board "$name"
@@ -370,6 +436,7 @@ case $cmd in
       lab=$(cat "$current.lab")
     fi
     name=$(basename "$lab")
+    [ "$(where_runs)" != computer ] || die "$name runs on this computer, so the files it writes are already in its folder."
     check_login
     remote=$dir/$name/$file
     on_board "test -f $(printf %q "$remote")" || die "$file isn't on the board in $dir/$name."
