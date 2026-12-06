@@ -6,7 +6,9 @@
 #   build  PATH   build the lab that contains PATH
 #   run    PATH   build, copy to the board and run; output appears here
 #   debug  PATH   build, copy and start gdbserver for VS Code's debugger
-#   stop          stop gdbserver and the last program on the board
+#   stop          stop gdbserver and the last program on the board, and copy
+#                 back the files it wrote
+#   fetch NAME [PATH]  copy the file NAME from the lab's folder on the board
 #   setup         let this computer log in to the board without a password
 #   ssh           open a shell on the board
 #   usb           connect to tools/myrio-usb on the host, macOS or Windows (done automatically when it's running)
@@ -187,6 +189,37 @@ stop_on_board() {
     done; true" || true
 }
 
+# Files the program writes come back to the lab folder. The board marks the
+# start of a run with .run-start, dated a second early because BusyBox's find
+# compares whole seconds.
+mark_start='{ touch -d @$(($(date +%s) - 1)) .run-start 2>/dev/null || touch .run-start; }'
+
+# Runs on the board as: sh -s FOLDER PROGRAM. Writes to standard output a tar
+# of the files in FOLDER newer than .run-start, except PROGRAM and hidden
+# files, and restarts the mark so they aren't copied again.
+copy_back_script='
+cd "$1" 2>/dev/null && [ -f .run-start ] || exit 0
+list=$(find . -maxdepth 1 -type f -newer .run-start ! -name ".*" ! -name "$2")
+touch .run-start
+[ -n "$list" ] || exit 0
+set -f
+IFS="
+"
+set -- $list
+tar cf - "$@"
+'
+
+# copy_back LAB NAME: copy what the program NAME wrote on the board into LAB.
+copy_back() {
+  local tmp
+  tmp=$(mktemp)
+  on_board "sh -s $dir/$2 $2" <<<"$copy_back_script" >"$tmp" 2>/dev/null || true
+  if [ -s "$tmp" ]; then
+    tar -xmvf "$tmp" -C "$1" | while IFS= read -r f; do echo "myrio: copied ${f#./} from the board"; done
+  fi
+  rm -f "$tmp"
+}
+
 # ssh exits with 255 when it loses the board, or can't reach it.
 lost_board() {
   die "lost the connection to the myRIO at $host. Check the USB cable. If the board restarted, wait 30 seconds and try again."
@@ -195,6 +228,7 @@ lost_board() {
 cmd=${1:-}; shift || true
 case $cmd in
   build|run|debug) use_root "${1:-.}" ;;
+  fetch) use_root "${2:-.}" ;;
   stop|setup|ssh) use_root . ;;
 esac
 case $cmd in
@@ -203,8 +237,9 @@ case $cmd in
     build "${1:-.}"; copy; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
     status=0
-    on_board_tty "cd $dir/$name && ./$name" || status=$?
+    on_board_tty "cd $dir/$name && $mark_start && ./$name" || status=$?
     [ $status -ne 255 ] || lost_board
+    copy_back "$lab" "$name"
     exit $status
     ;;
   debug)
@@ -212,11 +247,31 @@ case $cmd in
     gdbserver=$(board_gdbserver)
     echo "myrio: starting gdbserver on port $gdb_port"
     status=0
-    on_board_tty "cd $dir/$name && exec $gdbserver :$gdb_port ./$name" || status=$?
+    on_board_tty "cd $dir/$name && $mark_start && exec $gdbserver :$gdb_port ./$name" || status=$?
     [ $status -ne 255 ] || lost_board
     exit $status
     ;;
-  stop) check_login; stop_on_board "$(current_name)" ;;
+  stop)
+    check_login
+    name=$(current_name)
+    stop_on_board "$name"
+    [ -z "$name" ] || copy_back "$(cat "$current.lab")" "$name"
+    ;;
+  fetch)
+    file=${1:?usage: myrio fetch NAME [PATH]}
+    if [ -n "${2:-}" ]; then lab=$(lab_dir "$2")
+    else
+      [ -f "$current.lab" ] || die "no lab has run yet. Give the lab folder: myrio fetch $file LAB"
+      lab=$(cat "$current.lab")
+    fi
+    name=$(basename "$lab")
+    check_login
+    remote=$dir/$name/$file
+    on_board "test -f $(printf %q "$remote")" || die "$file isn't on the board in $dir/$name."
+    mkdir -p "$(dirname "$lab/$file")"
+    on_board "cat $(printf %q "$remote")" >"$lab/$file.part" && mv -f "$lab/$file.part" "$lab/$file"
+    echo "myrio: copied $file from the board"
+    ;;
   setup)
     mkdir -p "$(dirname "$key")"
     [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "myrio-devcontainer" -f "$key"

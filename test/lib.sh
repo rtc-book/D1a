@@ -37,6 +37,22 @@ on_board() {
     -o ConnectTimeout=5 -o NumberOfPasswordPrompts=1 "admin@$MYRIO_HOST" "$@"
 }
 
+# start_debug LAB LOG: myrio debug in the background, waiting for gdbserver.
+start_debug() {
+  myrio debug "$1" >"$2" 2>&1 &
+  debug_pid=$!
+  for _ in $(seq 150); do
+    grep -q "Listening on port" "$2" && return 0
+    kill -0 "$debug_pid" 2>/dev/null || return 1
+    sleep 0.2
+  done
+  return 1
+}
+# wait_gone PID SECONDS: true if PID exits within SECONDS.
+wait_gone() {
+  for _ in $(seq $(($2 * 5))); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.2; done
+  return 1
+}
 _summary() {
   local status=$?
   if [ "$status" -ne 0 ] && [ "$_failed" -eq 0 ]; then

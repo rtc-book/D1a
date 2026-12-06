@@ -1,0 +1,45 @@
+# Files a program writes on the board come back to its lab folder.
+. /test/lib.sh
+
+out=$(myrio run writes-file 2>&1)
+assert_contains "$out" "myrio: copied out.txt from the board" "run says which files it copied"
+[ "$(cat writes-file/out.txt 2>&1)" = "hello from the board" ] && pass "run copies a file the program wrote" \
+  || fail "run copies a file the program wrote" "$out"
+assert_file "writes-file/data 1.csv" "run copies a file with a space in its name"
+[ ! -e writes-file/writes-file ] && pass "the program itself isn't copied back" || fail "the program itself isn't copied back"
+[ ! -e writes-file/.run-start ] && pass "hidden files aren't copied back" || fail "hidden files aren't copied back"
+
+echo old > writes-file/out.txt
+out=$(myrio run writes-file 2>&1)
+[ "$(cat writes-file/out.txt 2>&1)" = "hello from the board" ] && pass "a second run replaces the file on the computer" \
+  || fail "a second run replaces the file on the computer" "$out"
+
+echo edited > writes-file/out.txt
+myrio stop >/dev/null 2>&1
+[ "$(cat writes-file/out.txt 2>&1)" = edited ] && pass "a file isn't copied again once it's been copied" \
+  || fail "a file isn't copied again once it's been copied"
+
+out=$(myrio run hello-world 2>&1)
+assert_not_contains "$out" "copied" "a program that writes nothing copies nothing"
+
+rm -f writes-file/out.txt "writes-file/data 1.csv"
+on_board 'rm -f /home/admin/me477/writes-file/out.txt'
+start_debug writes-file /tmp/debug.log
+timeout 60 gdb-multiarch -batch -ex "target remote $MYRIO_HOST:2345" -ex continue build/current >/tmp/gdb.log 2>&1
+out=$(myrio stop 2>&1)
+assert_contains "$out" "myrio: copied out.txt from the board" "stop after debugging copies the files"
+assert_file writes-file/out.txt "the file from the debug session is in the lab folder"
+wait_gone "$debug_pid" 10
+
+rm -f writes-file/out.txt
+out=$(myrio fetch out.txt writes-file 2>&1)
+[ "$(cat writes-file/out.txt 2>&1)" = "hello from the board" ] && pass "fetch copies a named file" \
+  || fail "fetch copies a named file" "$out"
+
+rm -f writes-file/out.txt
+out=$(myrio fetch out.txt 2>&1)
+assert_file writes-file/out.txt "fetch without a path uses the last lab run"
+
+out=$(myrio fetch missing.txt writes-file 2>&1); status=$?
+assert_contains "$out" "missing.txt isn't on the board" "fetch says when a file isn't there"
+[ $status -ne 0 ] && pass "fetch of a missing file exits non-zero" || fail "fetch of a missing file exits non-zero"
