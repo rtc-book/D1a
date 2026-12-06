@@ -27,8 +27,7 @@ out=$here/d1a-link-$target-$version.vsix
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp -R package.json package-lock.json README.md CHANGELOG.md .vscodeignore dist "$stage/"
-license=()
-if [ -f ../LICENSE ]; then cp ../LICENSE "$stage/"; else license=(--skip-license); fi
+cp ../LICENSE "$stage/"
 (cd "$stage" && npm ci --silent --omit=dev --os="$os" --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund)
 
 found=$(ls "$stage/node_modules/@node-usb")
@@ -36,5 +35,5 @@ if [ "$found" != "$native" ]; then
   echo "expected only @node-usb/$native in the package, found: $(echo $found)" >&2
   exit 1
 fi
-(cd "$stage" && "$here/node_modules/.bin/vsce" package --target "$target" --out "$out" ${license[@]+"${license[@]}"})
+(cd "$stage" && "$here/node_modules/.bin/vsce" package --target "$target" --out "$out")
 echo "$out"

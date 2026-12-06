@@ -4,6 +4,7 @@
   "description": "Connects a myRIO on USB to the D1a development container, without NI software.",
   "version": "2.0.0",
   "publisher": "rtc-book",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/rtc-book/D1a"

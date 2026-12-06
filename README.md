@@ -12,3 +12,7 @@ D1a.1, the Windows virtual machine, is release `D1a.1.6`.
 | `extension/` | The RTC Book D1a Link extension for VS Code |
 | `test/` | Image tests, a stand-in board, and integration tests |
 | `docs/` | Design, plans and setup guide |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
