@@ -96,6 +96,8 @@ if launch is not None:
             if key in c:
                 check(c[key] in labels, f"launch {name!r}: {key} {c[key]!r} is a task")
         check(c.get("program") == "${workspaceFolder}/build/current", f"launch {name!r} debugs build/current")
+        setup = [x.get("text") for x in c.get("setupCommands", [])]
+        check("handle SIGSTOP nostop noprint nopass" in setup, f"launch {name!r} ignores gdbserver's stray SIGSTOP")
         # myrio debug serves gdbserver here: a forward to the board, or a sandbox's own.
         check(c.get("miDebuggerServerAddress") == "127.0.0.1:${config:myrio.gdbPort}",
               f"launch {name!r} connects to 127.0.0.1:${{config:myrio.gdbPort}} in the container")

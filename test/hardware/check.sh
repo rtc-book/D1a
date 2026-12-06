@@ -20,23 +20,29 @@ on_board 'echo "   login shell: $0 ($(readlink /proc/$$/exe))"'
 
 # The debugger sees the exit of a program that opens the FPGA session
 # (gdbserver 8.0.1 on the board missed it about 1 run in 3).
+# As VS Code's launch configuration does, the debugger ignores a stray SIGSTOP
+# from gdbserver (about 1 session in 80); print counts them.
+sigstop=(-ex "handle SIGSTOP nostop print nopass")
 ok=0
+strays=0
 for i in $(seq 10); do
   if ! start_debug fpga-exit "/tmp/fpga-exit-$i.log"; then
     echo "   run $i: gdbserver didn't start: $(tail -n 3 "/tmp/fpga-exit-$i.log")"
     continue
   fi
-  out=$(timeout 45 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex continue build/current 2>&1)
+  out=$(timeout 45 gdb-multiarch -batch "${sigstop[@]}" -ex "target remote 127.0.0.1:2345" -ex continue build/current 2>&1)
   if grep -q "exited normally" <<<"$out"; then ok=$((ok + 1)); else echo "   run $i: $(tail -n 2 <<<"$out")"; fi
+  grep -q "signal SIGSTOP" <<<"$out" && strays=$((strays + 1))
   myrio stop >/dev/null 2>&1
   wait_gone "$debug_pid" 10 || kill "$debug_pid" 2>/dev/null
 done
+echo "   stray SIGSTOPs ignored: $strays of 10 sessions"
 [ $ok -eq 10 ] && pass "fpga-exit: the debugger sees the exit 10 of 10 times" \
   || fail "fpga-exit: the debugger sees the exit 10 of 10 times" "$ok of 10"
 
 # Stop in the middle of a session (as VS Code's Stop button does), then debug again.
 start_debug fpga-exit /tmp/stop-1.log
-timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex "break main" -ex continue \
+timeout 60 gdb-multiarch -batch "${sigstop[@]}" -ex "target remote 127.0.0.1:2345" -ex "break main" -ex continue \
   -ex "shell sleep 60" build/current >/tmp/stop-gdb.log 2>&1 &
 gdb_pid=$!
 for _ in $(seq 100); do grep -q "Breakpoint 1, main" /tmp/stop-gdb.log && break; sleep 0.2; done
@@ -46,7 +52,7 @@ myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10 && pass "stop ends a session stopped at a breakpoint" \
   || { fail "stop ends a session stopped at a breakpoint" "$(cat /tmp/stop-1.log)"; kill "$debug_pid" 2>/dev/null; }
 if start_debug fpga-exit /tmp/stop-2.log; then
-  out=$(timeout 45 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex continue build/current 2>&1)
+  out=$(timeout 45 gdb-multiarch -batch "${sigstop[@]}" -ex "target remote 127.0.0.1:2345" -ex continue build/current 2>&1)
   assert_contains "$out" "exited normally" "the next session runs to the end"
   assert_contains "$(cat /tmp/stop-2.log)" "MyRio_Open: 0" "the next session opens the FPGA"
 else
