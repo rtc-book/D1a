@@ -144,8 +144,10 @@ copy() {
   check_login
   local to=$dir/$name
   echo "myrio: copying $name to $host:$to"
+  # Older tools put each program straight in $dir, so a file there with the
+  # lab's name is an old program: the lab's folder replaces it.
   # Write to a temporary name, then rename, so a running copy doesn't block it.
-  on_board "mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
+  on_board "{ [ -d $to ] || rm -f $to; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
   previous=$(current_name)
   mkdir -p "$(dirname "$current")"

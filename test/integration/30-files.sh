@@ -43,3 +43,11 @@ assert_file writes-file/out.txt "fetch without a path uses the last lab run"
 out=$(myrio fetch missing.txt writes-file 2>&1); status=$?
 assert_contains "$out" "missing.txt isn't on the board" "fetch says when a file isn't there"
 [ $status -ne 0 ] && pass "fetch of a missing file exits non-zero" || fail "fetch of a missing file exits non-zero"
+
+# Older tools put each program straight in /home/admin/me477, so a board can
+# have a file where a lab's folder goes.
+on_board 'rm -rf /home/admin/me477/hello-world && printf old > /home/admin/me477/hello-world'
+out=$(myrio run hello-world 2>&1)
+assert_contains "$out" "Here" "run works where an older program file has the lab's name"
+on_board 'test -d /home/admin/me477/hello-world' && pass "the lab's folder replaces the older program file" \
+  || fail "the lab's folder replaces the older program file" "$out"
