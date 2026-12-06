@@ -59,6 +59,18 @@ out=$(myrio run writes-file 2>&1)
 assert_contains "$out" "myrio: copied out.txt from the board" "files the program wrote come back"
 assert_file "writes-file/data 1.csv" "a file with a space in its name comes back"
 
+# Closing the run's terminal in VS Code (SIGHUP to myrio and ssh).
+rm -f hangup/partial.txt
+setsid myrio run hangup >/tmp/hangup.log 2>&1 &
+run_pid=$!
+for _ in $(seq 150); do grep -q waiting /tmp/hangup.log && break; sleep 0.2; done
+kill -HUP -- -"$run_pid"
+wait_gone "$run_pid" 15 && pass "a run ends when its terminal closes" \
+  || { fail "a run ends when its terminal closes" "$(cat /tmp/hangup.log)"; kill "$run_pid" 2>/dev/null; }
+assert_file hangup/partial.txt "files written before the terminal closed come back"
+assert_contains "$(on_board 'killall -0 hangup 2>/dev/null && echo running || echo gone')" gone \
+  "the program on the board ends when its terminal closes"
+
 myrio run stubborn >/tmp/stubborn.log 2>&1 &
 run_pid=$!
 for _ in $(seq 150); do grep -q "ignoring SIGTERM" /tmp/stubborn.log && break; sleep 0.2; done

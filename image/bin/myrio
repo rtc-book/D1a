@@ -428,6 +428,9 @@ case $cmd in
     copy run; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
     status=0
+    # If VS Code closes the terminal (SIGHUP), ssh ends, the board's shell
+    # stops the program, and myrio copies back its files with no terminal.
+    trap 'exec >/dev/null 2>&1' HUP
     on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && ./$name; exit \$?" || status=$?
     check_lost $status
     say_ended "$name" $status

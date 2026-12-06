@@ -60,3 +60,16 @@ out=$(myrio run hello-world 2>&1)
 assert_contains "$out" "Here" "run works where an older program file has the lab's name"
 on_board 'test -d /home/admin/me477/hello-world' && pass "the lab's folder replaces the older program file" \
   || fail "the lab's folder replaces the older program file" "$out"
+
+# Closing the run's terminal in VS Code hangs up myrio and ssh (SIGHUP to
+# the process group). What the program wrote still comes back.
+rm -f hangup/partial.txt
+setsid myrio run hangup >/tmp/hangup.log 2>&1 &
+run_pid=$!
+for _ in $(seq 150); do grep -q waiting /tmp/hangup.log && break; sleep 0.2; done
+kill -HUP -- -"$run_pid"
+wait_gone "$run_pid" 15 && pass "a run ends when its terminal closes" \
+  || { fail "a run ends when its terminal closes" "$(cat /tmp/hangup.log)"; kill "$run_pid" 2>/dev/null; }
+assert_file hangup/partial.txt "files written before the terminal closed come back"
+on_board 'pidof hangup || killall -0 hangup' >/dev/null 2>&1 && fail "the program ends when its terminal closes" \
+  || pass "the program ends when its terminal closes"
