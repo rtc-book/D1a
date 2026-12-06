@@ -31,7 +31,7 @@ else
 fi
 
 # Required files.
-for f in C_Support/MyRio.c C_Support/MyRio.h T1/T1.h T1/lib/libT1.a; do
+for f in C_Support/MyRio.c C_Support/MyRio.h T1/T1.h T1/lib/libT1.a sandbox/main.c; do
   if [ -f "$ws/$f" ]; then ok "$f"; else bad "$f is missing"; fi
 done
 

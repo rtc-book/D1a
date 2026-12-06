@@ -145,6 +145,12 @@ To copy a file from the board by hand, run **Terminal** > **Run Task** > **myRIO
 
 Copy a lab folder, such as `lab0`, and give the copy a new name. The folder's name is the program's name. Use letters, digits, `-` and `_` in it. The build uses every `.c` file in the folder, along with the T1 library and NI's C support files.
 
+### Programs without the board
+
+The `sandbox` folder holds a program that runs on the computer instead of the myRIO, for trying out C without the board. Open `sandbox/main.c`, then build and run it or debug it the same way as a lab. Its output appears in the terminal panel, and files it writes go straight into the `sandbox` folder. It can't use the myRIO's libraries (`MyRio.h`, `T1.h`).
+
+To make another program like it, copy the `sandbox` folder and give the copy a new name.
+
 ### A shell on the board
 
 Run **Terminal** > **Run Task** > **myRIO: open a shell on the board**.

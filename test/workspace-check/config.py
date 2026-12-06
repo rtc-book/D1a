@@ -96,6 +96,9 @@ if launch is not None:
             if key in c:
                 check(c[key] in labels, f"launch {name!r}: {key} {c[key]!r} is a task")
         check(c.get("program") == "${workspaceFolder}/build/current", f"launch {name!r} debugs build/current")
+        # myrio debug serves gdbserver here: a forward to the board, or a sandbox's own.
+        check(c.get("miDebuggerServerAddress") == "127.0.0.1:${config:myrio.gdbPort}",
+              f"launch {name!r} connects to 127.0.0.1:${{config:myrio.gdbPort}} in the container")
         if "miDebuggerPath" in c:
             print("image-path " + c["miDebuggerPath"])
 
