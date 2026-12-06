@@ -175,7 +175,7 @@ maybe_usb_link() {
 }
 
 # The gdbserver to run on the board: the one built into the container (see
-# .devcontainer/Dockerfile), copied to the board the first time, in a folder
+# image/Dockerfile), copied to the board the first time, in a folder
 # named after its checksum. Falls back to the board's own gdbserver.
 board_gdbserver() {
   local local_gs=${MYRIO_GDBSERVER:-}

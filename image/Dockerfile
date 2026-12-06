@@ -1,11 +1,12 @@
 # D1a.2 development container for target T1a: the myRIO-1900
 # (NI Linux Real-Time, ARMv7, soft-float calling convention).
-# Builds natively on amd64 and arm64.
+# For linux/amd64 and linux/arm64. The gdbserver and sysroot stages make the
+# same ARM files for either, so they run on the build machine's own platform.
 
 # gdbserver for the board, from GDB 13.2. Linked statically, so it runs on any
 # myRIO whatever its C library. `myrio debug` copies it to the board. The board's
 # own gdbserver (8.0.1 on NI Linux Real-Time 7.0) sometimes misses a program's exit.
-FROM debian:bookworm-slim AS gdbserver
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS gdbserver
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -26,7 +27,7 @@ RUN curl -fsSL -o /tmp/gdb.tar.xz https://ftp.gnu.org/gnu/gdb/gdb-$GDB_VERSION.t
 
 # The board's C library and headers, from NI's 2017 feed (glibc 2.23). Programs
 # linked against it run on any myRIO with NI Linux Real-Time 2017 or later.
-FROM debian:bookworm-slim AS sysroot
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS sysroot
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates binutils \

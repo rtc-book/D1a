@@ -1,0 +1,75 @@
+# Tests the D1a image against the stand-in board, then publishes it to
+# ghcr.io/rtc-book/d1a: tag "edge" from branch D1a.2, and for a release tag
+# D1a.2.<minor>, image tags 2.<minor> and 2.
+name: Image
+
+on:
+  push:
+    branches: [D1a.2]
+    tags: ['D1a.2.*']
+  pull_request:
+    branches: [main, D1a.2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The stand-in board runs ARM programs under QEMU.
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm
+      - name: Build the image
+        run: docker build -t d1a:test --build-arg D1A_VERSION=test image
+      - name: Check the image's contents
+        run: test/image-smoke.sh d1a:test
+      - name: Integration tests against the stand-in board
+        run: test/run.sh
+
+  publish:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/rtc-book/d1a
+          flavor: latest=false
+          tags: |
+            type=edge,branch=D1a.2
+            type=match,pattern=^D1a\.(\d+\.\d+)$,group=1
+            type=match,pattern=^D1a\.(\d+)\.\d+$,group=1
+      - uses: docker/build-push-action@v7
+        with:
+          context: image
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: D1A_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
