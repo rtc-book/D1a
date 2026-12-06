@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a lab program and copy, run or debug it on the myRIO.
 #
-# usage: tools/myrio COMMAND [PATH]
+# usage: myrio COMMAND [PATH]
 #
 #   build  PATH   build the lab that contains PATH
 #   run    PATH   build, copy to the board and run; output appears here
@@ -27,9 +27,6 @@ gdb_port=${MYRIO_GDB_PORT:-2345}
 user=${MYRIO_USER:-admin}
 dir=${MYRIO_DIR:-/home/admin/me477}
 
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-key=$root/.myrio/id_ed25519
-current=$root/build/current   # the program VS Code's debugger loads
 
 # Every board answers at the same USB address, so host keys aren't checked.
 # ServerAlive: if the board restarts or is unplugged, ssh gives up within about
@@ -38,7 +35,31 @@ ssh_opts=(-p "$ssh_port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
           -o LogLevel=ERROR -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3)
 die() { echo "myrio: $*" >&2; exit 1; }
 
-# Log in with this computer's key if it has one (tools/myrio setup), otherwise
+# The workspace folder: D1A_WORKSPACE (set in the container), or the nearest
+# folder at or above PATH that has a .devcontainer folder.
+find_root() {
+  if [ -n "${D1A_WORKSPACE:-}" ]; then
+    (cd "$D1A_WORKSPACE" 2>/dev/null && pwd) || die "D1A_WORKSPACE is $D1A_WORKSPACE, which isn't a folder."
+    return
+  fi
+  local p=$1
+  [ -d "$p" ] || p=$(dirname "$p")
+  p=$(cd "$p" 2>/dev/null && pwd) || die "no such folder: $1"
+  while [ "$p" != / ]; do
+    [ -d "$p/.devcontainer" ] && { echo "$p"; return; }
+    p=$(dirname "$p")
+  done
+  die "can't find the workspace folder (the one with .devcontainer) above $1. Open the workspace folder in VS Code."
+}
+
+# Set root and the paths in it, from PATH (default: the current folder).
+use_root() {
+  root=$(find_root "${1:-.}")
+  key=$root/.myrio/id_ed25519
+  current=$root/build/current   # the program VS Code's debugger loads
+}
+
+# Log in with this computer's key if it has one (myrio setup), otherwise
 # with a blank password, the factory setting: /bin/true answers the password
 # prompt with nothing.
 ssh_board() {
@@ -50,15 +71,19 @@ on_board() { ssh_board "$user@$host" "$@"; }
 # Same, with a terminal on the board, so output appears line by line and Ctrl-C works.
 on_board_tty() { ssh_board -tt "$user@$host" "$@"; }
 
-# The lab folder: the nearest folder at or above PATH that has a Makefile.
+# The lab folder: the nearest folder at or above PATH, below the workspace
+# folder, that has a Makefile.
 lab_dir() {
   local p=$1
   [ -d "$p" ] || p=$(dirname "$p")
   p=$(cd "$p" 2>/dev/null && pwd) || die "no such folder: $1"
-  while [ "$p" != "$root" ] && [ "$p" != / ]; do
-    [ -f "$p/Makefile" ] && { echo "$p"; return; }
-    p=$(dirname "$p")
-  done
+  case $p/ in
+    "$root"/?*)
+      while [ "$p" != "$root" ]; do
+        [ -f "$p/Makefile" ] && { echo "$p"; return; }
+        p=$(dirname "$p")
+      done ;;
+  esac
   die "$1 isn't inside a lab folder. Open a file in a lab folder, such as lab0/main.c."
 }
 
@@ -76,7 +101,7 @@ build() {
   lab=$(lab_dir "$1")
   name=$(basename "$lab")
   echo "myrio: building $name"
-  make --no-print-directory -C "$lab"
+  make --no-print-directory -C "$lab" D1A_WORKSPACE="$root"
 }
 
 copy() {
@@ -142,6 +167,10 @@ stop_on_board() {
 }
 
 cmd=${1:-}; shift || true
+case $cmd in
+  build|run|debug) use_root "${1:-.}" ;;
+  stop|setup|ssh) use_root . ;;
+esac
 case $cmd in
   build) build "${1:-.}" ;;
   run)

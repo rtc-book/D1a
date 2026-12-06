@@ -1,11 +1,14 @@
 # Build rules shared by every lab. A lab's Makefile is one line:
 #
-#   include ../myrio.mk
+#   include /opt/d1a/make/lab.mk
 #
 # The program is built to build/<lab folder name>, from the lab's own .c files
-# plus the C Support for myRIO sources, linked with the T1 library.
+# plus the C Support for myRIO sources, linked with the T1 library. C_Support/
+# and T1/ are in the workspace folder: D1A_WORKSPACE, which myrio passes, or
+# the folder above the lab when make is run by hand.
 
-ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+D1A_WORKSPACE ?= $(abspath ..)
+ROOT    := $(abspath $(D1A_WORKSPACE))
 NAME    ?= $(notdir $(CURDIR))
 SYSROOT ?= $(or $(MYRIO_SYSROOT),/opt/nilrt-sysroot)
 CROSS   ?= arm-linux-gnueabi-
