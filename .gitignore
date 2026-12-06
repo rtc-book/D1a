@@ -3,3 +3,4 @@ build/
 .myrio/
 .superpowers/
 node_modules/
+test/.work/

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Stand-in for gdbserver: runs the ARM program under QEMU's gdb stub.
+# usage: gdbserver :PORT PROGRAM [ARGS...]
+port=${1#*:}; shift
+echo "Process $1 created (QEMU stand-in)"
+# Print gdbserver's ready line once QEMU is actually listening.
+hexport=$(printf '%04X' "$port")
+( for _ in $(seq 100); do
+    if grep -q ":$hexport 00000000:0000 0A" /proc/net/tcp 2>/dev/null ||
+       grep -q ":$hexport 00000000000000000000000000000000:0000 0A" /proc/net/tcp6 2>/dev/null; then
+      echo "Listening on port $port"; exit
+    fi
+    sleep 0.1
+  done ) &
+exec qemu-arm -L / -g "$port" "$@"

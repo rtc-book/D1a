@@ -1,0 +1,5 @@
+{
+  // Marks the root of this test workspace for myrio.
+  "name": "D1a test workspace",
+  "image": "d1a:test"
+}
