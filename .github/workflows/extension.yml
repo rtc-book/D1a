@@ -56,7 +56,9 @@ jobs:
 
   publish:
     needs: package
-    if: startsWith(github.ref, 'refs/tags/D1a.2.')
+    # Release tags only: the Marketplace takes no pre-release version numbers,
+    # so a tag such as D1a.2.0-rc.1 stops at the packages.
+    if: startsWith(github.ref, 'refs/tags/D1a.2.') && !contains(github.ref, '-')
     runs-on: ubuntu-latest
     env:
       VSCE_PAT: ${{ secrets.VSCE_PAT }}

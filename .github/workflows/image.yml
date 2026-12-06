@@ -34,6 +34,7 @@ jobs:
         run: test/image-smoke.sh d1a:test
       - name: Integration tests against the stand-in board
         run: test/run.sh
+      - run: node test/ci-tags.js
 
   publish:
     needs: test
@@ -63,6 +64,7 @@ jobs:
             type=edge,branch=D1a.2
             type=match,pattern=^D1a\.(\d+\.\d+)$,group=1
             type=match,pattern=^D1a\.(\d+)\.\d+$,group=1
+            type=match,pattern=^D1a\.(\d+\.\d+-.+)$,group=1
       - uses: docker/build-push-action@v7
         with:
           context: image
