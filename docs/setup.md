@@ -178,6 +178,11 @@ Set it back to `172.22.11.2` to use USB again.
 | `myrio: another VS Code window is connected to the board.` | Close the other VS Code window, or use it. |
 | `myrio: lost the connection to the myRIO at …` | Check the USB cable. If the board restarted, wait 30 seconds and try again. |
 | `myrio: this container has no /dev/net/tun.` | Run **Dev Containers: Rebuild Container**. |
+| `myrio: the myRIO at … asks for a password.` | Run **Terminal** > **Run Task** > **myRIO: set up board (once per computer)** and type the board's password when asked. |
+| `myrio: … crashed: Segmentation fault (signal 11).` | The program used a bad pointer or array index. Debug it (F5) to find the line. |
+| `myrio: couldn't write … in …` | The file is open in another program, such as Excel. Close it, then run **Terminal** > **Run Task** > **myRIO: copy a file from the board**. |
+| `myrio: the folder name "…" has characters the build can't use.` | Rename the lab folder as the message suggests. |
+| `myrio: the workspace folder's name "…" has characters the build can't use.` | Close the window, rename the workspace folder as the message suggests, and open it again. |
 | `myrio: … isn't on the board in …` | Check the file's name. It must be in the lab's folder on the board. |
 
 ### The link's log
