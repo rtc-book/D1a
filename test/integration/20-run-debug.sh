@@ -44,6 +44,18 @@ assert_contains "$(gdb_session)" "exited normally" "the second session runs to t
 myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10
 
+# Stop while the debugger is attached and stopped at a breakpoint.
+start_debug debug-demo /tmp/debug-bp.log
+timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex "break average" -ex continue \
+  -ex "shell sleep 60" build/current >/tmp/debug-bp-gdb.log 2>&1 &
+gdb_pid=$!
+for _ in $(seq 150); do grep -q "Breakpoint 1, average" /tmp/debug-bp-gdb.log && break; sleep 0.2; done
+assert_contains "$(cat /tmp/debug-bp-gdb.log)" "Breakpoint 1, average" "the debugger stops at a breakpoint"
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10 && pass "stop ends a session stopped at a breakpoint" \
+  || { fail "stop ends a session stopped at a breakpoint" "$(cat /tmp/debug-bp.log /tmp/debug-bp-gdb.log)"; kill "$debug_pid" 2>/dev/null; }
+kill "$gdb_pid" 2>/dev/null; wait "$gdb_pid" 2>/dev/null
+
 # A session the debugger never connects to (F5, then Stop before it attaches).
 start_debug debug-demo /tmp/debug3.log
 myrio stop >/tmp/stop.log 2>&1
