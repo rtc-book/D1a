@@ -69,8 +69,8 @@ export class Relay {
 
   /**
    * Pass frames between BOARD and the container until the board's frames end.
-   * NAME (the board's USB product name) stands for the board until its DHCP
-   * request gives its host name.
+   * NAME (from the USB product name, see boardName) stands for the board until
+   * its DHCP request gives its host name.
    */
   async attach(board: BoardPort, name: string): Promise<void> {
     this.board = board;

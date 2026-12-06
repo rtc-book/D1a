@@ -9,6 +9,16 @@ import { parseEem, wrapEem } from './eem';
 import type { UsbAccess } from './link';
 import type { BoardPort } from './relay';
 
+/**
+ * The board's name for the status bar, from its USB product name, such as
+ * "NI myRIO-1900 [SMU1]": the host name in brackets, which the board's DHCP
+ * request gives later, so the name doesn't change then.
+ */
+export function boardName(productName: string | null | undefined): string {
+  if (productName == null) return 'myRIO';
+  return /\[([^\]]+)\]\s*$/.exec(productName)?.[1] ?? productName;
+}
+
 export const NI_VENDOR = 0x3923;
 type Problem = Exclude<BoardState['kind'], 'ready' | 'none'>;
 
@@ -95,7 +105,7 @@ export class UsbBoards implements UsbAccess<USBDevice> {
   }
 
   name(device: USBDevice): string {
-    return device.productName ?? 'myRIO';
+    return boardName(device.productName);
   }
 
   async open(device: USBDevice): Promise<BoardPort> {
