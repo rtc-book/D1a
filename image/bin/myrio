@@ -203,7 +203,8 @@ start_forward() {
 stop_forward() {
   local pid
   pid=$(cat "$current.forward" 2>/dev/null) || return 0
-  if [ -n "$pid" ] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "TCP-LISTEN:$gdb_port,"; then
+  # Usually it has already ended, after its one connection.
+  if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q "TCP-LISTEN:$gdb_port,"; then
     kill "$pid" 2>/dev/null || true
   fi
   rm -f "$current.forward"

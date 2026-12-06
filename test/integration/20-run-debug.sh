@@ -34,6 +34,7 @@ assert_contains "$out" "n = 5" "debugger stops in average()"
 assert_contains "$out" "exited normally" "debugger sees the program exit"
 myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10 && pass "debug ends when the program ends" || fail "debug ends when the program ends" "$(cat /tmp/debug1.log)"
+assert_not_contains "$(cat /tmp/debug1.log)" "/opt/d1a/bin/myrio: line" "a debug session ends without errors from myrio"
 [ -z "$(ss -Hltn 'sport = :2345')" ] && pass "nothing listens on port 2345 here after a session" \
   || fail "nothing listens on port 2345 here after a session" "$(ss -ltnp)"
 
