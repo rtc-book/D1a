@@ -3,9 +3,11 @@
  * container. Runs on the computer (not in the container), because the board
  * is plugged into the computer.
  */
+import { execFile } from 'node:child_process';
 import os from 'node:os';
 import * as vscode from 'vscode';
 import { hostHasNiAddress, UsbBoards } from './board';
+import { linuxFix } from './fix';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
 import { anotherWindow, Status, statusFor, usbSupportFailed } from './status';
@@ -79,7 +81,7 @@ export function activate(context: vscode.ExtensionContext): void {
     item,
     vscode.commands.registerCommand('d1aLink.showLog', () => output.show()),
     vscode.commands.registerCommand('d1aLink.restart', () => start().catch((e) => log(`can't start the link: ${e}`))),
-    vscode.commands.registerCommand('d1aLink.fix', () => fix()),
+    vscode.commands.registerCommand('d1aLink.fix', () => fix(log, () => running?.controller.poke())),
     { dispose: () => { void stop(); } },
   );
 
@@ -109,11 +111,32 @@ async function isD1aWorkspace(): Promise<boolean> {
   return false;
 }
 
-function fix(): void {
+/** One-time setup of the board on this computer (the status bar's "needs driver" or "needs permission"). */
+function fix(log: (line: string) => void, retry: () => void): void {
+  if (process.platform === 'linux') {
+    const { command, args } = linuxFix();
+    log('setting up permission for the myRIO: pkexec writes /etc/udev/rules.d/70-rtc-book-d1a.rules');
+    execFile(command, args, (err, _stdout, stderr) => {
+      if (stderr.trim()) log(stderr.trim());
+      if (err) {
+        // pkexec exits with 126 when the password prompt is dismissed.
+        const cancelled = (err as { code?: unknown }).code === 126;
+        log(cancelled ? 'setup cancelled' : `setup failed: ${err.message}`);
+        void vscode.window.showErrorMessage(cancelled
+          ? 'Setup was cancelled.'
+          : 'Setup failed. The D1a setup guide gives a command to run in a terminal instead.');
+        return;
+      }
+      log('permission set up');
+      retry();
+      void vscode.window.showInformationMessage(
+        'The myRIO is set up on this computer. If the status bar still says "needs permission", unplug the USB cable and plug it in again.');
+    });
+    return;
+  }
   const steps: Partial<Record<NodeJS.Platform, string>> = {
     darwin: 'macOS needs nothing installed for the myRIO.',
     win32: "Windows needs the WinUSB driver for the myRIO. This version can't install it yet: see the D1a setup guide.",
-    linux: "Linux needs permission for VS Code to use the myRIO. This version can't set it up yet: see the D1a setup guide.",
   };
   void vscode.window.showInformationMessage(steps[process.platform] ?? 'Nothing to set up on this computer.');
 }

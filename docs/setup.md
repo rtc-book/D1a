@@ -106,7 +106,13 @@ This is needed once per computer. If NI's software for the myRIO is installed, t
 > [!WARNING]
 > Not yet tested.
 
-The first time you connect the board, the status bar shows `D1a: needs permission`. Run this command in a terminal on the computer (outside VS Code's container), then unplug the USB cable and plug it in again:
+The first time you connect the board, the status bar shows `D1a: needs permission`:
+
+1. Click `D1a: needs permission`.
+2. Type your password when Linux asks for it.
+3. If the status bar doesn't show the board's name within a few seconds, unplug the USB cable and plug it in again.
+
+If that doesn't work, run this command in a terminal on the computer (outside VS Code's container), then unplug the USB cable and plug it in again:
 
 ```
 echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="3923", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rtc-book-d1a.rules && sudo udevadm control --reload-rules && sudo udevadm trigger
