@@ -1,0 +1,38 @@
+{
+  "name": "d1a-link",
+  "displayName": "RTC Book D1a Link",
+  "description": "Connects a myRIO on USB to the D1a development container, without NI software.",
+  "version": "2.0.0",
+  "publisher": "rtc-book",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rtc-book/D1a"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --external:usb --outfile=dist/extension.js",
+    "test": "tsc -p . && node --test \"out/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "usb": "3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

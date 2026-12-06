@@ -1,0 +1,8 @@
+src/**
+test/**
+out/**
+scripts/**
+native/**
+tsconfig.json
+**/*.map
+**/*.ts
