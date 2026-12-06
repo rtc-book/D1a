@@ -9,7 +9,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 - [ ] The repository has a `LICENSE` file (MIT, added 2026-12-06). The Marketplace needs one.
 - [ ] The container package `ghcr.io/rtc-book/d1a` is public (done 2026-12-06).
 - [ ] In VS Code, in `sandbox/main.c` and in a lab: Cmd-Shift-B and F5; Stop then F5 at once; closing a run's terminal stops the program on the board.
-- [ ] The Marketplace publisher `rtc-book` exists, and the repository has the secret `VSCE_PAT` with a token that can publish for it.
+- [ ] The Marketplace publisher `rtc-book` exists, with a Trusted Publishing policy for the workflow. At <https://marketplace.visualstudio.com/manage>, sign in with a Microsoft account, choose **Create publisher**, and enter `rtc-book` as the ID and `RTC Book` as the name. Then open the publisher, choose **Trusted Publishing** > **Create**, and enter: policy name `Extension workflow`, repository owner `rtc-book`, repository `D1a`, workflow `extension.yml`, environment empty. No token or secret is needed.
 
 ## Names that change at the release
 
