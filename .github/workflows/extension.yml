@@ -1,0 +1,88 @@
+# Tests the RTC Book D1a Link extension and packages it for six platforms. On
+# a release tag D1a.2.<minor>, publishes the packages to the VS Code
+# Marketplace when the VSCE_PAT secret is set.
+name: Extension
+
+on:
+  push:
+    branches: [D1a.2]
+    tags: ['D1a.2.*']
+    paths: ['extension/**', '.github/workflows/extension.yml']
+  pull_request:
+    paths: ['extension/**', '.github/workflows/extension.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: extension
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [darwin-arm64, darwin-x64, win32-x64, win32-arm64, linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: scripts/package.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: d1a-link-${{ matrix.target }}
+          path: extension/*.vsix
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/D1a.2.')
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - name: Check that the extension's version matches the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          release=${TAG#D1a.}
+          case $version in
+            "$release".*) echo "extension $version for $TAG" ;;
+            *) echo "::error::extension version $version doesn't match tag $TAG (expected $release.x)"; exit 1 ;;
+          esac
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: d1a-link-*
+          merge-multiple: true
+          path: vsix
+      - name: Publish to the Marketplace
+        if: env.VSCE_PAT != ''
+        run: for f in ../vsix/*.vsix; do npx vsce publish --packagePath "$f"; done
