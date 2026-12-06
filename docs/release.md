@@ -9,7 +9,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 - [ ] The repository has a `LICENSE` file (MIT, added 2026-12-06). The Marketplace needs one.
 - [ ] The container package `ghcr.io/rtc-book/d1a` is public (done 2026-12-06).
 - [ ] In VS Code, in `sandbox/main.c` and in a lab: Cmd-Shift-B and F5; Stop then F5 at once; closing a run's terminal stops the program on the board.
-- [ ] The Marketplace publisher `rtc-book` exists, with a Trusted Publishing policy for the workflow. At <https://marketplace.visualstudio.com/manage>, sign in with a Microsoft account, choose **Create publisher**, and enter `rtc-book` as the ID and `RTC Book` as the name. Then open the publisher, choose **Trusted Publishing** > **Create**, and enter: policy name `Extension workflow`, repository owner `rtc-book`, repository `D1a`, workflow `extension.yml`, environment empty. No token or secret is needed.
+- [ ] The Marketplace publisher `rtc-book` exists, with a Trusted Publishing policy for the workflow (done 2026-12-06; version 2.0.0 was published from the branch that day). At <https://marketplace.visualstudio.com/manage>, sign in with a Microsoft account, choose **Create publisher**, and enter `rtc-book` as the ID and `RTC Book` as the name. Then open the publisher, choose **Trusted Publishing** > **Create**, and enter: policy name `Extension workflow`, repository owner `rtc-book`, repository `D1a`, workflow `extension.yml`, environment empty. No token or secret is needed.
 
 ## Names that change at the release
 
@@ -32,6 +32,6 @@ git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
 docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
-3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists version 2.0.0 for macOS, Windows and Linux.
+3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
 4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`. The guide's zip link is GitHub's archive of the workspace branch, so no zip is attached. If it should be a fixed copy instead, attach `T1D1-workspace-D1a.2.zip` made with `git archive --prefix=T1D1-workspace/ -o T1D1-workspace-D1a.2.zip D1a.2` in the workspace, and link that.
 5. Open the workspace on a computer that has never used it, following `docs/setup.md` from step 2, and run `hello-world` on the board.
