@@ -14,6 +14,9 @@ out=$(on_board 'cd /tmp && now=$(date +%s) && touch -d @$((now - 1)) .d1a-mark 2
 assert_contains "$out" backdated "touch -d @N backdates the run mark"
 out=$(on_board 'killall -0 no-such-program 2>/dev/null && echo found || echo absent' 2>&1)
 assert_contains "$out" absent "killall -0 reports a program that isn't running"
+out=$(on_board 'sleep 0.2 && echo fractional' 2>&1)
+assert_contains "$out" fractional "sleep takes fractions of a second (stop waits in 0.2 s steps)"
+on_board 'echo "   login shell: $0 ($(readlink /proc/$$/exe))"'
 
 # The debugger sees the exit of a program that opens the FPGA session
 # (gdbserver 8.0.1 on the board missed it about 1 run in 3).
@@ -62,5 +65,20 @@ for _ in $(seq 150); do grep -q "ignoring SIGTERM" /tmp/stubborn.log && break; s
 myrio stop >/dev/null 2>&1
 wait_gone "$run_pid" 10 && pass "stop ends a program that ignores SIGTERM" \
   || { fail "stop ends a program that ignores SIGTERM" "$(cat /tmp/stubborn.log)"; kill "$run_pid" 2>/dev/null; }
+
+# How a program ends: none of these is a lost board.
+out=$(myrio run crash 2>&1)
+assert_not_contains "$out" "lost the connection" "a crash isn't reported as a lost board"
+assert_contains "$out" "crashed: Segmentation fault (signal 11)" "a crash is named"
+myrio run sleeper >/tmp/int.log 2>&1 &
+run_pid=$!
+for _ in $(seq 150); do grep -q sleeping /tmp/int.log && break; sleep 0.2; done
+on_board 'killall -INT sleeper'
+wait_gone "$run_pid" 10 || kill "$run_pid" 2>/dev/null
+assert_contains "$(cat /tmp/int.log)" "myrio: sleeper stopped (Ctrl-C)" "Ctrl-C is named, not reported as a lost board"
+start_debug debug-demo /tmp/debug-stop.log
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10 || kill "$debug_pid" 2>/dev/null
+assert_not_contains "$(cat /tmp/debug-stop.log)" "lost the connection" "stopping gdbserver isn't reported as a lost board"
 
 echo "-- by hand: unplug the board during 'myrio run sleeper'; it should end within 15 s with 'lost the connection'."

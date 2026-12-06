@@ -58,6 +58,26 @@ assert_contains "$out" "done after 3 passes" "ready: run works over the link"
 out=$(myrio usb 2>&1)
 assert_contains "$out" "FAKE" "myrio usb names the board"
 
+# With myrio0 up, the extension is asked again when the board doesn't answer.
+set_state none
+start=$(date +%s)
+out=$(myrio run debug-demo 2>&1)
+elapsed=$(($(date +%s) - start))
+assert_contains "$out" "plug in the myRIO's USB cable" "link up, board unplugged: asks for the cable"
+[ $elapsed -le 8 ] && pass "link up, board unplugged: fails within 8 s" || fail "link up, board unplugged: fails within 8 s" "took $elapsed s"
+set_state busy
+out=$(myrio run debug-demo 2>&1)
+assert_contains "$out" "another VS Code window is connected to the board" "link up, busy: names the other window"
+set_state off
+out=$(myrio run debug-demo 2>&1)
+assert_contains "$out" "isn't answering" "link up, extension gone: says the extension isn't answering"
+
+# myrio setup brings up the link before it logs in.
+link_down
+set_state ready:FAKE
+out=$(SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force myrio setup 2>&1)
+assert_contains "$out" "accepts this computer's key" "setup works over the USB link"
+
 link_down
 set_state none
 out=$(myrio usb 2>&1)

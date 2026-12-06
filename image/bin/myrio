@@ -8,6 +8,8 @@
 #   debug  PATH   build, copy and start gdbserver for VS Code's debugger
 #   stop          stop gdbserver and the last program on the board, and copy
 #                 back the files it wrote
+#   stop --debug  the same, only if the last session was a debug session (VS
+#                 Code runs this when debugging ends)
 #   fetch NAME [PATH]  copy the file NAME from the lab's folder on the board
 #   setup         let this computer log in to the board without a password
 #   ssh           open a shell on the board
@@ -73,6 +75,12 @@ ssh_board() {
   SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force ssh "${ssh_opts[@]}" "${opts[@]}" "$@"
 }
 on_board() { ssh_board "$user@$host" "$@"; }
+# Whether the board answers within 3 seconds.
+board_answers() {
+  local opts=("${ssh_opts[@]}")
+  local ssh_opts=(-o ConnectTimeout=3 "${opts[@]}")
+  on_board true >/dev/null 2>&1
+}
 # Same, with a terminal on the board, so output appears line by line and Ctrl-C works.
 on_board_tty() { ssh_board -tt "$user@$host" "$@"; }
 
@@ -94,21 +102,42 @@ lab_dir() {
 
 check_login() {
   maybe_usb_link
-  on_board true 2>/dev/null && return
-  on_board true 2>&1 | sed 's/^/  /' >&2 || true
+  local out
+  out=$(on_board true 2>&1) && return
+  [ -z "$out" ] || printf '%s\n' "$out" | sed 's/^/  /' >&2
+  case $out in
+    *"Permission denied"*)
+      die "the myRIO at $host asks for a password. Run the task \"myRIO: set up board (once per computer)\" and type the board's password." ;;
+  esac
   if ip link show myrio0 >/dev/null 2>&1; then
+    # The link is up: ask the extension what's wrong.
+    [ "$host" != 172.22.11.2 ] || link_trouble "$(link_state)"
     die "can't log in to the myRIO at $host. If it was just plugged in, wait 30 seconds for it to take its USB address and try again."
   fi
   die "can't log in to the myRIO at $host. Check the USB cable. Without NI's driver, the RTC Book D1a Link extension connects the board: it shows \"D1a\" in VS Code's status bar."
 }
 
+# Folder names go into make's command lines and the board's shell commands,
+# which can't take spaces or other special characters.
+usable_name() { [[ $1 =~ ^[A-Za-z0-9._-]+$ ]]; }
+suggest_name() {
+  local s
+  s=$(printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]\{1,\}/-/g; s/^-*//; s/-*$//')
+  echo "${s:-lab}"
+}
+
 build() {
   lab=$(lab_dir "$1")
   name=$(basename "$lab")
+  [[ $root =~ ^[A-Za-z0-9._/-]+$ ]] ||
+    die "the workspace folder's name \"${root##*/}\" has characters the build can't use. Rename the folder to $(suggest_name "${root##*/}"), for example, and open it again."
+  usable_name "$name" ||
+    die "the folder name \"$name\" has characters the build can't use. Rename it to $(suggest_name "$name"), for example."
   echo "myrio: building $name"
   make --no-print-directory -C "$lab" D1A_WORKSPACE="$root"
 }
 
+# copy MODE: copy the program to the board for a run or debug session (MODE).
 # Each lab runs in its own folder on the board, $dir/<lab>, so files it writes
 # stay apart from other labs' files.
 copy() {
@@ -122,6 +151,7 @@ copy() {
   mkdir -p "$(dirname "$current")"
   ln -sfn "$lab/build/$name" "$current"
   echo "$lab" > "$current.lab"
+  echo "$1" > "$current.mode"
 }
 
 # The name of the last lab run or debugged, from build/current.lab.
@@ -161,7 +191,16 @@ link_up() {
 use_link() {
   case $1 in
     ready:*) link_up; echo "myrio: USB link is up (board ${1#ready:})" ;;
-    none) link_up; echo "myrio: plug in the myRIO's USB cable." >&2 ;;
+    none) link_up ;;   # if the board doesn't answer, check_login asks again
+    driver|permission|busy) link_trouble "$1" ;;
+  esac
+}
+
+# link_trouble STATE: stop with what to do, if STATE is a problem.
+link_trouble() {
+  case $1 in
+    "") die "the RTC Book D1a Link extension isn't answering at $link. Check that it's installed: it shows \"D1a\" in VS Code's status bar." ;;
+    none) die "plug in the myRIO's USB cable." ;;
     driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
     busy) die "another VS Code window is connected to the board. Close it, or use that window." ;;
   esac
@@ -233,17 +272,46 @@ tar cf - "$@"
 '
 
 # copy_back LAB NAME: copy what the program NAME wrote on the board into LAB.
+# The files are unpacked in a hidden folder in LAB, then each is moved into
+# place; a file that can't be replaced (on Windows, one open in Excel) is
+# named. Never fails, so the program's status stays myrio's status.
 copy_back() {
-  local tmp
-  tmp=$(mktemp)
-  on_board "sh -s $dir/$2 $2" <<<"$copy_back_script" >"$tmp" 2>/dev/null || true
-  if [ -s "$tmp" ]; then
-    tar -xmvf "$tmp" -C "$1" | while IFS= read -r f; do echo "myrio: copied ${f#./} from the board"; done
+  local tmp f n
+  tmp=$(mktemp -d "$1/.myrio-copy.XXXXXX") || return 0
+  trap 'rm -rf "$tmp"' EXIT
+  on_board "sh -s $dir/$2 $2" <<<"$copy_back_script" >"$tmp/files.tar" 2>/dev/null || true
+  if [ -s "$tmp/files.tar" ] && mkdir "$tmp/files" && tar -xmf "$tmp/files.tar" -C "$tmp/files" 2>/dev/null; then
+    for f in "$tmp/files"/*; do
+      [ -e "$f" ] || continue
+      n=${f##*/}
+      if mv -fT "$f" "$1/$n" 2>/dev/null; then
+        echo "myrio: copied $n from the board"
+      else
+        echo "myrio: couldn't write $n in $(basename "$1"). If it's open in another program, close it, then copy it with the task \"myRIO: copy a file from the board\"." >&2
+      fi
+    done
   fi
-  rm -f "$tmp"
+  rm -rf "$tmp"
+  trap - EXIT
 }
 
-# ssh exits with 255 when it loses the board, or can't reach it.
+# say_ended NAME STATUS: name how a program ended, if a signal ended it.
+# (The board's shell reports a signal N as status 128+N.)
+say_ended() {
+  local sig
+  case $2 in
+    130) echo "myrio: $1 stopped (Ctrl-C)" ;;
+    137|143) echo "myrio: $1 stopped" ;;
+    139) echo "myrio: $1 crashed: Segmentation fault (signal 11). The usual cause is a bad pointer or array index." ;;
+    *) if [ "$2" -gt 128 ] && [ "$2" -lt 160 ] && sig=$(kill -l $(($2 - 128)) 2>/dev/null); then
+         echo "myrio: $1 ended by signal $(($2 - 128)) (SIG$sig)"
+       fi ;;
+  esac
+}
+
+# ssh exits with 255 when it loses the board, or can't reach it, and also when
+# the program exits with 255 (return -1): so ask the board.
+check_lost() { [ "$1" -ne 255 ] || board_answers || lost_board; }
 lost_board() {
   die "lost the connection to the myRIO at $host. Check the USB cable. If the board restarted, wait 30 seconds and try again."
 }
@@ -256,25 +324,37 @@ case $cmd in
 esac
 case $cmd in
   build) build "${1:-.}" ;;
+  # The program isn't the last command on the board, so the board's shell
+  # waits for it and reports how it ended, signals included (exit-status);
+  # otherwise ssh would get exit-signal and exit with 255. The shell itself
+  # ignores Ctrl-C and myrio stop (trap :), and the program keeps their
+  # default actions.
   run)
-    build "${1:-.}"; copy; stop_on_board $previous $name
+    build "${1:-.}"; copy run; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
     status=0
-    on_board_tty "cd $dir/$name && $mark_start && ./$name" || status=$?
-    [ $status -ne 255 ] || lost_board
+    on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && ./$name; exit \$?" || status=$?
+    check_lost $status
+    say_ended "$name" $status
     copy_back "$lab" "$name"
     exit $status
     ;;
   debug)
-    build "${1:-.}"; copy; stop_on_board $previous $name
+    build "${1:-.}"; copy debug; stop_on_board $previous $name
     gdbserver=$(board_gdbserver)
     echo "myrio: starting gdbserver on port $gdb_port"
     status=0
-    on_board_tty "cd $dir/$name && $mark_start && exec $gdbserver :$gdb_port ./$name" || status=$?
-    [ $status -ne 255 ] || lost_board
+    on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && $gdbserver :$gdb_port ./$name; exit \$?" || status=$?
+    check_lost $status
+    case $status in
+      130|137|143) echo "myrio: debugging stopped"; exit 0 ;;
+    esac
     exit $status
     ;;
   stop)
+    if [ "${1:-}" = --debug ] && [ "$(cat "$current.mode" 2>/dev/null)" != debug ]; then
+      exit 0   # the last session is a run, which handles its own ending
+    fi
     check_login
     name=$(current_name)
     stop_on_board "$name"
@@ -292,13 +372,18 @@ case $cmd in
     remote=$dir/$name/$file
     on_board "test -f $(printf %q "$remote")" || die "$file isn't on the board in $dir/$name."
     mkdir -p "$(dirname "$lab/$file")"
-    on_board "cat $(printf %q "$remote")" >"$lab/$file.part" && mv -f "$lab/$file.part" "$lab/$file"
-    echo "myrio: copied $file from the board"
+    if on_board "cat $(printf %q "$remote")" >"$lab/$file.part" && mv -fT "$lab/$file.part" "$lab/$file" 2>/dev/null; then
+      echo "myrio: copied $file from the board"
+    else
+      rm -f "$lab/$file.part"
+      die "couldn't write $file in $name. If it's open in another program, close it and try again."
+    fi
     ;;
   setup)
+    maybe_usb_link
     mkdir -p "$(dirname "$key")"
     [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "myrio-devcontainer" -f "$key"
-    echo "myrio: installing this computer's key on $host. If asked for a password, press Enter."
+    echo "myrio: installing this computer's key on $host. If asked for the board's password, type it, or press Enter if it has none."
     ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no "$user@$host" \
       'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' \
       < "$key.pub"
@@ -314,5 +399,5 @@ case $cmd in
       *) use_link "$state" ;;
     esac
     ;;
-  *) sed -n '2,20s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n '2,/^set -euo/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

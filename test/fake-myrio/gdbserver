@@ -10,7 +10,9 @@ port=${1#*:}; shift
 echo "Process $1 created (QEMU stand-in)"
 qemu-arm -L / -g "$port" "$@" &
 child=$!
-trap 'kill -KILL $child 2>/dev/null' TERM HUP INT
+# After QEMU is gone, die from the same signal, as gdbserver does.
+got=
+for sig in TERM HUP INT; do trap "got=$sig; kill -KILL \$child 2>/dev/null" $sig; done
 # Print gdbserver's ready line once QEMU is actually listening.
 hexport=$(printf '%04X' "$port")
 for _ in $(seq 100); do
@@ -25,4 +27,5 @@ wait $child
 status=$?
 # wait returns early when a trapped signal arrives; wait again for QEMU to go.
 kill -0 $child 2>/dev/null && wait $child
+if [ -n "$got" ]; then trap - "$got"; kill -"$got" $$; fi
 exit $status
