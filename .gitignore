@@ -1,2 +1,5 @@
-*.DS_Store
-.vagrant
+.DS_Store
+build/
+.myrio/
+.superpowers/
+node_modules/

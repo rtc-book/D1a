@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Build a lab program and copy, run or debug it on the myRIO.
+#
+# usage: tools/myrio COMMAND [PATH]
+#
+#   build  PATH   build the lab that contains PATH
+#   run    PATH   build, copy to the board and run; output appears here
+#   debug  PATH   build, copy and start gdbserver for VS Code's debugger
+#   stop          stop gdbserver and the last program on the board
+#   setup         let this computer log in to the board without a password
+#   ssh           open a shell on the board
+#   usb           connect to tools/myrio-usb on the host, macOS or Windows (done automatically when it's running)
+#
+# PATH is any file or folder inside a lab folder (default: current folder).
+#
+# Settings, from the environment (VS Code's tasks set them from settings.json):
+#   MYRIO_HOST      board address        default 172.22.11.2 (USB)
+#   MYRIO_SSH_PORT  SSH port             default 22
+#   MYRIO_GDB_PORT  gdbserver port       default 2345
+#   MYRIO_USER      login                default admin
+#   MYRIO_DIR       folder on the board  default /home/admin/me477
+set -euo pipefail
+
+host=${MYRIO_HOST:-172.22.11.2}
+ssh_port=${MYRIO_SSH_PORT:-22}
+gdb_port=${MYRIO_GDB_PORT:-2345}
+user=${MYRIO_USER:-admin}
+dir=${MYRIO_DIR:-/home/admin/me477}
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+key=$root/.myrio/id_ed25519
+current=$root/build/current   # the program VS Code's debugger loads
+
+# Every board answers at the same USB address, so host keys aren't checked.
+# ServerAlive: if the board restarts or is unplugged, ssh gives up within about
+# 6 seconds, so a VS Code task waiting on it ends and can be started again.
+ssh_opts=(-p "$ssh_port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+          -o LogLevel=ERROR -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3)
+die() { echo "myrio: $*" >&2; exit 1; }
+
+# Log in with this computer's key if it has one (tools/myrio setup), otherwise
+# with a blank password, the factory setting: /bin/true answers the password
+# prompt with nothing.
+ssh_board() {
+  local opts=(-o NumberOfPasswordPrompts=1)
+  [ -f "$key" ] && opts+=(-i "$key" -o IdentitiesOnly=yes)
+  SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force ssh "${ssh_opts[@]}" "${opts[@]}" "$@"
+}
+on_board() { ssh_board "$user@$host" "$@"; }
+# Same, with a terminal on the board, so output appears line by line and Ctrl-C works.
+on_board_tty() { ssh_board -tt "$user@$host" "$@"; }
+
+# The lab folder: the nearest folder at or above PATH that has a Makefile.
+lab_dir() {
+  local p=$1
+  [ -d "$p" ] || p=$(dirname "$p")
+  p=$(cd "$p" 2>/dev/null && pwd) || die "no such folder: $1"
+  while [ "$p" != "$root" ] && [ "$p" != / ]; do
+    [ -f "$p/Makefile" ] && { echo "$p"; return; }
+    p=$(dirname "$p")
+  done
+  die "$1 isn't inside a lab folder. Open a file in a lab folder, such as lab0/main.c."
+}
+
+check_login() {
+  maybe_usb_link
+  on_board true 2>/dev/null && return
+  on_board true 2>&1 | sed 's/^/  /' >&2 || true
+  if ip link show myrio0 >/dev/null 2>&1; then
+    die "can't log in to the myRIO at $host. If it was just plugged in, wait 30 seconds for it to take its USB address and try again."
+  fi
+  die "can't log in to the myRIO at $host. Check the cable. Without NI's driver, start tools/myrio-usb on the host first."
+}
+
+build() {
+  lab=$(lab_dir "$1")
+  name=$(basename "$lab")
+  echo "myrio: building $name"
+  make --no-print-directory -C "$lab"
+}
+
+copy() {
+  check_login
+  echo "myrio: copying $name to $host:$dir"
+  # Write to a temporary name, then rename, so a running copy doesn't block it.
+  on_board "mkdir -p $dir && cat > $dir/.$name.new && chmod +x $dir/.$name.new && mv -f $dir/.$name.new $dir/$name" \
+    < "$lab/build/$name"
+  mkdir -p "$(dirname "$current")"
+  ln -sf "$lab/build/$name" "$current"
+  echo "$name" > "$root/build/current.name"
+}
+
+# macOS and Windows (without NI's driver) have no driver for the board's USB
+# network device. tools/myrio-usb.py, running on the host, passes the board's
+# Ethernet frames over UDP; socat joins them to a virtual interface here.
+usb_link() {
+  if ip link show myrio0 >/dev/null 2>&1; then echo "myrio: USB link is up"; return; fi
+  [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. Rebuild the container."
+  local port=${MYRIO_USB_PORT:-3922}
+  setsid -f sudo socat TUN:172.22.11.1/24,tun-name=myrio0,tun-type=tap,iff-no-pi,iff-up \
+    UDP:host.docker.internal:$port </dev/null >/tmp/myrio-usb.log 2>&1
+  for _ in $(seq 20); do ip link show myrio0 >/dev/null 2>&1 && break; sleep 0.1; done
+  ip link show myrio0 >/dev/null 2>&1 || { cat /tmp/myrio-usb.log >&2; die "couldn't start the USB link"; }
+  echo "myrio: USB link is up"
+}
+# Start the USB link if tools/myrio-usb is running on the host (macOS or Windows).
+maybe_usb_link() {
+  [ "$host" = 172.22.11.2 ] || return 0
+  ip link show myrio0 >/dev/null 2>&1 && return 0
+  [ -c /dev/net/tun ] && command -v socat >/dev/null || return 0
+  local reply
+  reply=$(echo 'myrio-usb?' | timeout 3 socat -t 0.5 - UDP:host.docker.internal:${MYRIO_USB_PORT:-3922} 2>/dev/null) || true
+  [ "$reply" = 'myrio-usb!' ] && usb_link
+  return 0
+}
+
+# The gdbserver to run on the board: the one built into the container (see
+# .devcontainer/Dockerfile), copied to the board the first time, in a folder
+# named after its checksum. Falls back to the board's own gdbserver.
+board_gdbserver() {
+  local local_gs=${MYRIO_GDBSERVER:-}
+  if [ -z "$local_gs" ] || [ ! -f "$local_gs" ]; then echo gdbserver; return; fi
+  local remote state
+  remote=$dir/.gdbserver/$(md5sum < "$local_gs" | cut -c1-12)/gdbserver
+  state=$(on_board "if [ -e /etc/myrio-stand-in ]; then echo stand-in; elif [ -x $remote ]; then echo ok; fi")
+  case $state in
+    stand-in) echo gdbserver ;;   # test/fake-myrio runs QEMU's debugger instead
+    ok) echo "$remote" ;;
+    *)
+      echo "myrio: copying gdbserver to the board (once)" >&2
+      on_board "mkdir -p ${remote%/*} && cat > $remote.new && chmod +x $remote.new && mv -f $remote.new $remote" < "$local_gs"
+      echo "$remote"
+      ;;
+  esac
+}
+
+stop_on_board() {
+  local names="gdbserver"
+  [ -f "$root/build/current.name" ] && names="$names $(cat "$root/build/current.name")"
+  # Wait a moment after a kill, so gdbserver's port is free again.
+  on_board "for n in $names; do (killall \$n || pkill -x \$n) 2>/dev/null && sleep 1; done; true" || true
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+  build) build "${1:-.}" ;;
+  run)
+    build "${1:-.}"; copy; stop_on_board
+    echo "myrio: running $name (Ctrl-C stops it)"
+    on_board_tty "cd $dir && ./$name"
+    ;;
+  debug)
+    build "${1:-.}"; copy; stop_on_board
+    gdbserver=$(board_gdbserver)
+    echo "myrio: starting gdbserver on port $gdb_port"
+    on_board_tty "cd $dir && exec $gdbserver :$gdb_port ./$name"
+    ;;
+  stop) check_login; stop_on_board ;;
+  setup)
+    mkdir -p "$(dirname "$key")"
+    [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "myrio-devcontainer" -f "$key"
+    echo "myrio: installing this computer's key on $host. If asked for a password, press Enter."
+    ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no "$user@$host" \
+      'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' \
+      < "$key.pub"
+    on_board true && echo "myrio: OK, $host accepts this computer's key"
+    ;;
+  ssh) check_login; on_board_tty ;;
+  usb) usb_link ;;
+  *) sed -n '2,20s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+esac

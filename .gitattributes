@@ -1,0 +1,7 @@
+# Everything here runs in the Linux container: keep LF line endings on Windows checkouts.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.a binary
+*.so binary
+*.png binary
+*.jpg binary
