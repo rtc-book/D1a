@@ -95,4 +95,8 @@ jobs:
           merge-multiple: true
           path: vsix
       - name: Publish to the Marketplace
-        run: npx vsce publish --oidc --packagePath ../vsix/*.vsix
+        # --skip-duplicate: a platform that already has this version is
+        # skipped, so a publish that stopped partway can be run again. (The
+        # first publish of 2.0.0 kept only its first platform: the others went
+        # in while the new extension was still being validated.)
+        run: npx vsce publish --oidc --skip-duplicate --packagePath ../vsix/*.vsix
