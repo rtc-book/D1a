@@ -45,7 +45,7 @@ done
 
 set_state busy
 out=$(myrio run debug-demo 2>&1); status=$?
-assert_contains "$out" "another VS Code window is connected to the board" "busy: names the other window"
+assert_contains "$out" "another program on this computer has the myRIO's USB connection open" "busy: says another program has the board"
 [ $status -ne 0 ] && pass "busy: run fails" || fail "busy: run fails" "$out"
 
 set_state ni-driver
@@ -55,7 +55,7 @@ no_link && pass "ni-driver: no link is made" || fail "ni-driver: no link is made
 
 set_state none
 out=$(myrio run debug-demo 2>&1); status=$?
-assert_contains "$out" "plug in the myRIO's USB cable" "none: asks for the cable"
+assert_contains "$out" "Check that it's powered on and its USB cable is plugged in" "none: asks for power and the cable"
 [ $status -ne 0 ] && pass "none: run fails when the board doesn't answer" || fail "none: run fails when the board doesn't answer" "$out"
 link_down
 
@@ -71,11 +71,11 @@ set_state none
 start=$(date +%s)
 out=$(myrio run debug-demo 2>&1)
 elapsed=$(($(date +%s) - start))
-assert_contains "$out" "plug in the myRIO's USB cable" "link up, board unplugged: asks for the cable"
+assert_contains "$out" "Check that it's powered on and its USB cable is plugged in" "link up, board unplugged: asks for power and the cable"
 [ $elapsed -le 8 ] && pass "link up, board unplugged: fails within 8 s" || fail "link up, board unplugged: fails within 8 s" "took $elapsed s"
 set_state busy
 out=$(myrio run debug-demo 2>&1)
-assert_contains "$out" "another VS Code window is connected to the board" "link up, busy: names the other window"
+assert_contains "$out" "another program on this computer has the myRIO's USB connection open" "link up, busy: says another program has the board"
 set_state off
 out=$(myrio run debug-demo 2>&1)
 assert_contains "$out" "isn't answering" "link up, extension gone: says the extension isn't answering"
@@ -90,3 +90,8 @@ link_down
 set_state none
 out=$(myrio usb 2>&1)
 assert_contains "$out" "USB link is up, but no myRIO is plugged in" "myrio usb says when no board is plugged in"
+
+# A board at another address (Wi-Fi): messages don't talk about USB.
+out=$(MYRIO_HOST=192.0.2.1 myrio run hello-world 2>&1)
+assert_contains "$out" "connected to the network" "a board at another address: the message is about the network"
+assert_not_contains "$out" "USB" "a board at another address: the message doesn't mention USB"

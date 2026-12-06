@@ -67,6 +67,16 @@ out=$(myrio fetch out.txt writes-file 2>&1); status=$?
 assert_not_contains "$out" "myrio: copied out.txt" "fetch doesn't report a file it couldn't write"
 [ $status -ne 0 ] && pass "fetch fails when it can't write the file" || fail "fetch fails when it can't write the file" "$out"
 [ ! -e writes-file/out.txt.part ] && pass "fetch leaves no partial file" || fail "fetch leaves no partial file"
+
+# After debugging, VS Code's postDebugTask (myrio stop --debug) shows its
+# terminal only if it fails, so it fails when a file couldn't be written.
+start_debug writes-file /tmp/debug-cw.log
+timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex continue build/current >/dev/null 2>&1
+out=$(myrio stop --debug 2>&1); status=$?
+assert_contains "$out" "myrio: couldn't write out.txt" "stop after debugging names a file it couldn't write"
+[ $status -ne 0 ] && pass "stop after debugging fails when a file couldn't be written" \
+  || fail "stop after debugging fails when a file couldn't be written" "exit $status: $out"
+wait_gone "$debug_pid" 10
 rmdir writes-file/out.txt
 
 # Ctrl-C typed in a terminal (script stands in for VS Code's): ssh passes it

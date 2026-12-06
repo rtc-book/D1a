@@ -116,6 +116,8 @@ check_login() {
     *"Permission denied"*)
       die "the myRIO at $host asks for a password. Run the task \"myRIO: set up board (once per computer)\" and type the board's password." ;;
   esac
+  [ "$host" = 172.22.11.2 ] ||
+    die "can't log in to the myRIO at $host. Check that it's powered on and connected to the network, and that myrio.address in .vscode/settings.json is its address."
   if ip link show myrio0 >/dev/null 2>&1; then
     # The link is up: ask the extension what's wrong.
     [ "$host" != 172.22.11.2 ] || link_trouble "$(link_state)"
@@ -298,9 +300,9 @@ use_link() {
 link_trouble() {
   case $1 in
     "") die "the RTC Book D1a Link extension isn't answering at $link. Check that it's installed: it shows \"D1a\" in VS Code's status bar." ;;
-    none) die "plug in the myRIO's USB cable." ;;
+    none) die "no myRIO is on USB. Check that it's powered on and its USB cable is plugged in. If it just started, wait 30 seconds." ;;
     driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
-    busy) die "another VS Code window is connected to the board. Close it, or use that window." ;;
+    busy) die "another program on this computer has the myRIO's USB connection open. Close it, then run \"D1a: Restart USB Link\" from VS Code's Command Palette." ;;
     version:*) die "the RTC Book D1a Link extension uses link version ${1#version:}, and this container uses version 1. Update the RTC Book D1a Link extension in VS Code's Extensions view, then rebuild the container (Dev Containers: Rebuild Container)." ;;
   esac
 }
@@ -373,7 +375,8 @@ tar cf - "$@"
 # copy_back LAB NAME: copy what the program NAME wrote on the board into LAB.
 # The files are unpacked in a hidden folder in LAB, then each is moved into
 # place; a file that can't be replaced (on Windows, one open in Excel) is
-# named. Never fails, so the program's status stays myrio's status.
+# named, and copy_failed is set. Never fails, so the program's status stays
+# myrio's status.
 copy_back() {
   local tmp f n
   tmp=$(mktemp -d "$1/.myrio-copy.XXXXXX") || return 0
@@ -387,6 +390,7 @@ copy_back() {
         echo "myrio: copied $n from the board"
       else
         echo "myrio: couldn't write $n in $(basename "$1"). If it's open in another program, close it, then copy it with the task \"myRIO: copy a file from the board\"." >&2
+        copy_failed=1
       fi
     done
   fi
@@ -412,7 +416,9 @@ say_ended() {
 # the program exits with 255 (return -1): so ask the board.
 check_lost() { [ "$1" -ne 255 ] || board_answers || lost_board; }
 lost_board() {
-  die "lost the connection to the myRIO at $host. Check the USB cable. If the board restarted, wait 30 seconds and try again."
+  local check="Check the USB cable."
+  [ "$host" = 172.22.11.2 ] || check="Check its network connection."
+  die "lost the connection to the myRIO at $host. $check If the board restarted, wait 30 seconds and try again."
 }
 
 cmd=${1:-}; shift || true
@@ -496,6 +502,8 @@ case $cmd in
     name=$(current_name)
     stop_on_board "$name"
     [ -z "$name" ] || copy_back "$(current_lab)" "$name"
+    # VS Code shows the terminal of its postDebugTask (stop --debug) only if it fails.
+    [ -z "${copy_failed:-}" ] || exit 1
     ;;
   fetch)
     file=${1:?usage: myrio fetch NAME [PATH]}

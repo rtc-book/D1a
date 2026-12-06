@@ -31,7 +31,15 @@ git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 12. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `Hello World!`, and the board's display shows it too.
 13. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once, continue, and stop the debugger.
 14. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
-15. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name. Run hello-world again.
-16. Copy the link's log again (**D1a: Show Link Log**).
+15. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
+16. Open `lab0/main.c` and press Ctrl-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Ctrl-Shift-B starts it again.
+17. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name. Run hello-world again.
+18. Copy the link's log again (**D1a: Show Link Log**).
 
 Note any Windows security or firewall prompt, the text of any error, and how long the first image download took.
+
+If the status bar shows `D1a: link failed`, copy the link's log and the output of this PowerShell command, which lists the UDP ports Windows reserves (the link uses 3922):
+
+```
+netsh int ipv4 show excludedportrange protocol=udp
+```

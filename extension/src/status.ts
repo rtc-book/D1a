@@ -12,7 +12,7 @@ export function statusFor(s: BoardState): Status {
     case 'ready':
       return { text: `$(plug) D1a: ${s.hostname}`, tooltip: `The myRIO ${s.hostname} is connected over USB at 172.22.11.2. Click to show the link's log.`, command: 'd1aLink.showLog' };
     case 'none':
-      return { text: '$(debug-disconnect) D1a: no board', tooltip: "Plug in the myRIO's USB cable. Click to show the link's log.", command: 'd1aLink.showLog' };
+      return { text: '$(debug-disconnect) D1a: no board', tooltip: "No myRIO on USB. Check that it's powered on and its USB cable is plugged in. Click to show the link's log.", command: 'd1aLink.showLog' };
     case 'driver':
       return { text: '$(warning) D1a: needs driver', tooltip: 'Windows needs the WinUSB driver for the myRIO, once per computer. Click to install it.', command: 'd1aLink.fix' };
     case 'permission':
@@ -36,6 +36,14 @@ export function usbSupportFailed(): Status {
   return {
     text: '$(error) D1a: USB support failed',
     tooltip: "The extension couldn't load its USB support. Click to show the link's log.",
+    command: 'd1aLink.showLog',
+  };
+}
+
+export function linkFailed(): Status {
+  return {
+    text: "$(error) D1a: link failed",
+    tooltip: "The USB link couldn't start. Click to show the link's log.",
     command: 'd1aLink.showLog',
   };
 }

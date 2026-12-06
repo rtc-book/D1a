@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anotherWindow, statusFor, usbSupportFailed } from '../src/status';
+import { anotherWindow, linkFailed, statusFor, usbSupportFailed } from '../src/status';
 
 test('a connected board shows its name, and a click shows the log', () => {
   const s = statusFor({ kind: 'ready', hostname: 'SMU1' });
@@ -31,5 +31,15 @@ test('a link in another window says so', () => {
 test("a failure to load USB support says so and leads to the log", () => {
   const s = usbSupportFailed();
   assert.ok(s.text.endsWith('D1a: USB support failed'));
+  assert.equal(s.command, 'd1aLink.showLog');
+});
+
+test('no board asks for power as well as the cable', () => {
+  assert.match(statusFor({ kind: 'none' }).tooltip, /powered on/);
+});
+
+test('a link that fails to start says so, and a click shows the log', () => {
+  const s = linkFailed();
+  assert.ok(s.text.endsWith('D1a: link failed'), s.text);
   assert.equal(s.command, 'd1aLink.showLog');
 });

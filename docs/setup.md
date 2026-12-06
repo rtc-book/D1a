@@ -58,6 +58,8 @@ git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 
 Or download [T1D1-workspace-D1a.2.zip](https://github.com/rtc-book/T1D1-workspace/archive/refs/heads/D1a.2.zip) and unzip it.
 
+If you downloaded the zip, use the folder that contains `lab0` and `C_Support`. On Windows, **Extract All** can put it inside a second folder with the same name.
+
 Keep the workspace out of folders that OneDrive, iCloud Drive or Dropbox sync. The container writes build files in it, and syncing those can fail or slow the build.
 
 ## 4. Open the workspace in its container
@@ -66,7 +68,7 @@ Keep the workspace out of folders that OneDrive, iCloud Drive or Dropbox sync. T
 2. In VS Code, choose **File** > **Open Folder** and open the `T1D1-workspace` folder.
 3. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. If you missed it, open the Command Palette (Cmd-Shift-P on macOS, Ctrl-Shift-P on Windows and Linux) and run **Dev Containers: Reopen in Container**.
 
-The first time, Docker downloads the D1a image (about 170 MB), which takes a few minutes. After that the workspace opens in its container in a few seconds. The lower-left corner of the window shows **Dev Container: D1a myRIO** while it's open.
+The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. After that the workspace opens in its container in a few seconds. The lower-left corner of the window shows **Dev Container: D1a myRIO** while it's open.
 
 When you open the workspace later, VS Code opens it in the container again. **File** > **Open Recent** lists it as "T1D1-workspace [Dev Container]".
 
@@ -79,7 +81,7 @@ When you open the workspace later, VS Code opens it in the container again. **Fi
 | Status bar | Meaning | What to do |
 |---|---|---|
 | `D1a: …` with the board's name | The board is connected | Nothing |
-| `D1a: no board` | No myRIO on USB | Connect the USB cable. If the board just started, wait 30 seconds. |
+| `D1a: no board` | No myRIO on USB | Check that the myRIO is powered on and its USB cable is plugged in. If it just started, wait 30 seconds. |
 | `D1a: needs driver` | Windows: the board needs a driver | See [Windows: the board's driver](#windows-the-boards-driver) |
 | `D1a: needs permission` | Linux: VS Code isn't allowed to use the board | See [Linux: permission for the board](#linux-permission-for-the-board) |
 | `D1a: NI driver` | Windows: NI's driver is connected to the board | Nothing. The container uses NI's network adapter. |
@@ -175,20 +177,23 @@ Set it back to `172.22.11.2` to use USB again.
 | The container doesn't start, and the log says Docker isn't running | Start Docker Desktop, then run **Dev Containers: Reopen in Container**. |
 | Linux: "permission denied while trying to connect to the Docker daemon socket" | Run `sudo usermod -aG docker $USER`, then log out and back in. |
 | No `D1a` item in the status bar | Install the RTC Book D1a Link extension in VS Code on the computer ([step 2](#vs-code-and-its-extensions)). The item appears only in the workspace's container window. |
-| `D1a: USB support failed` | Run **D1a: Show Link Log** and send the log to your instructor. |
+| `D1a: USB support failed` or `D1a: link failed` | Run **D1a: Show Link Log** and send the log to your instructor. |
+| `bash: myrio: command not found`, or "'myrio' is not recognized" | The workspace is open on the computer, not in its container. Run **Dev Containers: Reopen in Container**. |
+| Dev Containers says Docker isn't installed | Install Docker ([step 2](#docker)). |
 
 ### Messages from myrio
 
 | Message | What to do |
 |---|---|
 | `myrio: … isn't inside a lab folder.` | Open a file in a lab folder, such as `lab0/main.c`, and try again. |
-| `myrio: plug in the myRIO's USB cable.` | Connect the USB cable. If the board just started, wait 30 seconds. |
+| `myrio: no myRIO is on USB.` | Check that the myRIO is powered on and its USB cable is plugged in. If it just started, wait 30 seconds. |
 | `myrio: can't log in to the myRIO at … If it was just plugged in, wait 30 seconds` | Wait 30 seconds and try again. |
 | `myrio: can't log in to the myRIO at … Check the USB cable.` | Check that the status bar shows the board's name ([step 5](#5-connect-the-myrio)). |
+| `myrio: can't log in to the myRIO at … Check that it's powered on and connected to the network` | Check the board's network connection and `myrio.address` ([section 7](#7-wi-fi)). |
 | `myrio: the RTC Book D1a Link extension isn't answering at …` | Install the extension ([step 2](#vs-code-and-its-extensions)). If it's installed, run **D1a: Restart USB Link**. |
 | `myrio: the board needs setup on this computer.` | Click the `D1a` item in the status bar ([step 5](#5-connect-the-myrio)). |
-| `myrio: another VS Code window is connected to the board.` | Close the other VS Code window, or use it. |
-| `myrio: lost the connection to the myRIO at …` | Check the USB cable. If the board restarted, wait 30 seconds and try again. |
+| `myrio: another program on this computer has the myRIO's USB connection open.` | Close the other program, such as NI MAX, then run **D1a: Restart USB Link**. |
+| `myrio: lost the connection to the myRIO at …` | Check the USB cable, or over Wi-Fi the network. If the board restarted, wait 30 seconds and try again. |
 | `myrio: this container has no /dev/net/tun.` | Run **Dev Containers: Rebuild Container**. |
 | `myrio: this container wasn't started with the workspace's settings, so it can't make the USB link.` | Run **Dev Containers: Rebuild Container**. |
 | `myrio: the RTC Book D1a Link extension uses link version …` | Update the RTC Book D1a Link extension in VS Code's Extensions view, then run **Dev Containers: Rebuild Container**. |

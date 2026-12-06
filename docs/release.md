@@ -6,8 +6,9 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 
 - [ ] The real-board checks pass on macOS: `test/hardware/run.sh`, and F5, Cmd-Shift-B and IntelliSense in the workspace.
 - [ ] The extension's link works on Windows (with the driver installer) and on Linux (with the udev rule). Remove the "Not yet tested" warnings from `docs/setup.md` for what was tested, and update the list of tested systems at its top and in `extension/README.md`.
-- [ ] The repository has a `LICENSE` file. The Marketplace needs one.
-- [ ] The container package `ghcr.io/rtc-book/d1a` is public: on GitHub, **rtc-book** > **Packages** > **d1a** > **Package settings** > **Change visibility**.
+- [ ] The repository has a `LICENSE` file (MIT, added 2026-12-06). The Marketplace needs one.
+- [ ] The container package `ghcr.io/rtc-book/d1a` is public (done 2026-12-06).
+- [ ] In VS Code, in `sandbox/main.c` and in a lab: Cmd-Shift-B and F5; Stop then F5 at once; closing a run's terminal stops the program on the board.
 - [ ] The Marketplace publisher `rtc-book` exists, and the repository has the secret `VSCE_PAT` with a token that can publish for it.
 
 ## Names that change at the release
@@ -32,5 +33,5 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
 3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists version 2.0.0 for macOS, Windows and Linux.
-4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`.
+4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`. The guide's zip link is GitHub's archive of the workspace branch, so no zip is attached. If it should be a fixed copy instead, attach `T1D1-workspace-D1a.2.zip` made with `git archive --prefix=T1D1-workspace/ -o T1D1-workspace-D1a.2.zip D1a.2` in the workspace, and link that.
 5. Open the workspace on a computer that has never used it, following `docs/setup.md` from step 2, and run `hello-world` on the board.

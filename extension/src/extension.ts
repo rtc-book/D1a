@@ -10,7 +10,7 @@ import { hostHasNiAddress, UsbBoards } from './board';
 import { linuxFix } from './fix';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
-import { anotherWindow, Status, statusFor, usbSupportFailed } from './status';
+import { anotherWindow, linkFailed, Status, statusFor, usbSupportFailed } from './status';
 
 const PORT = 3922;
 const IMAGE = 'ghcr.io/rtc-book/d1a';
@@ -55,7 +55,11 @@ export function activate(context: vscode.ExtensionContext): void {
         show(anotherWindow());
         return;
       }
-      throw e;
+      // Such as EACCES, when Windows reserves the port, or EADDRNOTAVAIL from a
+      // d1aLink.listenAddresses entry that isn't this computer's.
+      log(`can't listen on UDP port ${PORT} at ${addresses.join(', ')}: ${(e as Error).message}`);
+      show(linkFailed());
+      return;
     }
     const usb = new UsbBoards(process.platform);
     let unwatch: (() => void) | undefined;

@@ -18,4 +18,5 @@ out=$(docker logs "$dev" 2>&1)
 [ "$elapsed" -le 15 ] && pass "run ends within 15 s when the board stops answering" \
   || fail "run ends within 15 s when the board stops answering" "took ${elapsed} s: $out"
 assert_contains "$out" "lost the connection to the myRIO" "run says the connection was lost"
+assert_not_contains "$out" "USB" "a board at another address: losing it isn't put down to USB"
 docker rm -f "$dev" >/dev/null 2>&1
