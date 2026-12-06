@@ -40,6 +40,15 @@ rm -f writes-file/out.txt
 out=$(myrio fetch out.txt 2>&1)
 assert_file writes-file/out.txt "fetch without a path uses the last lab run"
 
+# The workspace folder renamed (the container sees it at a new path).
+cp -a /workspaces/w /tmp/renamed
+rm -f /tmp/renamed/writes-file/out.txt
+out=$(cd /tmp/renamed && D1A_WORKSPACE=/tmp/renamed myrio fetch out.txt 2>&1)
+[ -f /tmp/renamed/writes-file/out.txt ] && pass "fetch without a path works after the workspace folder is renamed" \
+  || fail "fetch without a path works after the workspace folder is renamed" "$out"
+[ -x /tmp/renamed/build/current ] && pass "build/current still points to the program after a rename" \
+  || fail "build/current still points to the program after a rename" "$(ls -l /tmp/renamed/build 2>&1)"
+
 out=$(myrio fetch missing.txt writes-file 2>&1); status=$?
 assert_contains "$out" "missing.txt isn't on the board" "fetch says when a file isn't there"
 [ $status -ne 0 ] && pass "fetch of a missing file exits non-zero" || fail "fetch of a missing file exits non-zero"

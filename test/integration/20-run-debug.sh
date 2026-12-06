@@ -5,9 +5,9 @@ out=$(myrio run debug-demo 2>&1)
 assert_contains "$out" "done after 3 passes" "run shows the program's output"
 if on_board 'test -x /home/admin/me477/debug-demo/debug-demo'; then pass "program is copied to its lab folder on the board"
 else fail "program is copied to its lab folder on the board" "$(on_board 'ls -R /home/admin/me477' 2>&1)"; fi
-[ "$(readlink build/current)" = /workspaces/w/debug-demo/build/debug-demo ] && pass "build/current points to the program" \
+[ "$(readlink build/current)" = ../debug-demo/build/debug-demo ] && pass "build/current points to the program" \
   || fail "build/current points to the program" "$(ls -l build 2>&1)"
-[ "$(cat build/current.lab 2>&1)" = /workspaces/w/debug-demo ] && pass "build/current.lab names the lab folder" \
+[ "$(cat build/current.lab 2>&1)" = debug-demo ] && pass "build/current.lab names the lab folder" \
   || fail "build/current.lab names the lab folder" "$(cat build/current.lab 2>&1)"
 
 out=$(myrio run writes-file 2>&1)

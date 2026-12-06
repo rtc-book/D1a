@@ -156,11 +156,12 @@ copy() {
 
 # record_current MODE WHERE: the session that's starting, for VS Code's
 # debugger (build/current), stop and fetch. Sets previous, the last lab.
+# Paths are relative to the workspace folder, which can be renamed.
 record_current() {
   previous=$(current_name)
   mkdir -p "$(dirname "$current")"
-  ln -sfn "$lab/build/$name" "$current"
-  echo "$lab" > "$current.lab"
+  ln -sfn "../${lab#"$root"/}/build/$name" "$current"
+  echo "${lab#"$root"/}" > "$current.lab"
   echo "$1" > "$current.mode"
   echo "$2" > "$current.where"
 }
@@ -222,6 +223,14 @@ stop_here() {
     done
   fi
   rm -f "$current.pid"
+}
+
+# The folder of the last lab run or debugged, from build/current.lab (which
+# earlier versions wrote as an absolute path).
+current_lab() {
+  local l
+  l=$(cat "$current.lab")
+  case $l in /*) echo "$l" ;; *) echo "$root/$l" ;; esac
 }
 
 # The name of the last lab run or debugged, from build/current.lab.
@@ -459,14 +468,14 @@ case $cmd in
     check_login
     name=$(current_name)
     stop_on_board "$name"
-    [ -z "$name" ] || copy_back "$(cat "$current.lab")" "$name"
+    [ -z "$name" ] || copy_back "$(current_lab)" "$name"
     ;;
   fetch)
     file=${1:?usage: myrio fetch NAME [PATH]}
     if [ -n "${2:-}" ]; then lab=$(lab_dir "$2")
     else
       [ -f "$current.lab" ] || die "no lab has run yet. Give the lab folder: myrio fetch $file LAB"
-      lab=$(cat "$current.lab")
+      lab=$(current_lab)
     fi
     name=$(basename "$lab")
     [ "$(where_runs)" != computer ] || die "$name runs on this computer, so the files it writes are already in its folder."
