@@ -11,7 +11,8 @@
 #   fetch NAME [PATH]  copy the file NAME from the lab's folder on the board
 #   setup         let this computer log in to the board without a password
 #   ssh           open a shell on the board
-#   usb           connect to tools/myrio-usb on the host, macOS or Windows (done automatically when it's running)
+#   usb           connect the USB link to the RTC Book D1a Link extension (done
+#                 automatically when the board's address is 172.22.11.2)
 #
 # PATH is any file or folder inside a lab folder (default: current folder).
 #
@@ -21,6 +22,7 @@
 #   MYRIO_GDB_PORT  gdbserver port       default 2345
 #   MYRIO_USER      login                default admin
 #   MYRIO_DIR       folder on the board  default /home/admin/me477
+#   MYRIO_LINK      USB link endpoint    default host.docker.internal:3922
 set -euo pipefail
 
 host=${MYRIO_HOST:-172.22.11.2}
@@ -28,6 +30,7 @@ ssh_port=${MYRIO_SSH_PORT:-22}
 gdb_port=${MYRIO_GDB_PORT:-2345}
 user=${MYRIO_USER:-admin}
 dir=${MYRIO_DIR:-/home/admin/me477}
+link=${MYRIO_LINK:-host.docker.internal:3922}
 
 
 # Every board answers at the same USB address, so host keys aren't checked.
@@ -96,7 +99,7 @@ check_login() {
   if ip link show myrio0 >/dev/null 2>&1; then
     die "can't log in to the myRIO at $host. If it was just plugged in, wait 30 seconds for it to take its USB address and try again."
   fi
-  die "can't log in to the myRIO at $host. Check the cable. Without NI's driver, start tools/myrio-usb on the host first."
+  die "can't log in to the myRIO at $host. Check the USB cable. Without NI's driver, the RTC Book D1a Link extension connects the board: it shows \"D1a\" in VS Code's status bar."
 }
 
 build() {
@@ -127,28 +130,48 @@ current_name() {
   return 0
 }
 
-# macOS and Windows (without NI's driver) have no driver for the board's USB
-# network device. tools/myrio-usb.py, running on the host, passes the board's
-# Ethernet frames over UDP; socat joins them to a virtual interface here.
-usb_link() {
-  if ip link show myrio0 >/dev/null 2>&1; then echo "myrio: USB link is up"; return; fi
-  [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. Rebuild the container."
-  local port=${MYRIO_USB_PORT:-3922}
-  setsid -f sudo socat TUN:172.22.11.1/24,tun-name=myrio0,tun-type=tap,iff-no-pi,iff-up \
-    UDP:host.docker.internal:$port </dev/null >/tmp/myrio-usb.log 2>&1
-  for _ in $(seq 20); do ip link show myrio0 >/dev/null 2>&1 && break; sleep 0.1; done
-  ip link show myrio0 >/dev/null 2>&1 || { cat /tmp/myrio-usb.log >&2; die "couldn't start the USB link"; }
-  echo "myrio: USB link is up"
+# The USB link. macOS and Windows (without NI's driver) have no driver for the
+# board's USB network device. The RTC Book D1a Link extension, running in VS
+# Code on the host, passes the board's Ethernet frames over UDP to MYRIO_LINK;
+# socat joins them to a virtual interface here, myrio0.
+#
+# Protocol version 1: myrio sends "d1a-link hello 1"; the extension answers
+# "d1a-link ok 1 board=STATE". link_state prints STATE, or nothing if there's
+# no answer within half a second.
+link_state() {
+  local reply
+  reply=$(printf 'd1a-link hello 1\n' | timeout 2 socat -t 0.5 - "UDP:$link" 2>/dev/null) || true
+  case $reply in
+    "d1a-link ok 1 board="*) reply=${reply#d1a-link ok 1 board=}; echo "${reply%%[[:space:]]*}" ;;
+  esac
 }
-# Start the USB link if tools/myrio-usb is running on the host (macOS or Windows).
+
+link_up() {
+  ip link show myrio0 >/dev/null 2>&1 && return
+  [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. Rebuild the container (Dev Containers: Rebuild Container)."
+  setsid -f sudo socat TUN:172.22.11.1/24,tun-name=myrio0,tun-type=tap,iff-no-pi,iff-up \
+    "UDP:$link" </dev/null >/tmp/myrio-link.log 2>&1
+  for _ in $(seq 20); do ip link show myrio0 >/dev/null 2>&1 && return; sleep 0.1; done
+  cat /tmp/myrio-link.log >&2
+  die "couldn't start the USB link."
+}
+
+# use_link STATE: bring up myrio0, stop with a message, or (NI's driver, or no
+# answer) leave the network as it is.
+use_link() {
+  case $1 in
+    ready:*) link_up; echo "myrio: USB link is up (board ${1#ready:})" ;;
+    none) link_up; echo "myrio: plug in the myRIO's USB cable." >&2 ;;
+    driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
+    busy) die "another VS Code window is connected to the board. Close it, or use that window." ;;
+  esac
+}
+
+# Before contacting the board at its USB address, ask the extension.
 maybe_usb_link() {
   [ "$host" = 172.22.11.2 ] || return 0
   ip link show myrio0 >/dev/null 2>&1 && return 0
-  [ -c /dev/net/tun ] && command -v socat >/dev/null || return 0
-  local reply
-  reply=$(echo 'myrio-usb?' | timeout 3 socat -t 0.5 - UDP:host.docker.internal:${MYRIO_USB_PORT:-3922} 2>/dev/null) || true
-  [ "$reply" = 'myrio-usb!' ] && usb_link
-  return 0
+  use_link "$(link_state)"
 }
 
 # The gdbserver to run on the board: the one built into the container (see
@@ -282,6 +305,14 @@ case $cmd in
     on_board true && echo "myrio: OK, $host accepts this computer's key"
     ;;
   ssh) check_login; on_board_tty ;;
-  usb) usb_link ;;
+  usb)
+    state=$(link_state)
+    case $state in
+      "") die "the RTC Book D1a Link extension isn't answering at $link. Check that it's installed: it shows \"D1a\" in VS Code's status bar." ;;
+      ni-driver) echo "myrio: NI's driver is connected to the board, so its network adapter is used." ;;
+      none) link_up; echo "myrio: USB link is up, but no myRIO is plugged in." ;;
+      *) use_link "$state" ;;
+    esac
+    ;;
   *) sed -n '2,20s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

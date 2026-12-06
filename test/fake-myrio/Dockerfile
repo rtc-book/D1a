@@ -4,7 +4,7 @@
 # - a gdbserver replacement that uses QEMU's gdb stub;
 # - BusyBox's find, tar, killall and the rest first on the PATH of SSH sessions,
 #   so commands myrio runs on the board are checked against BusyBox;
-# - python3 and iproute2 for the stand-in's end of the USB link (link.py).
+# - the far end of the USB link (link.py), with its state in /tmp/link-state.
 # Needs a host that can run ARM programs under QEMU (Docker Desktop can;
 # on Linux, install qemu-user-static or use docker/setup-qemu-action).
 #
@@ -31,8 +31,8 @@ RUN useradd -m -s /bin/bash admin && passwd -d admin && mkdir -p /run/sshd \
 # SSH sessions read /etc/environment (pam_env).
 RUN mkdir /opt/busybox && busybox --install -s /opt/busybox \
  && echo 'PATH=/opt/busybox:/usr/local/bin:/usr/bin:/bin' > /etc/environment
-COPY test/fake-myrio/gdbserver /usr/local/bin/gdbserver
+COPY test/fake-myrio/gdbserver test/fake-myrio/link.py test/fake-myrio/start /usr/local/bin/
 # Tells myrio to use this gdbserver, not the one it would copy over.
 RUN touch /etc/myrio-stand-in
-EXPOSE 22 2345
-CMD ["/usr/sbin/sshd", "-D", "-e"]
+EXPOSE 22 2345 3922/udp
+CMD ["/usr/local/bin/start"]

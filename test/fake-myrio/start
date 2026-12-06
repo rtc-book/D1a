@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the stand-in board: the USB link's far end (needs NET_ADMIN and
+# /dev/net/tun; without them only the link is missing) and sshd.
+python3 /usr/local/bin/link.py >/var/log/link.log 2>&1 &
+exec /usr/sbin/sshd -D -e
