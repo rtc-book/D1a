@@ -1,0 +1,33 @@
+/** What the status bar shows for each state, and what a click does. */
+import type { BoardState } from './control';
+
+export interface Status {
+  text: string;
+  tooltip: string;
+  command: 'd1aLink.showLog' | 'd1aLink.fix';
+}
+
+export function statusFor(s: BoardState): Status {
+  switch (s.kind) {
+    case 'ready':
+      return { text: `$(plug) D1a: ${s.hostname}`, tooltip: `The myRIO ${s.hostname} is connected over USB at 172.22.11.2. Click to show the link's log.`, command: 'd1aLink.showLog' };
+    case 'none':
+      return { text: '$(debug-disconnect) D1a: no board', tooltip: "Plug in the myRIO's USB cable. Click to show the link's log.", command: 'd1aLink.showLog' };
+    case 'driver':
+      return { text: '$(warning) D1a: needs driver', tooltip: 'Windows needs the WinUSB driver for the myRIO, once per computer. Click to install it.', command: 'd1aLink.fix' };
+    case 'permission':
+      return { text: '$(warning) D1a: needs permission', tooltip: 'Linux needs permission for VS Code to use the myRIO, once per computer. Click to set it up.', command: 'd1aLink.fix' };
+    case 'ni-driver':
+      return { text: '$(info) D1a: NI driver', tooltip: "NI's driver is connected to the myRIO, so the container uses NI's network adapter. Click to show the link's log.", command: 'd1aLink.showLog' };
+    case 'busy':
+      return { text: '$(warning) D1a: board in use', tooltip: "Another program has the myRIO open. Close it, then run \"D1a: Restart USB Link\". Click to show the link's log.", command: 'd1aLink.showLog' };
+  }
+}
+
+export function anotherWindow(): Status {
+  return {
+    text: '$(info) D1a: link is in another window',
+    tooltip: 'Another VS Code window is running the USB link to the myRIO. Close that window, then run "D1a: Restart USB Link" here.',
+    command: 'd1aLink.showLog',
+  };
+}

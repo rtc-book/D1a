@@ -1,0 +1,119 @@
+/**
+ * RTC Book D1a Link: connects a myRIO on USB to the D1a development
+ * container. Runs on the computer (not in the container), because the board
+ * is plugged into the computer.
+ */
+import os from 'node:os';
+import * as vscode from 'vscode';
+import { hostHasNiAddress, UsbBoards } from './board';
+import { LinkController } from './link';
+import { listenAddresses, Relay } from './relay';
+import { anotherWindow, Status, statusFor } from './status';
+
+const PORT = 3922;
+const IMAGE = 'ghcr.io/rtc-book/d1a';
+
+interface Running {
+  relay: Relay;
+  controller: LinkController<USBDevice>;
+  unwatch?: () => void;
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const output = vscode.window.createOutputChannel('RTC Book D1a Link');
+  const log = (line: string) => output.appendLine(`${new Date().toISOString()} ${line}`);
+  const item = vscode.window.createStatusBarItem('d1aLink.status', vscode.StatusBarAlignment.Left, 100);
+  item.name = 'RTC Book D1a Link';
+  const show = (s: Status) => {
+    item.text = s.text;
+    item.tooltip = s.tooltip;
+    item.command = s.command;
+    item.show();
+  };
+  let running: Running | undefined;
+
+  const stop = async () => {
+    const r = running;
+    running = undefined;
+    r?.unwatch?.();
+    await r?.controller.dispose();
+    await r?.relay.close();
+  };
+
+  const start = async () => {
+    await stop();
+    const settings = vscode.workspace.getConfiguration('d1aLink');
+    const addresses = listenAddresses(process.platform, os.networkInterfaces(), settings.get<string[]>('listenAddresses'));
+    const relay = new Relay({ addresses, port: PORT, log });
+    try {
+      await relay.start();
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+        log(`UDP port ${PORT} is in use: another VS Code window (or another program) is running the link.`);
+        show(anotherWindow());
+        return;
+      }
+      throw e;
+    }
+    const usb = new UsbBoards(process.platform);
+    let unwatch: (() => void) | undefined;
+    try {
+      unwatch = usb.watch(() => running?.controller.poke());
+    } catch (e) {
+      log(`can't load USB support: ${(e as Error).message}`);
+      show({ text: '$(error) D1a: USB support failed', tooltip: "The extension couldn't load its USB support. Click to show the log.", command: 'd1aLink.showLog' });
+      await relay.close();
+      return;
+    }
+    const controller = new LinkController({
+      relay, usb, platform: process.platform, log, hostHasNiAddress,
+      onState: (s) => show(statusFor(s)),
+    });
+    running = { relay, controller, unwatch };
+    show(statusFor(relay.state));
+    controller.start();
+  };
+
+  context.subscriptions.push(
+    output,
+    item,
+    vscode.commands.registerCommand('d1aLink.showLog', () => output.show()),
+    vscode.commands.registerCommand('d1aLink.restart', () => start().catch((e) => log(`can't start the link: ${e}`))),
+    vscode.commands.registerCommand('d1aLink.fix', () => fix()),
+    { dispose: () => { void stop(); } },
+  );
+
+  void (async () => {
+    if (!vscode.workspace.getConfiguration('d1aLink').get<boolean>('enabled', true)) return;
+    if (!(await isD1aWorkspace())) return;
+    log(`D1a workspace: starting the USB link (${process.platform}, ${process.arch})`);
+    await start();
+  })().catch((e) => log(`can't start the link: ${e}`));
+}
+
+export function deactivate(): void {}
+
+/** A dev container window whose devcontainer.json uses the D1a image. */
+async function isD1aWorkspace(): Promise<boolean> {
+  if (vscode.env.remoteName !== 'dev-container') return false;
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    for (const path of ['.devcontainer/devcontainer.json', '.devcontainer.json']) {
+      try {
+        const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder.uri, path));
+        if (Buffer.from(bytes).toString('utf8').includes(IMAGE)) return true;
+      } catch {
+        // not there
+      }
+    }
+  }
+  return false;
+}
+
+function fix(): void {
+  const steps: Partial<Record<NodeJS.Platform, string>> = {
+    darwin: 'macOS needs nothing installed for the myRIO.',
+    win32: "Windows needs the WinUSB driver for the myRIO. This version can't install it yet: see the D1a setup guide.",
+    linux: "Linux needs permission for VS Code to use the myRIO. This version can't set it up yet: see the D1a setup guide.",
+  };
+  void vscode.window.showInformationMessage(steps[process.platform] ?? 'Nothing to set up on this computer.');
+}

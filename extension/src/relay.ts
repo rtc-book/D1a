@@ -116,3 +116,22 @@ export class Relay {
     this.board?.send(msg).catch((err: Error) => this.options.log(`can't send to the board: ${err.message}`));
   }
 }
+
+/**
+ * Where to listen for the container: loopback, where Docker Desktop delivers
+ * traffic for host.docker.internal; on Linux also docker0's address, which is
+ * host.docker.internal there. The setting d1aLink.listenAddresses overrides.
+ */
+export function listenAddresses(
+  platform: NodeJS.Platform,
+  interfaces: NodeJS.Dict<import('node:os').NetworkInterfaceInfo[]>,
+  setting: string[] | undefined,
+): string[] {
+  if (setting && setting.length > 0) return setting;
+  const addresses = ['127.0.0.1'];
+  if (platform === 'linux') {
+    const bridge = interfaces['docker0']?.find((a) => a.family === 'IPv4');
+    if (bridge) addresses.push(bridge.address);
+  }
+  return addresses;
+}

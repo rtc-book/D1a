@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { anotherWindow, statusFor } from '../src/status';
+
+test('a connected board shows its name, and a click shows the log', () => {
+  const s = statusFor({ kind: 'ready', hostname: 'SMU1' });
+  assert.equal(s.text, '$(plug) D1a: SMU1');
+  assert.equal(s.command, 'd1aLink.showLog');
+});
+
+test('each state has its text, and problems lead to the fix', () => {
+  const cases: [Parameters<typeof statusFor>[0], string, string][] = [
+    [{ kind: 'none' }, 'D1a: no board', 'd1aLink.showLog'],
+    [{ kind: 'driver' }, 'D1a: needs driver', 'd1aLink.fix'],
+    [{ kind: 'permission' }, 'D1a: needs permission', 'd1aLink.fix'],
+    [{ kind: 'ni-driver' }, 'D1a: NI driver', 'd1aLink.showLog'],
+    [{ kind: 'busy' }, 'D1a: board in use', 'd1aLink.showLog'],
+  ];
+  for (const [state, text, command] of cases) {
+    const s = statusFor(state);
+    assert.ok(s.text.endsWith(text), `${state.kind}: ${s.text}`);
+    assert.equal(s.command, command, state.kind);
+    assert.ok(s.tooltip.length > 20, `${state.kind} has a tooltip saying what to do`);
+  }
+});
+
+test('a link in another window says so', () => {
+  assert.ok(anotherWindow().text.endsWith('D1a: link is in another window'));
+});

@@ -21,6 +21,43 @@
     "onStartupFinished"
   ],
   "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "d1aLink.showLog",
+        "title": "Show Link Log",
+        "category": "D1a"
+      },
+      {
+        "command": "d1aLink.restart",
+        "title": "Restart USB Link",
+        "category": "D1a"
+      },
+      {
+        "command": "d1aLink.fix",
+        "title": "Set Up the Board on This Computer",
+        "category": "D1a"
+      }
+    ],
+    "configuration": {
+      "title": "RTC Book D1a Link",
+      "properties": {
+        "d1aLink.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Connect the myRIO when a D1a dev container window opens."
+        },
+        "d1aLink.listenAddresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Addresses to listen on for the container, on UDP port 3922. Empty: 127.0.0.1, and on Linux also the address of docker0."
+        }
+      }
+    }
+  },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --external:usb --outfile=dist/extension.js",
     "test": "tsc -p . && node --test --test-force-exit --test-timeout=30000 \"out/test/**/*.test.js\""
