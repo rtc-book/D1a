@@ -1,0 +1,128 @@
+/**
+ * The myRIO's USB network device, through the `usb` package (WebUSB-style).
+ * The board has vendor ID 0x3923 (National Instruments) and a CDC EEM
+ * interface: class 2, subclass 12, protocol 7.
+ */
+import os from 'node:os';
+import type { BoardState } from './control';
+import { parseEem, wrapEem } from './eem';
+import type { UsbAccess } from './link';
+import type { BoardPort } from './relay';
+
+export const NI_VENDOR = 0x3923;
+type Problem = Exclude<BoardState['kind'], 'ready' | 'none'>;
+
+/** Why the board couldn't be opened, as a state the container and status bar explain. */
+export function classifyOpenError(err: unknown, platform: NodeJS.Platform, hostHasNiAddress: boolean): Problem {
+  const text = err instanceof Error ? err.message : String(err);
+  if (/busy|in use/i.test(text)) return 'busy';
+  if (platform === 'linux') return /permission|access|denied|os error 13|EACCES/i.test(text) ? 'permission' : 'busy';
+  if (platform === 'win32') return hostHasNiAddress ? 'ni-driver' : 'driver';
+  return 'busy';
+}
+
+/** Whether the host has an address on the board's USB network, as NI's driver gives it. */
+export function hostHasNiAddress(): boolean {
+  return Object.values(os.networkInterfaces()).some((addresses) =>
+    (addresses ?? []).some((a) => a.family === 'IPv4' && a.address.startsWith('172.22.11.')));
+}
+
+interface Eem {
+  configurationValue: number;
+  interfaceNumber: number;
+  inEndpoint: USBEndpoint;
+  outEndpoint: USBEndpoint;
+}
+
+function findEem(device: USBDevice): Eem | undefined {
+  for (const configuration of device.configurations) {
+    for (const intf of configuration.interfaces) {
+      for (const alt of intf.alternates) {
+        if (alt.interfaceClass !== 2 || alt.interfaceSubclass !== 12 || alt.interfaceProtocol !== 7) continue;
+        const inEndpoint = alt.endpoints.find((e) => e.direction === 'in' && e.type === 'bulk');
+        const outEndpoint = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
+        if (inEndpoint && outEndpoint) {
+          return { configurationValue: configuration.configurationValue, interfaceNumber: intf.interfaceNumber, inEndpoint, outEndpoint };
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+class UsbBoardPort implements BoardPort {
+  private closed = false;
+  private sending: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly device: USBDevice, private readonly eem: Eem) {}
+
+  send(frame: Buffer): Promise<void> {
+    // One transfer at a time, in order.
+    const next = this.sending.then(() =>
+      this.device.transferOut(this.eem.outEndpoint.endpointNumber, wrapEem(frame, this.eem.outEndpoint.packetSize)));
+    this.sending = next.catch(() => {});
+    return next.then(() => {});
+  }
+
+  async *frames(): AsyncIterable<Buffer> {
+    const endpoint = this.eem.inEndpoint.endpointNumber;
+    while (!this.closed) {
+      const result = await this.device.transferIn(endpoint, 16384);
+      if (result.status === 'stall') {
+        await this.device.clearHalt('in', endpoint);
+        continue;
+      }
+      if (result.data) yield* parseEem(new Uint8Array(result.data.buffer, result.data.byteOffset, result.data.byteLength));
+    }
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    await this.device.releaseInterface(this.eem.interfaceNumber).catch(() => {});
+    await this.device.close().catch(() => {});
+  }
+}
+
+/** The real USB access. Loads the native `usb` module on first use. */
+export class UsbBoards implements UsbAccess<USBDevice> {
+  constructor(private readonly platform: NodeJS.Platform) {}
+
+  async find(): Promise<USBDevice | undefined> {
+    const { usb } = require('usb') as typeof import('usb');
+    const devices = await usb.getDevices();
+    return devices.find((d) => d.vendorId === NI_VENDOR && findEem(d) !== undefined);
+  }
+
+  name(device: USBDevice): string {
+    return device.productName ?? 'myRIO';
+  }
+
+  async open(device: USBDevice): Promise<BoardPort> {
+    const eem = findEem(device);
+    if (!eem) throw new Error('the device has no CDC EEM interface');
+    await device.open();
+    try {
+      if (device.configuration?.configurationValue !== eem.configurationValue) {
+        await device.selectConfiguration(eem.configurationValue);
+      }
+      if (this.platform === 'linux') {
+        // Linux's cdc_eem driver claims the board; take it over.
+        const native = device as USBDevice & { detachKernelDriver?: (n: number) => Promise<void> };
+        await native.detachKernelDriver?.(eem.interfaceNumber).catch(() => {});
+      }
+      await device.claimInterface(eem.interfaceNumber);
+    } catch (e) {
+      await device.close().catch(() => {});
+      throw e;
+    }
+    return new UsbBoardPort(device, eem);
+  }
+
+  /** Call ON_CONNECT when a USB device is plugged in. */
+  watch(onConnect: () => void): () => void {
+    const { usb } = require('usb') as typeof import('usb');
+    usb.addEventListener('connect', onConnect);
+    return () => usb.removeEventListener('connect', onConnect);
+  }
+}

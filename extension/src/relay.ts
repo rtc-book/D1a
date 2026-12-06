@@ -23,12 +23,24 @@ export interface RelayOptions {
 }
 
 export class Relay {
-  state: BoardState = { kind: 'none' };
+  /** Called whenever the state is set, such as when a DHCP request names the board. */
+  onState?: (s: BoardState) => void;
+  private current: BoardState = { kind: 'none' };
   private sockets: dgram.Socket[] = [];
   private peer?: { socket: dgram.Socket; address: string; port: number };
   private board?: BoardPort;
 
   constructor(private readonly options: RelayOptions) {}
+
+  /** The board's state, which control replies report. */
+  get state(): BoardState {
+    return this.current;
+  }
+
+  set state(s: BoardState) {
+    this.current = s;
+    this.onState?.(s);
+  }
 
   /** Listen on every address. Rejects (code EADDRINUSE when taken) if any can't be used. */
   async start(): Promise<void> {

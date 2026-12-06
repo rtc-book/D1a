@@ -3,7 +3,7 @@
     "target": "ES2022",
     "module": "commonjs",
     "lib": ["ES2022"],
-    "types": ["node"],
+    "types": ["node", "w3c-web-usb"],
     "outDir": "out",
     "rootDir": ".",
     "strict": true,
