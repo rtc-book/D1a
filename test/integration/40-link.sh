@@ -28,6 +28,14 @@ assert_contains "$out" "USB cable" "with no extension, the failure mentions the 
 [ $status -ne 0 ] && pass "with no extension, run fails" || fail "with no extension, run fails" "$out"
 no_link && pass "with no extension, no link is made" || fail "with no extension, no link is made"
 
+# An extension that speaks another version of the link.
+set_state "raw:d1a-link ok 2 board=ready:SMU1"
+out=$(myrio usb 2>&1); status=$?
+assert_contains "$out" "link version 2" "another link version is named"
+assert_contains "$out" "Update the RTC Book D1a Link extension" "another link version says what to do"
+[ $status -ne 0 ] && pass "another link version: usb fails" || fail "another link version: usb fails" "$out"
+no_link && pass "another link version: no link is made" || fail "another link version: no link is made"
+
 for state in driver permission; do
   set_state $state
   out=$(myrio run debug-demo 2>&1); status=$?

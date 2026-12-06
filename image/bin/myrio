@@ -236,19 +236,26 @@ current_name() {
 # socat joins them to a virtual interface here, myrio0.
 #
 # Protocol version 1: myrio sends "d1a-link hello 1"; the extension answers
-# "d1a-link ok 1 board=STATE". link_state prints STATE, or nothing if there's
-# no answer within half a second.
+# "d1a-link ok 1 board=STATE". link_state prints STATE; version:N if the
+# extension speaks another version N; or nothing if there's no answer within
+# half a second.
 link_state() {
   local reply
   reply=$(printf 'd1a-link hello 1\n' | timeout 2 socat -t 0.5 - "UDP:$link" 2>/dev/null) || true
   case $reply in
     "d1a-link ok 1 board="*) reply=${reply#d1a-link ok 1 board=}; echo "${reply%%[[:space:]]*}" ;;
+    "d1a-link ok "*) reply=${reply#d1a-link ok }; echo "version:${reply%%[[:space:]]*}" ;;
   esac
 }
 
 link_up() {
   ip link show myrio0 >/dev/null 2>&1 && return
   [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. Rebuild the container (Dev Containers: Rebuild Container)."
+  # CAP_NET_ADMIN (12), which devcontainer.json's --cap-add gives, makes myrio0.
+  local caps
+  caps=$(sed -n 's/^CapBnd:[[:space:]]*//p' /proc/self/status)
+  (( (16#${caps:-0} >> 12) & 1 )) ||
+    die "this container wasn't started with the workspace's settings, so it can't make the USB link. Rebuild the container (Dev Containers: Rebuild Container)."
   setsid -f sudo socat TUN:172.22.11.1/24,tun-name=myrio0,tun-type=tap,iff-no-pi,iff-up \
     "UDP:$link" </dev/null >/tmp/myrio-link.log 2>&1
   for _ in $(seq 20); do ip link show myrio0 >/dev/null 2>&1 && return; sleep 0.1; done
@@ -262,7 +269,7 @@ use_link() {
   case $1 in
     ready:*) link_up; echo "myrio: USB link is up (board ${1#ready:})" ;;
     none) link_up ;;   # if the board doesn't answer, check_login asks again
-    driver|permission|busy) link_trouble "$1" ;;
+    driver|permission|busy|version:*) link_trouble "$1" ;;
   esac
 }
 
@@ -273,6 +280,7 @@ link_trouble() {
     none) die "plug in the myRIO's USB cable." ;;
     driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
     busy) die "another VS Code window is connected to the board. Close it, or use that window." ;;
+    version:*) die "the RTC Book D1a Link extension uses link version ${1#version:}, and this container uses version 1. Update the RTC Book D1a Link extension in VS Code's Extensions view, then rebuild the container (Dev Containers: Rebuild Container)." ;;
   esac
 }
 

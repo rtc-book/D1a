@@ -2,7 +2,7 @@
 
 Listens on UDP 3922. Answers "d1a-link hello 1" with the state in
 /tmp/link-state, which tests set over SSH. The default, "off", sends no answer,
-as when the extension isn't running. In a "ready:<hostname>" state it passes
+as when the extension isn't running; "raw:<reply>" sends <reply> as it is. In a "ready:<hostname>" state it passes
 Ethernet frames between the UDP peer and a TAP interface, usb0, at
 172.22.11.2/24, so the stand-in's sshd answers at the board's USB address.
 """
@@ -42,7 +42,9 @@ def main():
             data, addr = sock.recvfrom(65535)
             if data.startswith(b"d1a-link "):
                 s = state()
-                if data.startswith(b"d1a-link hello ") and s != "off":
+                if data.startswith(b"d1a-link hello ") and s.startswith("raw:"):
+                    sock.sendto((s[4:] + "\n").encode(), addr)
+                elif data.startswith(b"d1a-link hello ") and s != "off":
                     sock.sendto(f"d1a-link ok 1 board={s}\n".encode(), addr)
             elif state().startswith("ready:"):
                 peer = addr
