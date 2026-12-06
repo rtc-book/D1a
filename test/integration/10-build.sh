@@ -46,3 +46,10 @@ assert_file hello-world/build/hello-world "make in a lab folder builds with D1A_
 rm -rf hello-world/build
 out=$(env -u D1A_WORKSPACE make -C hello-world 2>&1)
 assert_file hello-world/build/hello-world "make in a lab folder builds without D1A_WORKSPACE"
+
+# On Linux the workspace is on a case-sensitive file system, and NI's
+# C_Support/MyRio.c includes "myRIO.h". The container's own file system is
+# case-sensitive on every host.
+mkdir -p /tmp/case && cp -R /workspaces/w/. /tmp/case/ && rm -rf /tmp/case/hello-world/build
+out=$(D1A_WORKSPACE=/tmp/case myrio build /tmp/case/hello-world 2>&1)
+assert_file /tmp/case/hello-world/build/hello-world "builds on a case-sensitive file system"

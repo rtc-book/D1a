@@ -55,6 +55,7 @@ COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
 COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
 COPY bin/ /opt/d1a/bin/
 COPY make/ /opt/d1a/make/
+COPY include/ /opt/d1a/include/
 ENV PATH=/opt/d1a/bin:$PATH \
     MYRIO_SYSROOT=/opt/nilrt-sysroot \
     MYRIO_GDBSERVER=/opt/d1a/gdbserver/gdbserver \

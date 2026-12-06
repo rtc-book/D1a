@@ -9,6 +9,8 @@
 
 D1A_WORKSPACE ?= $(abspath ..)
 ROOT    := $(abspath $(D1A_WORKSPACE))
+# Headers that fix up the case of NI's includes (see ../include/myRIO.h).
+D1A_INCLUDE := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../include)
 NAME    ?= $(notdir $(CURDIR))
 SYSROOT ?= $(or $(MYRIO_SYSROOT),/opt/nilrt-sysroot)
 CROSS   ?= arm-linux-gnueabi-
@@ -16,7 +18,7 @@ CC      := $(CROSS)gcc
 
 # myRIO: Cortex-A9, VFPv3, soft-float calling convention (NI Linux Real-Time ARM).
 TARGET   := -march=armv7-a -mtune=cortex-a9 -mfpu=vfpv3 -mfloat-abi=softfp --sysroot=$(SYSROOT)
-CPPFLAGS += -DMyRio_1900 -I$(ROOT)/C_Support -I$(ROOT)/T1
+CPPFLAGS += -DMyRio_1900 -I$(ROOT)/C_Support -I$(ROOT)/T1 -I$(D1A_INCLUDE)
 CFLAGS   += $(TARGET) -g -O0 -Wall -fmessage-length=0 -fno-pie
 LDFLAGS  += $(TARGET) -no-pie -Wl,--as-needed -L$(ROOT)/C_Support -L$(ROOT)/T1/lib
 LDLIBS   += -lT1 -lvisa -lpthread -ldl -lm
