@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anotherWindow, statusFor } from '../src/status';
+import { anotherWindow, statusFor, usbSupportFailed } from '../src/status';
 
 test('a connected board shows its name, and a click shows the log', () => {
   const s = statusFor({ kind: 'ready', hostname: 'SMU1' });
@@ -26,4 +26,10 @@ test('each state has its text, and problems lead to the fix', () => {
 
 test('a link in another window says so', () => {
   assert.ok(anotherWindow().text.endsWith('D1a: link is in another window'));
+});
+
+test("a failure to load USB support says so and leads to the log", () => {
+  const s = usbSupportFailed();
+  assert.ok(s.text.endsWith('D1a: USB support failed'));
+  assert.equal(s.command, 'd1aLink.showLog');
 });

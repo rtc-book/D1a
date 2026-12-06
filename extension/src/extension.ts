@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import { hostHasNiAddress, UsbBoards } from './board';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
-import { anotherWindow, Status, statusFor } from './status';
+import { anotherWindow, Status, statusFor, usbSupportFailed } from './status';
 
 const PORT = 3922;
 const IMAGE = 'ghcr.io/rtc-book/d1a';
@@ -61,7 +61,7 @@ export function activate(context: vscode.ExtensionContext): void {
       unwatch = usb.watch(() => running?.controller.poke());
     } catch (e) {
       log(`can't load USB support: ${(e as Error).message}`);
-      show({ text: '$(error) D1a: USB support failed', tooltip: "The extension couldn't load its USB support. Click to show the log.", command: 'd1aLink.showLog' });
+      show(usbSupportFailed());
       await relay.close();
       return;
     }

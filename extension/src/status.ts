@@ -31,3 +31,11 @@ export function anotherWindow(): Status {
     command: 'd1aLink.showLog',
   };
 }
+
+export function usbSupportFailed(): Status {
+  return {
+    text: '$(error) D1a: USB support failed',
+    tooltip: "The extension couldn't load its USB support. Click to show the link's log.",
+    command: 'd1aLink.showLog',
+  };
+}
