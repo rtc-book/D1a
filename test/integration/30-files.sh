@@ -61,15 +61,20 @@ assert_contains "$out" "Here" "run works where an older program file has the lab
 on_board 'test -d /home/admin/me477/hello-world' && pass "the lab's folder replaces the older program file" \
   || fail "the lab's folder replaces the older program file" "$out"
 
-# Closing the run's terminal in VS Code hangs up myrio and ssh (SIGHUP to
-# the process group). What the program wrote still comes back.
+# Closing the run's terminal in VS Code (trash icon, Terminate or Restart
+# Task): the terminal's pty hangs up, and the kernel sends SIGHUP only to its
+# session leader, myrio, which bash -c execs. script stands in for the
+# terminal; killing it closes the pty.
+procs() { for p in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$p/cmdline" | grep -q "$1" && echo "${p#/proc/}"; done; }
 rm -f hangup/partial.txt
-setsid myrio run hangup >/tmp/hangup.log 2>&1 &
-run_pid=$!
+SHELL=/bin/bash script -qc 'myrio run hangup' /dev/null >/tmp/hangup.log 2>&1 &
+script_pid=$!
 for _ in $(seq 150); do grep -q waiting /tmp/hangup.log && break; sleep 0.2; done
-kill -HUP -- -"$run_pid"
-wait_gone "$run_pid" 15 && pass "a run ends when its terminal closes" \
-  || { fail "a run ends when its terminal closes" "$(cat /tmp/hangup.log)"; kill "$run_pid" 2>/dev/null; }
-assert_file hangup/partial.txt "files written before the terminal closed come back"
-on_board 'pidof hangup || killall -0 hangup' >/dev/null 2>&1 && fail "the program ends when its terminal closes" \
-  || pass "the program ends when its terminal closes"
+kill -KILL "$script_pid"
+for _ in $(seq 25); do [ -f hangup/partial.txt ] && break; sleep 0.2; done
+assert_file hangup/partial.txt "files written before the terminal closed come back within 5 s"
+assert_contains "$(on_board 'killall -0 hangup 2>/dev/null && echo running || echo gone')" gone \
+  "the program on the board ends when its terminal closes"
+for _ in $(seq 25); do [ -z "$(procs '[m]yrio run hangup')" ] && break; sleep 0.2; done
+[ -z "$(procs '[m]yrio run hangup')" ] && pass "myrio ends when its terminal closes" \
+  || fail "myrio ends when its terminal closes" "$(cat /tmp/hangup.log)"

@@ -68,3 +68,11 @@ assert_not_contains "$out" "myrio: copied out.txt" "fetch doesn't report a file 
 [ $status -ne 0 ] && pass "fetch fails when it can't write the file" || fail "fetch fails when it can't write the file" "$out"
 [ ! -e writes-file/out.txt.part ] && pass "fetch leaves no partial file" || fail "fetch leaves no partial file"
 rmdir writes-file/out.txt
+
+# Ctrl-C typed in a terminal (script stands in for VS Code's): ssh passes it
+# to the board as a keystroke.
+(for _ in $(seq 150); do grep -q sleeping /tmp/tty-int.log 2>/dev/null && break; sleep 0.2; done
+ printf '\003'; sleep 15) | SHELL=/bin/bash script -qec 'myrio run sleeper' /dev/null >/tmp/tty-int.log 2>&1
+status=$?
+assert_contains "$(cat /tmp/tty-int.log)" "myrio: sleeper stopped (Ctrl-C)" "Ctrl-C typed in the terminal stops the program"
+[ $status -eq 130 ] && pass "Ctrl-C typed in the terminal gives exit 130" || fail "Ctrl-C typed in the terminal gives exit 130" "exit $status: $(cat /tmp/tty-int.log)"

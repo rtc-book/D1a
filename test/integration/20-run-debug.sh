@@ -79,6 +79,24 @@ myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10
 wait_gone "$first_pid" 10 || kill "$first_pid" 2>/dev/null
 
+# An earlier session that ends after a newer one has started (F5 twice)
+# leaves the newer session's forward alone. The stand-in "forward" is a
+# process whose command line looks like one.
+start_debug debug-demo /tmp/debug-old.log
+old_pid=$debug_pid
+bash -c 'exec -a "socat TCP-LISTEN:2345,bind=127.0.0.1" sleep 60' &
+newer=$!
+echo "$newer" > build/current.forward
+on_board 'killall gdbserver 2>/dev/null || pkill -x gdbserver'
+wait_gone "$old_pid" 10 || kill "$old_pid" 2>/dev/null
+kill -0 "$newer" 2>/dev/null && pass "an earlier session's end leaves a newer forward running" \
+  || fail "an earlier session's end leaves a newer forward running" "$(cat /tmp/debug-old.log)"
+[ "$(cat build/current.forward 2>&1)" = "$newer" ] && pass "an earlier session's end keeps the newer forward's record" \
+  || fail "an earlier session's end keeps the newer forward's record" "$(cat build/current.forward 2>&1)"
+kill "$newer" 2>/dev/null; rm -f build/current.forward
+[ -z "$(ss -Hltn 'sport = :2345')" ] && pass "the earlier session's own forward is gone" \
+  || fail "the earlier session's own forward is gone" "$(ss -ltnp)"
+
 myrio run sleeper >/tmp/sleeper.log 2>&1 &
 run_pid=$!
 for _ in $(seq 150); do grep -q sleeping /tmp/sleeper.log && break; sleep 0.2; done

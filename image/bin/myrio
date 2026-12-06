@@ -71,10 +71,15 @@ use_root() {
 # Log in with this computer's key if it has one (myrio setup), otherwise
 # with a blank password, the factory setting: /bin/true answers the password
 # prompt with nothing.
+# board_ssh_args sets ssh_args, the options for logging in to the board.
+board_ssh_args() {
+  ssh_args=("${ssh_opts[@]}" -o NumberOfPasswordPrompts=1)
+  if [ -f "$key" ]; then ssh_args+=(-i "$key" -o IdentitiesOnly=yes); fi
+}
 ssh_board() {
-  local opts=(-o NumberOfPasswordPrompts=1)
-  [ -f "$key" ] && opts+=(-i "$key" -o IdentitiesOnly=yes)
-  SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force ssh "${ssh_opts[@]}" "${opts[@]}" "$@"
+  local ssh_args
+  board_ssh_args
+  SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force ssh "${ssh_args[@]}" "$@"
 }
 on_board() { ssh_board "$user@$host" "$@"; }
 # Whether the board answers within 3 seconds.
@@ -194,20 +199,23 @@ here() {
 start_forward() {
   stop_forward
   socat "TCP-LISTEN:$gdb_port,bind=127.0.0.1,reuseaddr" "TCP:$host:$gdb_port" </dev/null >/dev/null 2>&1 &
-  echo $! > "$current.forward"
+  forward_pid=$!
+  echo "$forward_pid" > "$current.forward"
   for _ in $(seq 40); do
     [ -z "$(ss -Hltn "sport = :$gdb_port" 2>/dev/null)" ] || return 0
     sleep 0.05
   done
 }
+# stop_forward [PID]: stop the forward PID, by default the one recorded, and
+# forget it if it's the one recorded (a newer session's isn't this one's).
 stop_forward() {
-  local pid
-  pid=$(cat "$current.forward" 2>/dev/null) || return 0
+  local pid=${1:-$(cat "$current.forward" 2>/dev/null)}
+  [ -n "$pid" ] || return 0
   # Usually it has already ended, after its one connection.
-  if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q "TCP-LISTEN:$gdb_port,"; then
+  if tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q "TCP-LISTEN:$gdb_port,"; then
     kill "$pid" 2>/dev/null || true
   fi
-  rm -f "$current.forward"
+  [ "$(cat "$current.forward" 2>/dev/null)" != "$pid" ] || rm -f "$current.forward"
 }
 
 # stop_here: stop the sandbox session that's running, if any: SIGTERM, then
@@ -216,7 +224,10 @@ stop_forward() {
 stop_here() {
   local pid i
   pid=$(cat "$current.pid" 2>/dev/null) || return 0
-  if [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null; then
+  # Only a sandbox program (./build/NAME) or its gdbserver: the file is stale
+  # if VS Code closed the terminal, and the ID may be another process's now.
+  if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q '\./build/' &&
+     kill -TERM "$pid" 2>/dev/null; then
     for i in $(seq 25); do
       kill -0 "$pid" 2>/dev/null || break
       [ "$i" = 13 ] && kill -KILL "$pid" 2>/dev/null
@@ -428,14 +439,26 @@ case $cmd in
     fi
     copy run; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
-    status=0
-    # If VS Code closes the terminal (SIGHUP), ssh ends, the board's shell
-    # stops the program, and myrio copies back its files with no terminal.
-    trap 'exec >/dev/null 2>&1' HUP
-    on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && ./$name; exit \$?" || status=$?
+    # When VS Code closes the terminal, the kernel sends SIGHUP to myrio alone
+    # (bash -c execs it). So ssh runs in the background, as its own process
+    # (exec), and the trap passes the hangup on at once: ssh ends, the board's
+    # shell stops the program, and myrio copies back its files with no
+    # terminal. (ssh -tt puts the terminal in raw mode, so Ctrl-C reaches the
+    # board as a keystroke, and a background job ignoring SIGINT doesn't matter.)
+    ssh_pid=
+    trap 'exec >/dev/null 2>&1; [ -z "$ssh_pid" ] || kill -HUP "$ssh_pid" 2>/dev/null || :' HUP
+    board_ssh_args
+    (export SSH_ASKPASS=/bin/true SSH_ASKPASS_REQUIRE=force
+     exec ssh "${ssh_args[@]}" -tt "$user@$host" "cd $dir/$name && $mark_start && trap : INT TERM && ./$name; exit \$?") <&0 &
+    ssh_pid=$!
+    while :; do
+      if wait "$ssh_pid"; then status=0; else status=$?; fi
+      kill -0 "$ssh_pid" 2>/dev/null || break   # wait was cut short by the trap
+    done
     check_lost $status
-    say_ended "$name" $status
-    copy_back "$lab" "$name"
+    # || : here and below: after a hangup, a message being written can fail.
+    say_ended "$name" $status || :
+    copy_back "$lab" "$name" || :
     exit $status
     ;;
   debug)
@@ -456,7 +479,7 @@ case $cmd in
     echo "myrio: starting gdbserver on port $gdb_port"
     status=0
     on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && $gdbserver :$gdb_port ./$name; exit \$?" || status=$?
-    stop_forward
+    stop_forward "$forward_pid"
     check_lost $status
     case $status in
       130|137|143) echo "myrio: debugging stopped"; exit 0 ;;

@@ -46,3 +46,14 @@ assert_not_contains "$(cat /tmp/sb-stop.log)" "address space randomization" "gdb
 
 out=$(timeout 30 myrio fetch local.txt sandbox 2>&1)
 assert_contains "$out" "already in its folder" "fetch in the sandbox says its files are already in its folder"
+
+# A stale build/current.pid (the terminal was closed) that now names another
+# process: that process is left alone.
+sleep 60 &
+other=$!
+echo "$other" > build/current.pid
+out=$(timeout 30 myrio run sandbox 2>&1)
+kill -0 "$other" 2>/dev/null && pass "a stale process ID doesn't stop another program" \
+  || fail "a stale process ID doesn't stop another program" "$out"
+assert_contains "$out" "sandbox on" "the run goes ahead after a stale process ID"
+kill "$other" 2>/dev/null
