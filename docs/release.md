@@ -1,0 +1,36 @@
+# Releasing D1a.2.0
+
+Steps for the instructor, in order. Commands run in a terminal on a computer with `git`, `gh` and Docker.
+
+## Before the release
+
+- [ ] The real-board checks pass on macOS: `test/hardware/run.sh`, and F5, Cmd-Shift-B and IntelliSense in the workspace.
+- [ ] The extension's link works on Windows (with the driver installer) and on Linux (with the udev rule). Remove the "Not yet tested" warnings from `docs/setup.md` for what was tested, and update the list of tested systems at its top and in `extension/README.md`.
+- [ ] The repository has a `LICENSE` file. The Marketplace needs one.
+- [ ] The container package `ghcr.io/rtc-book/d1a` is public: on GitHub, **rtc-book** > **Packages** > **d1a** > **Package settings** > **Change visibility**.
+- [ ] The Marketplace publisher `rtc-book` exists, and the repository has the secret `VSCE_PAT` with a token that can publish for it.
+
+## Names that change at the release
+
+- [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
+- [ ] In `docs/setup.md`, change `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
+- [ ] If the workspace's `main` branch becomes D1a.2, change the clone command and the zip link in `docs/setup.md`, and the guide link in the workspace's `README.md`.
+- [ ] In `extension/package.json`, the version is `2.0.0` (the publish job requires `2.0.x` for the tag `D1a.2.0`).
+
+## Release
+
+1. Merge or push the `D1a.2` branch as decided, then tag it. The tag starts the image and extension workflows:
+
+```
+git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
+```
+
+2. Check that the image has both platforms under the tags `2` and `2.0`:
+
+```
+docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
+```
+
+3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists version 2.0.0 for macOS, Windows and Linux.
+4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`.
+5. Open the workspace on a computer that has never used it, following `docs/setup.md` from step 2, and run `hello-world` on the board.
