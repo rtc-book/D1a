@@ -25,7 +25,7 @@ assert_not_contains "$out" "copied" "a program that writes nothing copies nothin
 rm -f writes-file/out.txt "writes-file/data 1.csv"
 on_board 'rm -f /home/admin/me477/writes-file/out.txt'
 start_debug writes-file /tmp/debug.log
-timeout 60 gdb-multiarch -batch -ex "target remote $MYRIO_HOST:2345" -ex continue build/current >/tmp/gdb.log 2>&1
+timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex continue build/current >/tmp/gdb.log 2>&1
 out=$(myrio stop 2>&1)
 assert_contains "$out" "myrio: copied out.txt from the board" "stop after debugging copies the files"
 assert_file writes-file/out.txt "the file from the debug session is in the lab folder"

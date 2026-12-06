@@ -17,8 +17,9 @@ else fail "program runs in its lab folder on the board" "$out"; fi
 out=$(myrio run fails 2>&1); status=$?
 [ $status -eq 3 ] && pass "run exits with the program's status" || fail "run exits with the program's status" "exit $status: $out"
 
+# As VS Code does: myrio forwards 127.0.0.1:2345 in the container to the board.
 gdb_session() {
-  timeout 60 gdb-multiarch -batch -ex "target remote $MYRIO_HOST:2345" -ex "break average" \
+  timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex "break average" \
     -ex continue -ex "info args" -ex delete -ex continue build/current 2>&1
 }
 
@@ -33,6 +34,8 @@ assert_contains "$out" "n = 5" "debugger stops in average()"
 assert_contains "$out" "exited normally" "debugger sees the program exit"
 myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10 && pass "debug ends when the program ends" || fail "debug ends when the program ends" "$(cat /tmp/debug1.log)"
+[ -z "$(ss -Hltn 'sport = :2345')" ] && pass "nothing listens on port 2345 here after a session" \
+  || fail "nothing listens on port 2345 here after a session" "$(ss -ltnp)"
 
 if start_debug debug-demo /tmp/debug2.log; then pass "a second debug session starts"
 else fail "a second debug session starts" "$(cat /tmp/debug2.log)"; fi
@@ -40,14 +43,28 @@ assert_contains "$(gdb_session)" "exited normally" "the second session runs to t
 myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10
 
+# A session the debugger never connects to (F5, then Stop before it attaches).
 start_debug debug-demo /tmp/debug3.log
 myrio stop >/tmp/stop.log 2>&1
 wait_gone "$debug_pid" 10 && pass "stop ends a debug session within 10 s" \
   || { fail "stop ends a debug session within 10 s" "$(cat /tmp/debug3.log /tmp/stop.log)"; kill "$debug_pid" 2>/dev/null; }
+[ -z "$(ss -Hltn 'sport = :2345')" ] && pass "stop frees port 2345 here" \
+  || fail "stop frees port 2345 here" "$(ss -ltnp)"
 if start_debug debug-demo /tmp/debug4.log; then pass "debug starts again after stop"
 else fail "debug starts again after stop" "$(cat /tmp/debug4.log)"; fi
+assert_contains "$(gdb_session)" "exited normally" "the debugger connects again after stop"
 myrio stop >/dev/null 2>&1
 wait_gone "$debug_pid" 10
+
+# A session left waiting, then debug again without stop (F5 twice).
+start_debug debug-demo /tmp/debug5.log
+first_pid=$debug_pid
+if start_debug debug-demo /tmp/debug6.log; then pass "debug starts while an earlier session waits"
+else fail "debug starts while an earlier session waits" "$(cat /tmp/debug6.log)"; fi
+assert_contains "$(gdb_session)" "exited normally" "the debugger reaches the newer session"
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10
+wait_gone "$first_pid" 10 || kill "$first_pid" 2>/dev/null
 
 myrio run sleeper >/tmp/sleeper.log 2>&1 &
 run_pid=$!

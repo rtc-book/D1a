@@ -186,6 +186,28 @@ here() {
   rm -f "$current.pid"
 }
 
+# VS Code's debugger connects to gdbserver at 127.0.0.1:GDB_PORT in the
+# container: for a sandbox, gdbserver itself; for a lab, a forward to the
+# board's gdbserver, which takes one connection. Its process ID is in
+# build/current.forward. (The USB link's socat is a different process.)
+start_forward() {
+  stop_forward
+  socat "TCP-LISTEN:$gdb_port,bind=127.0.0.1,reuseaddr" "TCP:$host:$gdb_port" </dev/null >/dev/null 2>&1 &
+  echo $! > "$current.forward"
+  for _ in $(seq 40); do
+    [ -z "$(ss -Hltn "sport = :$gdb_port" 2>/dev/null)" ] || return 0
+    sleep 0.05
+  done
+}
+stop_forward() {
+  local pid
+  pid=$(cat "$current.forward" 2>/dev/null) || return 0
+  if [ -n "$pid" ] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "TCP-LISTEN:$gdb_port,"; then
+    kill "$pid" 2>/dev/null || true
+  fi
+  rm -f "$current.forward"
+}
+
 # stop_here: stop the sandbox session that's running, if any: SIGTERM, then
 # SIGKILL after 2.5 seconds, as on the board. gdbserver ends the program it
 # started when it exits.
@@ -398,7 +420,7 @@ case $cmd in
   debug)
     build "${1:-.}"
     if [ "$(where_runs)" = computer ]; then
-      stop_here; record_current debug computer
+      stop_here; stop_forward; record_current debug computer
       echo "myrio: starting gdbserver on port $gdb_port"
       # Docker doesn't let gdbserver turn off address randomization; don't try.
       here gdbserver --no-disable-randomization "127.0.0.1:$gdb_port" "./build/$name"
@@ -407,11 +429,13 @@ case $cmd in
       esac
       exit $status
     fi
-    copy debug; stop_on_board $previous $name
+    copy debug; stop_on_board $previous $name; stop_here
     gdbserver=$(board_gdbserver)
+    start_forward
     echo "myrio: starting gdbserver on port $gdb_port"
     status=0
     on_board_tty "cd $dir/$name && $mark_start && trap : INT TERM && $gdbserver :$gdb_port ./$name; exit \$?" || status=$?
+    stop_forward
     check_lost $status
     case $status in
       130|137|143) echo "myrio: debugging stopped"; exit 0 ;;
@@ -422,6 +446,7 @@ case $cmd in
     if [ "${1:-}" = --debug ] && [ "$(cat "$current.mode" 2>/dev/null)" != debug ]; then
       exit 0   # the last session is a run, which handles its own ending
     fi
+    stop_forward
     if [ "$(cat "$current.where" 2>/dev/null)" = computer ]; then stop_here; exit 0; fi
     check_login
     name=$(current_name)
