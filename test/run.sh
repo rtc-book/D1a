@@ -6,7 +6,10 @@
 # TEST is a file name in test/integration without .sh; the default is all of
 # them. Each test runs in a fresh copy of test/workspace, in a d1a:test
 # container on the network d1a-test, with a freshly started board named
-# "board". Needs Docker, and a host that can run ARM programs under QEMU.
+# "board". Tests named *.host.sh run here on the host instead, with
+# D1A_TEST_BOARD (the board's container), D1A_TEST_NET and D1A_TEST_WS (the
+# workspace copy) set. Needs Docker, and a host that can run ARM programs
+# under QEMU.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -49,6 +52,11 @@ for t in "${tests[@]}"; do
   echo "== $t"
   start_board || { failed+=("$t"); continue; }
   fresh_workspace "$t"
+  if [[ $t == *.host ]]; then
+    D1A_TEST_BOARD=$board D1A_TEST_NET=$net D1A_TEST_WS=$PWD/$work/$t \
+      bash "test/integration/$t.sh" || failed+=("$t")
+    continue
+  fi
   docker run --rm --network "$net" --cap-add NET_ADMIN --device /dev/net/tun \
     -v "$PWD/$work/$t:/workspaces/w" -v "$PWD/test:/test:ro" -w /workspaces/w \
     -e MYRIO_HOST=board -e D1A_WORKSPACE=/workspaces/w \

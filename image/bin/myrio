@@ -104,15 +104,25 @@ build() {
   make --no-print-directory -C "$lab" D1A_WORKSPACE="$root"
 }
 
+# Each lab runs in its own folder on the board, $dir/<lab>, so files it writes
+# stay apart from other labs' files.
 copy() {
   check_login
-  echo "myrio: copying $name to $host:$dir"
+  local to=$dir/$name
+  echo "myrio: copying $name to $host:$to"
   # Write to a temporary name, then rename, so a running copy doesn't block it.
-  on_board "mkdir -p $dir && cat > $dir/.$name.new && chmod +x $dir/.$name.new && mv -f $dir/.$name.new $dir/$name" \
+  on_board "mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
+  previous=$(current_name)
   mkdir -p "$(dirname "$current")"
-  ln -sf "$lab/build/$name" "$current"
-  echo "$name" > "$root/build/current.name"
+  ln -sfn "$lab/build/$name" "$current"
+  echo "$lab" > "$current.lab"
+}
+
+# The name of the last lab run or debugged, from build/current.lab.
+current_name() {
+  [ -f "$current.lab" ] && basename "$(cat "$current.lab")"
+  return 0
 }
 
 # macOS and Windows (without NI's driver) have no driver for the board's USB
@@ -159,11 +169,27 @@ board_gdbserver() {
   esac
 }
 
+# Stop gdbserver and the named programs on the board and wait for them to go,
+# matching on process names (killall, or pkill -x: pidof misses programs run
+# under QEMU, as on test/fake-myrio),
+# so gdbserver's port is free again: SIGTERM, then SIGKILL for whatever is
+# left after 2.5 seconds, then up to 2.5 seconds more.
 stop_on_board() {
-  local names="gdbserver"
-  [ -f "$root/build/current.name" ] && names="$names $(cat "$root/build/current.name")"
-  # Wait a moment after a kill, so gdbserver's port is free again.
-  on_board "for n in $names; do (killall \$n || pkill -x \$n) 2>/dev/null && sleep 1; done; true" || true
+  local names="gdbserver $*"
+  on_board "names='$names'
+    signal() { for n in \$names; do killall -\$1 \$n 2>/dev/null || pkill -\$1 -x \$n 2>/dev/null; done; }
+    gone() { for n in \$names; do (killall -0 \$n || pkill -0 -x \$n) 2>/dev/null && return 1; done; return 0; }
+    signal TERM
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+      gone && break
+      [ \$i = 13 ] && signal KILL
+      sleep 0.2
+    done; true" || true
+}
+
+# ssh exits with 255 when it loses the board, or can't reach it.
+lost_board() {
+  die "lost the connection to the myRIO at $host. Check the USB cable. If the board restarted, wait 30 seconds and try again."
 }
 
 cmd=${1:-}; shift || true
@@ -174,17 +200,23 @@ esac
 case $cmd in
   build) build "${1:-.}" ;;
   run)
-    build "${1:-.}"; copy; stop_on_board
+    build "${1:-.}"; copy; stop_on_board $previous $name
     echo "myrio: running $name (Ctrl-C stops it)"
-    on_board_tty "cd $dir && ./$name"
+    status=0
+    on_board_tty "cd $dir/$name && ./$name" || status=$?
+    [ $status -ne 255 ] || lost_board
+    exit $status
     ;;
   debug)
-    build "${1:-.}"; copy; stop_on_board
+    build "${1:-.}"; copy; stop_on_board $previous $name
     gdbserver=$(board_gdbserver)
     echo "myrio: starting gdbserver on port $gdb_port"
-    on_board_tty "cd $dir && exec $gdbserver :$gdb_port ./$name"
+    status=0
+    on_board_tty "cd $dir/$name && exec $gdbserver :$gdb_port ./$name" || status=$?
+    [ $status -ne 255 ] || lost_board
+    exit $status
     ;;
-  stop) check_login; stop_on_board ;;
+  stop) check_login; stop_on_board "$(current_name)" ;;
   setup)
     mkdir -p "$(dirname "$key")"
     [ -f "$key" ] || ssh-keygen -q -t ed25519 -N "" -C "myrio-devcontainer" -f "$key"

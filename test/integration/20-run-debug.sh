@@ -1,0 +1,80 @@
+# myrio run, debug and stop. Each lab runs in its own folder on the board.
+. /test/lib.sh
+
+out=$(myrio run debug-demo 2>&1)
+assert_contains "$out" "done after 3 passes" "run shows the program's output"
+if on_board 'test -x /home/admin/me477/debug-demo/debug-demo'; then pass "program is copied to its lab folder on the board"
+else fail "program is copied to its lab folder on the board" "$(on_board 'ls -R /home/admin/me477' 2>&1)"; fi
+[ "$(readlink build/current)" = /workspaces/w/debug-demo/build/debug-demo ] && pass "build/current points to the program" \
+  || fail "build/current points to the program" "$(ls -l build 2>&1)"
+[ "$(cat build/current.lab 2>&1)" = /workspaces/w/debug-demo ] && pass "build/current.lab names the lab folder" \
+  || fail "build/current.lab names the lab folder" "$(cat build/current.lab 2>&1)"
+
+out=$(myrio run writes-file 2>&1)
+if on_board 'test -f /home/admin/me477/writes-file/out.txt'; then pass "program runs in its lab folder on the board"
+else fail "program runs in its lab folder on the board" "$out"; fi
+
+out=$(myrio run fails 2>&1); status=$?
+[ $status -eq 3 ] && pass "run exits with the program's status" || fail "run exits with the program's status" "exit $status: $out"
+
+# start_debug LAB LOG: myrio debug in the background, waiting for gdbserver.
+start_debug() {
+  myrio debug "$1" >"$2" 2>&1 &
+  debug_pid=$!
+  for _ in $(seq 150); do
+    grep -q "Listening on port" "$2" && return 0
+    kill -0 "$debug_pid" 2>/dev/null || return 1
+    sleep 0.2
+  done
+  return 1
+}
+# wait_gone PID SECONDS: true if PID exits within SECONDS.
+wait_gone() {
+  for _ in $(seq $(($2 * 5))); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.2; done
+  return 1
+}
+gdb_session() {
+  timeout 60 gdb-multiarch -batch -ex "target remote $MYRIO_HOST:2345" -ex "break average" \
+    -ex continue -ex "info args" -ex delete -ex continue build/current 2>&1
+}
+
+if start_debug debug-demo /tmp/debug1.log; then pass "debug starts gdbserver"
+else fail "debug starts gdbserver" "$(cat /tmp/debug1.log)"; fi
+starting=$(grep -n "myrio: starting gdbserver on port 2345" /tmp/debug1.log | cut -d: -f1)
+listening=$(grep -n "Listening on port 2345" /tmp/debug1.log | cut -d: -f1)
+[ -n "$starting" ] && [ -n "$listening" ] && [ "$starting" -lt "$listening" ] \
+  && pass "debug says it's starting gdbserver first" || fail "debug says it's starting gdbserver first" "$(cat /tmp/debug1.log)"
+out=$(gdb_session)
+assert_contains "$out" "n = 5" "debugger stops in average()"
+assert_contains "$out" "exited normally" "debugger sees the program exit"
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10 && pass "debug ends when the program ends" || fail "debug ends when the program ends" "$(cat /tmp/debug1.log)"
+
+if start_debug debug-demo /tmp/debug2.log; then pass "a second debug session starts"
+else fail "a second debug session starts" "$(cat /tmp/debug2.log)"; fi
+assert_contains "$(gdb_session)" "exited normally" "the second session runs to the end"
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10
+
+start_debug debug-demo /tmp/debug3.log
+myrio stop >/tmp/stop.log 2>&1
+wait_gone "$debug_pid" 10 && pass "stop ends a debug session within 10 s" \
+  || { fail "stop ends a debug session within 10 s" "$(cat /tmp/debug3.log /tmp/stop.log)"; kill "$debug_pid" 2>/dev/null; }
+if start_debug debug-demo /tmp/debug4.log; then pass "debug starts again after stop"
+else fail "debug starts again after stop" "$(cat /tmp/debug4.log)"; fi
+myrio stop >/dev/null 2>&1
+wait_gone "$debug_pid" 10
+
+myrio run sleeper >/tmp/sleeper.log 2>&1 &
+run_pid=$!
+for _ in $(seq 150); do grep -q sleeping /tmp/sleeper.log && break; sleep 0.2; done
+myrio stop >/dev/null 2>&1
+wait_gone "$run_pid" 10 && pass "stop ends a running program" \
+  || { fail "stop ends a running program" "$(cat /tmp/sleeper.log)"; kill "$run_pid" 2>/dev/null; }
+
+myrio run stubborn >/tmp/stubborn.log 2>&1 &
+run_pid=$!
+for _ in $(seq 150); do grep -q "ignoring SIGTERM" /tmp/stubborn.log && break; sleep 0.2; done
+myrio stop >/dev/null 2>&1
+wait_gone "$run_pid" 10 && pass "stop ends a program that ignores SIGTERM" \
+  || { fail "stop ends a program that ignores SIGTERM" "$(cat /tmp/stubborn.log)"; kill "$run_pid" 2>/dev/null; }

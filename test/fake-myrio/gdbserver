@@ -1,15 +1,28 @@
 #!/bin/bash
 # Stand-in for gdbserver: runs the ARM program under QEMU's gdb stub.
 # usage: gdbserver :PORT PROGRAM [ARGS...]
+#
+# QEMU runs as a child, not with exec, so this process keeps the name
+# gdbserver and `killall gdbserver` stops the session, as on the board.
+# QEMU passes SIGTERM to the program it runs, which hasn't started while QEMU
+# waits for GDB, so SIGKILL it: gdbserver's program dies with gdbserver.
 port=${1#*:}; shift
 echo "Process $1 created (QEMU stand-in)"
+qemu-arm -L / -g "$port" "$@" &
+child=$!
+trap 'kill -KILL $child 2>/dev/null' TERM HUP INT
 # Print gdbserver's ready line once QEMU is actually listening.
 hexport=$(printf '%04X' "$port")
-( for _ in $(seq 100); do
-    if grep -q ":$hexport 00000000:0000 0A" /proc/net/tcp 2>/dev/null ||
-       grep -q ":$hexport 00000000000000000000000000000000:0000 0A" /proc/net/tcp6 2>/dev/null; then
-      echo "Listening on port $port"; exit
-    fi
-    sleep 0.1
-  done ) &
-exec qemu-arm -L / -g "$port" "$@"
+for _ in $(seq 100); do
+  if grep -q ":$hexport 00000000:0000 0A" /proc/net/tcp 2>/dev/null ||
+     grep -q ":$hexport 00000000000000000000000000000000:0000 0A" /proc/net/tcp6 2>/dev/null; then
+    echo "Listening on port $port"; break
+  fi
+  kill -0 $child 2>/dev/null || break
+  sleep 0.1
+done
+wait $child
+status=$?
+# wait returns early when a trapped signal arrives; wait again for QEMU to go.
+kill -0 $child 2>/dev/null && wait $child
+exit $status
