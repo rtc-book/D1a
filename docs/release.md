@@ -12,15 +12,15 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 - [ ] The Marketplace publisher `rtc-book` exists, with a Trusted Publishing policy for the workflow (done 2026-12-06; version 2.0.0 was published from the branch that day). At <https://marketplace.visualstudio.com/manage>, sign in with a Microsoft account, choose **Create publisher**, and enter `rtc-book` as the ID and `RTC Book` as the name. Then open the publisher, choose **Trusted Publishing** > **Create**, and enter: policy name `Extension workflow`, repository owner `rtc-book`, repository `D1a`, workflow `extension.yml`, environment empty. No token or secret is needed.
 
 - [ ] rtcbook.org already describes three things that D1a.2 doesn't do yet. Make each true before the release, or change the book (`real-time-computing-parody`, then a new `v*` tag and the `rtcbook-web` Deploy workflow):
-  - `hello-world` runs on the development computer (`sandbox.mk`), and `lab0` is the first program for the board. The book says so in section 0.3 (`chapters/getting-started/the-eclipse-workspace-and-hello-world.md`, the paragraph and terminal output after `main.c`), section 0.5 (`chapters/getting-started/getting-started-with-c.md`, first paragraph of "A sandbox for C") and the A.3 table (`chapters/target-system-hardware-setup/d1a-setup.online.md`, the row on running `hello-world`). Change this guide's `hello-world` steps and `docs/windows.md` to match.
-  - `gh` is installed in the image. The book uses it in section C.2 (`chapters/git/a-remote-git-repository.md`) and in two rows of the A.3 table (`gh auth login`, `gh repo create`).
+  - `hello-world` runs on the development computer (`sandbox.mk`), and `lab0` is the first program for the board. The book says so in section 0.3 (`chapters/getting-started/the-eclipse-workspace-and-hello-world.md`, the paragraph and terminal output after `main.c`) and section 0.5 (`chapters/getting-started/getting-started-with-c.md`, first paragraph of "A sandbox for C"). Change this guide's `hello-world` steps and `docs/windows.md` to match.
+  - `gh` is installed in the image. The book uses it in section C.2 (`chapters/git/a-remote-git-repository.md`).
   - The image tag `ghcr.io/rtc-book/d1a:2` exists. The book names it in section A.2 (`chapters/target-system-hardware-setup/specific-d1-development-systems.md`, the D1a.2 list) and in `versions.yaml` (D1, development container image). The release makes this one true.
 
 ## Names that change at the release
 
 - [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
 - [ ] In `docs/setup.md`, change `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [ ] If the workspace's `main` branch becomes D1a.2, change the clone command and the zip link in `docs/setup.md`, the guide link in the workspace's `README.md`, and the workspace and guide links in the book's sections A.2 and A.3 (`chapters/target-system-hardware-setup/` in `real-time-computing-parody`). Do the same for the guide link if this repository's `D1a.2` branch is merged and deleted.
+- [ ] If the workspace's `main` branch becomes D1a.2, change the clone command and the zip link in `docs/setup.md`, the guide link in the workspace's `README.md`, the workspace link in the book's section A.2, and the guide link in section A.3 (`chapters/target-system-hardware-setup/` in `real-time-computing-parody`). Do the same for the guide link if this repository's `D1a.2` branch is merged and deleted.
 - [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`) and higher than the version on the Marketplace, which never takes a version twice.
 
 ## Release
