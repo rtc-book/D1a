@@ -27,7 +27,7 @@ git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 8. Download [Zadig](https://zadig.akeo.ie/) and run it. Choose **Options** > **List All Devices**. Find the myRIO entry with USB ID `3923 762F` whose current driver is empty. If there are several myRIO entries, write down each one's name and driver, and pick the empty one. Select **WinUSB** as the target driver and click **Install Driver**.
 9. In VS Code, run **D1a: Restart USB Link**. Expected: within a few seconds the status bar shows `D1a:` and the board's name.
 10. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
-11. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `Hello World!`, and the board's display shows it too.
+11. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
 12. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once, continue, and stop the debugger.
 13. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
 14. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
