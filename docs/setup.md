@@ -58,7 +58,7 @@ git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 
 Or download [T1D1-workspace-D1a.2.zip](https://github.com/rtc-book/T1D1-workspace/archive/refs/heads/D1a.2.zip) and unzip it.
 
-If you downloaded the zip, use the folder that contains `lab0` and `C_Support`. On Windows, **Extract All** can put it inside a second folder with the same name.
+If you downloaded the zip, use the folder that contains `lab0` and `C_Support`. On Windows, **Extract All** can put it inside a second folder with the same name. Rename that folder from `T1D1-workspace-D1a.2` to `T1D1-workspace`, the name the book uses.
 
 Keep the workspace out of folders that OneDrive, iCloud Drive or Dropbox sync. The container writes build files in it, and syncing those can fail or slow the build.
 
