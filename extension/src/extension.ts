@@ -6,7 +6,7 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
 import * as vscode from 'vscode';
-import { hostHasNiAddress, UsbBoards } from './board';
+import { Board, hostHasNiAddress, UsbBoards } from './board';
 import { linuxFix } from './fix';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
@@ -17,7 +17,7 @@ const IMAGE = 'ghcr.io/rtc-book/d1a';
 
 interface Running {
   relay: Relay;
-  controller: LinkController<USBDevice>;
+  controller: LinkController<Board>;
   unwatch?: () => void;
 }
 
@@ -140,7 +140,7 @@ function fix(log: (line: string) => void, retry: () => void): void {
   }
   const steps: Partial<Record<NodeJS.Platform, string>> = {
     darwin: 'macOS needs nothing installed for the myRIO.',
-    win32: "Windows needs the WinUSB driver for the myRIO. This version can't install it yet: see the D1a setup guide.",
+    win32: 'Windows needs a driver for the myRIO, once per computer, and installing one needs an administrator account. See "Windows: the board\'s driver" in the D1a setup guide.',
   };
   void vscode.window.showInformationMessage(steps[process.platform] ?? 'Nothing to set up on this computer.');
 }

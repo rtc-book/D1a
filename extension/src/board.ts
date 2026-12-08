@@ -94,21 +94,85 @@ class UsbBoardPort implements BoardPort {
   }
 }
 
-/** The real USB access. Loads the native `usb` module on first use. */
-export class UsbBoards implements UsbAccess<USBDevice> {
-  constructor(private readonly platform: NodeJS.Platform) {}
+/** A myRIO that Windows has no driver for: it's connected, but the `usb` package can't list it. */
+export class DriverlessBoard {
+  constructor(readonly productName: string | null) {}
+}
 
-  async find(): Promise<USBDevice | undefined> {
-    const { usb } = require('usb') as typeof import('usb');
-    const devices = await usb.getDevices();
-    return devices.find((d) => d.vendorId === NI_VENDOR && findEem(d) !== undefined);
+const MYRIO_1900 = '762F';
+
+/**
+ * The myRIO in the output of `pnputil /enum-devices /connected`, if one is
+ * connected. Each device is a block of lines; the labels are in the
+ * computer's language, but the instance ID isn't. The board's own entry has
+ * an instance ID of USB\VID_3923&PID_xxxx\<serial>, and the line after it is
+ * its description, the USB product name. Its interfaces' entries have &MI_.
+ */
+export function findDriverlessBoard(output: string): DriverlessBoard | undefined {
+  for (const block of output.split(/\r?\n\s*\r?\n/)) {
+    const lines = block.split(/\r?\n/);
+    const i = lines.findIndex((l) => /USB\\VID_3923&PID_[0-9A-F]{4}\\/i.test(l));
+    if (i < 0) continue;
+    const pid = /PID_([0-9A-F]{4})/i.exec(lines[i])![1].toUpperCase();
+    const description = /:\s*(.*\S)\s*$/.exec(lines[i + 1] ?? '')?.[1] ?? null;
+    if (pid === MYRIO_1900 || /myRIO/i.test(description ?? '')) return new DriverlessBoard(description);
+  }
+  return undefined;
+}
+
+function listConnected(): Promise<string> {
+  const { execFile } = require('node:child_process') as typeof import('node:child_process');
+  return new Promise((resolve, reject) => {
+    execFile('pnputil.exe', ['/enum-devices', '/connected'], { timeout: 15000, windowsHide: true, maxBuffer: 16 << 20 },
+      (error, stdout) => (error ? reject(error) : resolve(stdout)));
+  });
+}
+
+export interface BoardsDeps {
+  getDevices: () => Promise<USBDevice[]>;
+  /** The output of `pnputil /enum-devices /connected` (Windows). */
+  listConnected: () => Promise<string>;
+  now: () => number;
+}
+
+/** pnputil takes a moment, so while no board is found it runs at most this often. */
+const PNPUTIL_EVERY_MS = 5000;
+
+export type Board = USBDevice | DriverlessBoard;
+
+/** The real USB access. Loads the native `usb` module on first use. */
+export class UsbBoards implements UsbAccess<Board> {
+  private readonly deps: BoardsDeps;
+  private pnputilAt?: number;
+  private driverless?: DriverlessBoard;
+
+  constructor(private readonly platform: NodeJS.Platform, deps: Partial<BoardsDeps> = {}) {
+    this.deps = {
+      getDevices: () => (require('usb') as typeof import('usb')).usb.getDevices(),
+      listConnected,
+      now: Date.now,
+      ...deps,
+    };
   }
 
-  name(device: USBDevice): string {
+  async find(): Promise<Board | undefined> {
+    const devices = await this.deps.getDevices();
+    const device = devices.find((d) => d.vendorId === NI_VENDOR && findEem(d) !== undefined);
+    if (device || this.platform !== 'win32') return device;
+    const now = this.deps.now();
+    if (this.pnputilAt === undefined || now - this.pnputilAt >= PNPUTIL_EVERY_MS) {
+      this.pnputilAt = now;
+      this.driverless = await this.deps.listConnected().then(findDriverlessBoard, () => undefined);
+    }
+    return this.driverless;
+  }
+
+  name(device: Board): string {
     return boardName(device.productName);
   }
 
-  async open(device: USBDevice): Promise<BoardPort> {
+  async open(device: Board): Promise<BoardPort> {
+    if (device instanceof DriverlessBoard) throw new Error('Windows has no driver for the myRIO');
     const eem = findEem(device);
     if (!eem) throw new Error('the device has no CDC EEM interface');
     await device.open();

@@ -14,7 +14,7 @@ export function statusFor(s: BoardState): Status {
     case 'none':
       return { text: '$(debug-disconnect) D1a: no board', tooltip: "No myRIO on USB. Check that it's powered on and its USB cable is plugged in. Click to show the link's log.", command: 'd1aLink.showLog' };
     case 'driver':
-      return { text: '$(warning) D1a: needs driver', tooltip: 'Windows needs the WinUSB driver for the myRIO, once per computer. Click to install it.', command: 'd1aLink.fix' };
+      return { text: '$(warning) D1a: needs driver', tooltip: 'Windows needs a driver for the myRIO, once per computer. Click for how to install it.', command: 'd1aLink.fix' };
     case 'permission':
       return { text: '$(warning) D1a: needs permission', tooltip: 'Linux needs permission for VS Code to use the myRIO, once per computer. Click to set it up.', command: 'd1aLink.fix' };
     case 'ni-driver':

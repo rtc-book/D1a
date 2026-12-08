@@ -2,7 +2,7 @@
   "name": "d1a-link",
   "displayName": "RTC Book D1a Link",
   "description": "Connects a myRIO on USB to the D1a development container, without NI software.",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "icon": "images/icon.png",
   "publisher": "rtc-book",
   "license": "MIT",
