@@ -25,7 +25,7 @@
 #   MYRIO_SSH_PORT  SSH port             default 22
 #   MYRIO_GDB_PORT  gdbserver port       default 2345
 #   MYRIO_USER      login                default admin
-#   MYRIO_DIR       folder on the board  default /home/admin/me477
+#   MYRIO_DIR       folder on the board  default /home/admin/labs
 #   MYRIO_LINK      USB link endpoint    default host.docker.internal:3922
 set -euo pipefail
 
@@ -33,7 +33,7 @@ host=${MYRIO_HOST:-172.22.11.2}
 ssh_port=${MYRIO_SSH_PORT:-22}
 gdb_port=${MYRIO_GDB_PORT:-2345}
 user=${MYRIO_USER:-admin}
-dir=${MYRIO_DIR:-/home/admin/me477}
+dir=${MYRIO_DIR:-/home/admin/labs}
 link=${MYRIO_LINK:-host.docker.internal:3922}
 
 
@@ -153,11 +153,11 @@ copy() {
   check_login
   local to=$dir/$name
   echo "myrio: copying $name to $host:$to"
-  # Test builds before D1a.2 put each program straight in $dir, so a file
-  # there with the lab's name is an old program: the lab's folder replaces it.
-  # D1a.1 (Eclipse) puts its programs in /home/admin, outside $dir.
+  # D1a.1 (Eclipse) puts each program straight in /home/admin, so a board can
+  # have a file where $dir goes, an old program with that name: it's moved
+  # to $dir.old.
   # Write to a temporary name, then rename, so a running copy doesn't block it.
-  on_board "{ [ -d $to ] || rm -f $to; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
+  on_board "{ [ -d $dir ] || [ ! -e $dir ] || { mv -f $dir $dir.old && echo 'myrio: moved the file $dir on the board to $dir.old'; }; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
   record_current "$1" myrio
 }

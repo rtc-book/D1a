@@ -23,7 +23,7 @@ out=$(myrio run hello-world 2>&1)
 assert_not_contains "$out" "copied" "a program that writes nothing copies nothing"
 
 rm -f writes-file/out.txt "writes-file/data 1.csv"
-on_board 'rm -f /home/admin/me477/writes-file/out.txt'
+on_board 'rm -f /home/admin/labs/writes-file/out.txt'
 start_debug writes-file /tmp/debug.log
 timeout 60 gdb-multiarch -batch -ex "target remote 127.0.0.1:2345" -ex continue build/current >/tmp/gdb.log 2>&1
 out=$(myrio stop 2>&1)
@@ -53,13 +53,19 @@ out=$(myrio fetch missing.txt writes-file 2>&1); status=$?
 assert_contains "$out" "missing.txt isn't on the board" "fetch says when a file isn't there"
 [ $status -ne 0 ] && pass "fetch of a missing file exits non-zero" || fail "fetch of a missing file exits non-zero"
 
-# Older tools put each program straight in /home/admin/me477, so a board can
-# have a file where a lab's folder goes.
-on_board 'rm -rf /home/admin/me477/hello-world && printf old > /home/admin/me477/hello-world'
+# A board can have a file where the labs folder goes, such as an old program
+# named labs. It's moved to labs.old, and a second one replaces that.
+for i in 1 2; do
+  on_board "rm -rf /home/admin/labs && printf 'old $i' > /home/admin/labs"
+  out=$(myrio run hello-world 2>&1)
+  assert_contains "$out" "Here" "run works where a file has the labs folder's name ($i)"
+  assert_contains "$out" "myrio: moved the file /home/admin/labs on the board to /home/admin/labs.old" "run says it moved the file ($i)"
+  [ "$(on_board 'cat /home/admin/labs.old' 2>&1)" = "old $i" ] && on_board 'test -d /home/admin/labs/hello-world' \
+    && pass "the file is moved to labs.old and the labs folder made ($i)" \
+    || fail "the file is moved to labs.old and the labs folder made ($i)" "$out"
+done
 out=$(myrio run hello-world 2>&1)
-assert_contains "$out" "Here" "run works where an older program file has the lab's name"
-on_board 'test -d /home/admin/me477/hello-world' && pass "the lab's folder replaces the older program file" \
-  || fail "the lab's folder replaces the older program file" "$out"
+assert_not_contains "$out" "moved" "run moves nothing when the labs folder is there"
 
 # Closing the run's terminal in VS Code (trash icon, Terminate or Restart
 # Task): the terminal's pty hangs up, and the kernel sends SIGHUP only to its
