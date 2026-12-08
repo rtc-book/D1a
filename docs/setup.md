@@ -3,7 +3,7 @@
 D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a). You edit, build and debug programs in VS Code. The compiler, debugger and the myRIO's C libraries are in a Docker container, and the RTC Book D1a Link extension connects the myRIO to the container over USB. NI software isn't needed.
 
 > [!IMPORTANT]
-> These steps are tested on macOS on Apple Silicon. They are not yet tested on macOS on Intel, Windows or Linux. Steps that differ by operating system are labeled.
+> These steps are tested on macOS on Apple Silicon, and on Windows with NI's driver for the myRIO. They are not yet tested on macOS on Intel, on Windows with WinUSB, or on Linux. Steps that differ by operating system are labeled.
 
 1. [What you need](#1-what-you-need)
 2. [Install the software](#2-install-the-software)
@@ -24,6 +24,7 @@ D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a
 - About 4 GB of free disk space for Docker and the D1a image
 - The myRIO-1900 with its power supply and USB cable, and the T1 board
 - An internet connection the first time you open the workspace
+- Windows: a driver for the myRIO, installed once per computer. Installing it needs an administrator account ([Windows: the board's driver](#windows-the-boards-driver)).
 
 ## 2. Install the software
 
@@ -62,6 +63,8 @@ If you downloaded the zip, use the folder that contains `lab0` and `C_Support`. 
 
 Keep the workspace out of folders that OneDrive, iCloud Drive or Dropbox sync. The container writes build files in it, and syncing those can fail or slow the build.
 
+On Windows, keep the workspace on the computer's own disk, for example in `C:\rtc`. Docker can't open a workspace on a network drive, such as `H:`. On a shared lab computer, files on its own disk may not be kept, so push your work to a remote Git repository when you finish.
+
 ## 4. Open the workspace in its container
 
 1. Start Docker Desktop (macOS and Windows).
@@ -88,20 +91,27 @@ When you open the workspace later, VS Code opens it in the container again. **Fi
 | `D1a: board in use` | Another program has the board open | Close that program, then run **D1a: Restart USB Link** from the Command Palette |
 | `D1a: link is in another window` | Another VS Code window runs the link | Use that window, or close it and run **D1a: Restart USB Link** |
 
-Clicking the status bar item shows the link's log, or for the two setup states, starts the setup.
+Clicking the status bar item shows the link's log. For `D1a: needs permission` it starts the setup, and for `D1a: needs driver` it points to the next section.
 
 ### Windows: the board's driver
+
+Windows needs a driver for the myRIO's USB connection. Until it has one, the status bar shows `D1a: needs driver`. The driver is installed once per computer, and installing it needs an administrator account. On a lab or work computer, ask the computer's administrator to install it.
+
+Either of these drivers works:
+
+- NI's driver, which comes with NI's software for the myRIO. With it, the status bar shows `D1a: NI driver`, and the container uses NI's network adapter.
+- WinUSB, installed with Zadig. With it, the status bar shows the board's name.
+
+To install WinUSB:
 
 > [!WARNING]
 > Not yet tested.
 
-Windows has no driver for the myRIO's USB network device unless NI's software is installed. The first time you connect the board, the status bar shows `D1a: needs driver`:
-
-1. Click `D1a: needs driver`.
-2. Windows asks whether to allow the driver installer to make changes. Click **Yes**.
-3. When the installer finishes, the status bar shows the board's name.
-
-This is needed once per computer. If NI's software for the myRIO is installed, the status bar shows `D1a: NI driver` and this step isn't needed.
+1. Download [Zadig](https://zadig.akeo.ie/) and run it.
+2. Choose **Options** > **List All Devices**.
+3. In the list, choose the myRIO. Its USB ID is `3923 762F`.
+4. Choose **WinUSB** as the driver and click **Install Driver**.
+5. In VS Code, run **D1a: Restart USB Link** from the Command Palette. The status bar shows the board's name.
 
 ### Linux: permission for the board
 
@@ -139,7 +149,7 @@ If the USB link isn't up when you run or debug, the terminal shows a message tha
 
 ### Files the program writes
 
-Each lab runs in its own folder on the board, `/home/admin/me477/<lab>`. When the program ends, files it wrote in that folder are copied into the lab folder in the workspace, and the terminal shows `myrio: copied … from the board` for each.
+Each lab runs in its own folder on the board, `/home/admin/labs/<lab>`. When the program ends, files it wrote in that folder are copied into the lab folder in the workspace, and the terminal shows `myrio: copied … from the board` for each.
 
 To copy a file from the board by hand, run **Terminal** > **Run Task** > **myRIO: copy a file from the board** and type the file's name. It goes into the lab folder of the open file.
 
@@ -180,6 +190,9 @@ Set it back to `172.22.11.2` to use USB again.
 | `D1a: USB support failed` or `D1a: link failed` | Run **D1a: Show Link Log** and send the log to your instructor. |
 | `bash: myrio: command not found`, or "'myrio' is not recognized" | The workspace is open on the computer, not in its container. Run **Dev Containers: Reopen in Container**. |
 | Dev Containers says Docker isn't installed | Install Docker ([step 2](#docker)). |
+| Windows: **Reopen in Container** offers to install Docker in WSL, then says the WSL distribution isn't supported | Decline the offer. Start Docker Desktop and run **Dev Containers: Reopen in Container**. If the offer comes back, turn off the setting **Dev › Containers: Execute In WSL** and restart VS Code. |
+| Windows: "A mount config is invalid … a source folder that exists on the machine where the Docker daemon is running" | The workspace is on a network drive, such as `H:`. Clone it to the computer's own disk, for example in `C:\rtc`, and open it from there ([step 3](#3-get-the-workspace)). |
+| F5 shows "Unable to start debugging. Program path '…/build/current' is missing or invalid" | The build or the copy to the board failed. Read `myrio`'s message in the terminal, fix what it says, and press F5 again. |
 
 ### Messages from myrio
 
@@ -203,6 +216,7 @@ Set it back to `172.22.11.2` to use USB again.
 | `myrio: the folder name "…" has characters the build can't use.` | Rename the lab folder as the message suggests. |
 | `myrio: the workspace folder's name "…" has characters the build can't use.` | Close the window, rename the workspace folder as the message suggests, and open it again. |
 | `myrio: … isn't on the board in …` | Check the file's name. It must be in the lab's folder on the board. |
+| `myrio: moved the file /home/admin/labs on the board to /home/admin/labs.old` | Nothing. A file on the board, such as a program from older tools, had the name of the folder the labs run in. |
 
 ### The link's log
 
