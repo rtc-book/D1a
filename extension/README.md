@@ -30,7 +30,7 @@ Commands, in the Command Palette:
 
 ## Platforms
 
-Tested on macOS on Apple Silicon, and on Windows x64 with NI's driver or with WinUSB installed by Zadig. Installing WinUSB from the status bar, and the packages for macOS on Intel, Windows on Arm64 and Linux (x64 and Arm64), are not yet tested.
+Tested on macOS on Apple Silicon, and on Windows x64 with NI's driver or with WinUSB. The packages for macOS on Intel, Windows on Arm64 and Linux (x64 and Arm64) are not yet tested.
 
 ## Settings
 

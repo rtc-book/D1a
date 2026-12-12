@@ -30,7 +30,7 @@ Use a computer where Device Manager lists the myRIO under **Other devices** once
 9. Copy the link's log (**D1a: Show Link Log**). Expected: `driver install: the myRIO now uses WinUSB`.
 10. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
 
-To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup", then unplug the board and plug it in.
+To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup", then unplug the board and plug it in. To remove a driver that Zadig installed, uninstall the device in Device Manager with **Attempt to remove the driver for this device** checked. If the driver comes back, list Zadig's packages (provider `libwdi`) with `pnputil /enum-drivers | Select-String -Context 2,3 libwdi` and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`.
 
 ## Or with WinUSB from Zadig
 
@@ -87,3 +87,4 @@ The second computer, with Windows 10 (x64), had NI's software for the myRIO:
 
 - Docker Desktop didn't open from the Start menu at first. VS Code started it, but Dev Containers gave "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine", because the engine hadn't finished starting. Docker Desktop then said "running wslexec: An error occurred" until the computer was restarted. Closing VS Code also closed the Docker Desktop that VS Code had started, and Docker Desktop then didn't open from the Start menu again. Once Docker Desktop was running before VS Code opened, the workspace opened in its container.
 - Every step passed, with WinUSB installed by Zadig (steps 8z–10z).
+- Zadig's driver was then removed, which needed **Attempt to remove the driver for this device** in Device Manager. With extension 2.0.2, clicking `D1a: needs driver` installed WinUSB, and the board connected (step 8).

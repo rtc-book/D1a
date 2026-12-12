@@ -3,7 +3,7 @@
 D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a). You edit, build and debug programs in VS Code. The compiler, debugger and the myRIO's C libraries are in a Docker container, and the RTC Book D1a Link extension connects the myRIO to the container over USB. NI software isn't needed.
 
 > [!IMPORTANT]
-> These steps are tested on macOS on Apple Silicon, and on Windows with NI's driver for the myRIO or with WinUSB installed by Zadig. They are not yet tested on macOS on Intel or on Linux. Steps that differ by operating system are labeled.
+> These steps are tested on macOS on Apple Silicon, and on Windows with NI's driver for the myRIO or with WinUSB. They are not yet tested on macOS on Intel or on Linux. Steps that differ by operating system are labeled.
 
 1. [What you need](#1-what-you-need)
 2. [Install the software](#2-install-the-software)
@@ -103,9 +103,6 @@ Either of these drivers works:
 - NI's driver, which comes with NI's software for the myRIO. With it, the status bar shows `D1a: NI driver`, and the container uses NI's network adapter.
 
 To install WinUSB:
-
-> [!WARNING]
-> Not yet tested.
 
 1. Connect the myRIO and wait for the status bar to show `D1a: needs driver`.
 2. Click `D1a: needs driver`.
@@ -236,7 +233,7 @@ Run **D1a: Show Link Log** from the Command Palette, or click the `D1a` item in 
 (pnputil /enum-drivers | Out-String) -split '\r?\n\s*\r?\n' | Where-Object { $_ -match 'rtcbook-myrio\.inf' } | ForEach-Object { if ($_ -match 'oem\d+\.inf') { pnputil /delete-driver $Matches[0] /uninstall /force } }; Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | Where-Object Subject -eq 'CN=RTC Book D1a myRIO driver' | Remove-Item
 ```
 
-To remove a driver that Zadig installed, open Device Manager, right-click the myRIO under **Universal Serial Bus devices**, and choose **Uninstall device**. Check **Attempt to remove the driver for this device** and click **Uninstall**.
+To remove a driver that Zadig installed, open Device Manager, right-click the myRIO under **Universal Serial Bus devices**, and choose **Uninstall device**. Check **Attempt to remove the driver for this device** and click **Uninstall**. If the driver comes back when the board is plugged in again, Windows has another copy of it. Zadig's drivers have the provider `libwdi`: list them with `pnputil /enum-drivers`, and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`, using its published name.
 
 **Linux:** to remove the permission rule, run:
 
