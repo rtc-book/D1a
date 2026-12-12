@@ -6,7 +6,7 @@ name: Extension
 
 on:
   push:
-    branches: [D1a.2, windows-driver]
+    branches: [D1a.2]
     tags: ['D1a.2.*']
     paths: ['extension/**', 'docs/setup.md', '.github/workflows/extension.yml']
   pull_request:
