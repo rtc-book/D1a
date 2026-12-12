@@ -16,7 +16,7 @@ The status bar shows the link's state:
 |---|---|---|
 | D1a: *board name* | Connected | Nothing |
 | D1a: no board | No myRIO on USB | Plug in the USB cable. After a board restart, wait about 30 seconds. |
-| D1a: needs driver | Windows: the board has no driver | Install NI's driver or WinUSB, once per computer. This needs an administrator account. See the D1a setup guide. |
+| D1a: needs driver | Windows: the board has no driver | Click it to install WinUSB, once per computer. Windows asks for an administrator's permission. |
 | D1a: needs permission | Linux: VS Code may not use the board | Click it, once per computer |
 | D1a: NI driver | Windows: NI's driver has the board | Nothing: the container uses NI's network adapter |
 | D1a: board in use | Another program has the board open | Close that program, then run **D1a: Restart USB Link** |
@@ -30,7 +30,7 @@ Commands, in the Command Palette:
 
 ## Platforms
 
-Tested on macOS on Apple Silicon, and on Windows x64 with NI's driver. Windows with WinUSB, and the packages for macOS on Intel, Windows on Arm64 and Linux (x64 and Arm64), are not yet tested.
+Tested on macOS on Apple Silicon, and on Windows x64 with NI's driver or with WinUSB installed by Zadig. Installing WinUSB from the status bar, and the packages for macOS on Intel, Windows on Arm64 and Linux (x64 and Arm64), are not yet tested.
 
 ## Settings
 

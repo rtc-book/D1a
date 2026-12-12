@@ -6,11 +6,11 @@ name: Extension
 
 on:
   push:
-    branches: [D1a.2]
+    branches: [D1a.2, windows-driver]
     tags: ['D1a.2.*']
-    paths: ['extension/**', '.github/workflows/extension.yml']
+    paths: ['extension/**', 'docs/setup.md', '.github/workflows/extension.yml']
   pull_request:
-    paths: ['extension/**', '.github/workflows/extension.yml']
+    paths: ['extension/**', 'docs/setup.md', '.github/workflows/extension.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -39,8 +39,18 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  windows-driver:
+    # The driver install, on Windows as administrator. No myRIO is plugged in,
+    # so the test adds the driver package to the driver store and removes it.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test windows/install-myrio-driver.ps1
+        shell: powershell
+        run: .\test\windows\install-myrio-driver.test.ps1
+
   package:
-    needs: test
+    needs: [test, windows-driver]
     runs-on: ubuntu-latest
     strategy:
       matrix:

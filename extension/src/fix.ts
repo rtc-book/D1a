@@ -30,11 +30,41 @@ const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /**
  * Runs EXE with ARGS as administrator (one Windows prompt) and exits with its
- * exit code. Start-Process joins ArgumentList with spaces, so an argument
- * with a space is put in double quotes.
+ * exit code, or with 1223 (ERROR_CANCELLED) if the prompt is canceled.
+ * Start-Process joins ArgumentList with spaces, so an argument with a space is
+ * put in double quotes.
  */
-export function windowsElevated(exe: string, args: string[]): Command {
+export function windowsElevated(exe: string, args: string[], options: { hidden?: boolean } = {}): Command {
   const list = args.map((a) => psQuote(/\s/.test(a) ? `"${a}"` : a)).join(',');
-  const script = `$p = Start-Process -FilePath ${psQuote(exe)}${list ? ` -ArgumentList ${list}` : ''} -Verb RunAs -Wait -PassThru; exit $p.ExitCode`;
+  const start = `Start-Process -FilePath ${psQuote(exe)}${list ? ` -ArgumentList ${list}` : ''}${options.hidden ? ' -WindowStyle Hidden' : ''} -Verb RunAs -Wait -PassThru`;
+  const cancelled = '$e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1223) { exit 1223 }; $e = $e.InnerException }; exit 1';
+  const script = `try { $p = ${start} } catch { ${cancelled} }; exit $p.ExitCode`;
   return { command: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', script] };
+}
+
+/**
+ * Installs WinUSB for the myRIO with the extension's script
+ * windows/install-myrio-driver.ps1, which writes its progress to LOG.
+ */
+export function windowsDriverInstall(script: string, log: string): Command {
+  return windowsElevated('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Log', log], { hidden: true });
+}
+
+export interface Outcome {
+  ok: boolean;
+  message: string;
+}
+
+/** What the driver install's exit code means, for the person who clicked. */
+export function driverInstallOutcome(code: number): Outcome {
+  switch (code) {
+    case 0:
+      return { ok: true, message: "The myRIO's driver is installed." };
+    case 1223:
+      return { ok: false, message: "The driver wasn't installed, because Windows' administrator prompt was canceled. Installing it needs an administrator account." };
+    case 2:
+      return { ok: false, message: "No myRIO that needs a driver is plugged in. Check its USB cable, then try again." };
+    default:
+      return { ok: false, message: "The driver wasn't installed. The link's log says why." };
+  }
 }

@@ -34,6 +34,12 @@ test("a failure to load USB support says so and leads to the log", () => {
   assert.equal(s.command, 'd1aLink.showLog');
 });
 
+test('needs driver says a click installs it, with an administrator', () => {
+  const tip = statusFor({ kind: 'driver' }).tooltip;
+  assert.match(tip, /Click to install it/);
+  assert.match(tip, /administrator/);
+});
+
 test('no board asks for power as well as the cable', () => {
   assert.match(statusFor({ kind: 'none' }).tooltip, /powered on/);
 });

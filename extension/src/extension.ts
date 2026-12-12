@@ -4,10 +4,12 @@
  * is plugged into the computer.
  */
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import * as vscode from 'vscode';
 import { Board, hostHasNiAddress, UsbBoards } from './board';
-import { linuxFix } from './fix';
+import { driverInstallOutcome, linuxFix, windowsDriverInstall } from './fix';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
 import { anotherWindow, linkFailed, Status, statusFor, usbSupportFailed } from './status';
@@ -85,7 +87,9 @@ export function activate(context: vscode.ExtensionContext): void {
     item,
     vscode.commands.registerCommand('d1aLink.showLog', () => output.show()),
     vscode.commands.registerCommand('d1aLink.restart', () => start().catch((e) => log(`can't start the link: ${e}`))),
-    vscode.commands.registerCommand('d1aLink.fix', () => fix(log, () => running?.controller.poke())),
+    vscode.commands.registerCommand('d1aLink.fix', () => fix(context, output, log, () => {
+      start().catch((e) => log(`can't start the link: ${e}`));
+    })),
     { dispose: () => { void stop(); } },
   );
 
@@ -116,7 +120,14 @@ async function isD1aWorkspace(): Promise<boolean> {
 }
 
 /** One-time setup of the board on this computer (the status bar's "needs driver" or "needs permission"). */
-function fix(log: (line: string) => void, retry: () => void): void {
+function fix(context: vscode.ExtensionContext, output: vscode.OutputChannel, log: (line: string) => void, retry: () => void): void {
+  if (process.platform === 'win32') {
+    const script = context.asAbsolutePath(path.join('windows', 'install-myrio-driver.ps1'));
+    if (fs.existsSync(script)) {
+      void installDriver(script, output, log, retry);
+      return;
+    }
+  }
   if (process.platform === 'linux') {
     const { command, args } = linuxFix();
     log('setting up permission for the myRIO: pkexec writes /etc/udev/rules.d/70-rtc-book-d1a.rules');
@@ -143,4 +154,43 @@ function fix(log: (line: string) => void, retry: () => void): void {
     win32: 'Windows needs a driver for the myRIO, once per computer, and installing one needs an administrator account. See "Windows: the board\'s driver" in the D1a setup guide.',
   };
   void vscode.window.showInformationMessage(steps[process.platform] ?? 'Nothing to set up on this computer.');
+}
+
+let installing = false;
+
+/** Windows: installs WinUSB for the board, with one administrator prompt, and restarts the link. */
+async function installDriver(script: string, output: vscode.OutputChannel, log: (line: string) => void, retry: () => void): Promise<void> {
+  if (installing) return;
+  installing = true;
+  const logFile = path.join(os.tmpdir(), `d1a-driver-${process.pid}-${Date.now()}.log`);
+  try {
+    const { command, args } = windowsDriverInstall(script, logFile);
+    log("installing the myRIO's driver (WinUSB): Windows asks for an administrator's permission");
+    const code = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "Installing the myRIO's driver. Windows asks for an administrator's permission." },
+      () => new Promise<number>((resolve) => {
+        execFile(command, args, { windowsHide: true }, (err, _stdout, stderr) => {
+          if (stderr.trim()) log(stderr.trim());
+          const exit = (err as { code?: unknown } | null)?.code;
+          resolve(err ? (typeof exit === 'number' ? exit : 1) : 0);
+        });
+      }));
+    try {
+      for (const line of fs.readFileSync(logFile, 'utf8').split(/\r?\n/)) if (line.trim()) log(`driver install: ${line.trim()}`);
+    } catch {
+      // No log: the script didn't run, such as when the prompt was canceled.
+    }
+    const outcome = driverInstallOutcome(code);
+    log(`driver install ended with exit code ${code}`);
+    if (outcome.ok) {
+      retry();
+      void vscode.window.showInformationMessage(outcome.message);
+    } else {
+      const choice = await vscode.window.showErrorMessage(outcome.message, 'Show Log');
+      if (choice) output.show();
+    }
+  } finally {
+    installing = false;
+    fs.rm(logFile, { force: true }, () => {});
+  }
 }

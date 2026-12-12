@@ -28,6 +28,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp -R package.json package-lock.json README.md CHANGELOG.md .vscodeignore dist images "$stage/"
 cp ../LICENSE "$stage/"
+if [ "$os" = win32 ]; then cp -R windows "$stage/"; fi
 (cd "$stage" && npm ci --silent --omit=dev --os="$os" --cpu="$cpu" --libc=glibc --ignore-scripts --no-audit --no-fund)
 
 found=$(ls "$stage/node_modules/@node-usb")

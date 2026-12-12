@@ -3,7 +3,7 @@
 D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a). You edit, build and debug programs in VS Code. The compiler, debugger and the myRIO's C libraries are in a Docker container, and the RTC Book D1a Link extension connects the myRIO to the container over USB. NI software isn't needed.
 
 > [!IMPORTANT]
-> These steps are tested on macOS on Apple Silicon, and on Windows with NI's driver for the myRIO. They are not yet tested on macOS on Intel, on Windows with WinUSB, or on Linux. Steps that differ by operating system are labeled.
+> These steps are tested on macOS on Apple Silicon, and on Windows with NI's driver for the myRIO or with WinUSB installed by Zadig. They are not yet tested on macOS on Intel or on Linux. Steps that differ by operating system are labeled.
 
 1. [What you need](#1-what-you-need)
 2. [Install the software](#2-install-the-software)
@@ -91,7 +91,7 @@ When you open the workspace later, VS Code opens it in the container again. **Fi
 | `D1a: board in use` | Another program has the board open | Close that program, then run **D1a: Restart USB Link** from the Command Palette |
 | `D1a: link is in another window` | Another VS Code window runs the link | Use that window, or close it and run **D1a: Restart USB Link** |
 
-Clicking the status bar item shows the link's log. For `D1a: needs permission` it starts the setup, and for `D1a: needs driver` it points to the next section.
+Clicking the status bar item shows the link's log. For `D1a: needs driver` and `D1a: needs permission` it starts the setup.
 
 ### Windows: the board's driver
 
@@ -99,19 +99,22 @@ Windows needs a driver for the myRIO's USB connection. Until it has one, the sta
 
 Either of these drivers works:
 
+- WinUSB, which is part of Windows. With it, the status bar shows the board's name.
 - NI's driver, which comes with NI's software for the myRIO. With it, the status bar shows `D1a: NI driver`, and the container uses NI's network adapter.
-- WinUSB, installed with Zadig. With it, the status bar shows the board's name.
 
 To install WinUSB:
 
 > [!WARNING]
 > Not yet tested.
 
-1. Download [Zadig](https://zadig.akeo.ie/) and run it.
-2. Choose **Options** > **List All Devices**.
-3. In the list, choose the myRIO. Its USB ID is `3923 762F`.
-4. Choose **WinUSB** as the driver and click **Install Driver**.
-5. In VS Code, run **D1a: Restart USB Link** from the Command Palette. The status bar shows the board's name.
+1. Connect the myRIO and wait for the status bar to show `D1a: needs driver`.
+2. Click `D1a: needs driver`.
+3. Windows asks whether to allow Windows PowerShell to make changes. Click **Yes**, or enter an administrator's name and password.
+4. Within a few seconds, VS Code says "The myRIO's driver is installed", and the status bar shows the board's name.
+
+This makes a driver package for the myRIO that uses Windows' own WinUSB driver, signs it with a certificate made for it on the computer, and installs it. The certificate can't sign anything else, because its private key is deleted. A board that has NI's driver keeps it.
+
+You can also install WinUSB with [Zadig](https://zadig.akeo.ie/): choose **Options** > **List All Devices**, choose the myRIO (USB ID `3923 762F`), choose **WinUSB**, and click **Install Driver**. Then run **D1a: Restart USB Link** from the Command Palette.
 
 ### Linux: permission for the board
 
@@ -185,6 +188,9 @@ Set it back to `172.22.11.2` to use USB again.
 |---|---|
 | No **Reopen in Container** prompt or command | Install the Dev Containers extension ([step 2](#vs-code-and-its-extensions)). |
 | The container doesn't start, and the log says Docker isn't running | Start Docker Desktop, then run **Dev Containers: Reopen in Container**. |
+| Windows: "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine" | Docker Desktop hasn't finished starting. Wait until it shows **Engine running**, then run **Dev Containers: Reopen in Container**. Start Docker Desktop before VS Code from then on. |
+| Windows: Docker Desktop says "running wslexec: An error occurred" | Restart the computer. WSL needs a restart after it's installed. |
+| Windows: Docker Desktop doesn't open from the Start menu | Part of Docker Desktop is still running. Right-click the whale in the notification area and choose **Quit Docker Desktop**, or restart the computer. Then start Docker Desktop again. |
 | Linux: "permission denied while trying to connect to the Docker daemon socket" | Run `sudo usermod -aG docker $USER`, then log out and back in. |
 | No `D1a` item in the status bar | Install the RTC Book D1a Link extension in VS Code on the computer ([step 2](#vs-code-and-its-extensions)). The item appears only in the workspace's container window. |
 | `D1a: USB support failed` or `D1a: link failed` | Run **D1a: Show Link Log** and send the log to your instructor. |
@@ -224,7 +230,13 @@ Run **D1a: Show Link Log** from the Command Palette, or click the `D1a` item in 
 
 ## 9. Removing the setup
 
-**Windows (not yet tested):** to remove the myRIO's driver, open Device Manager, right-click the myRIO under **Universal Serial Bus devices**, and choose **Uninstall device**. Check **Attempt to remove the driver for this device** and click **Uninstall**.
+**Windows:** to remove the WinUSB driver that clicking `D1a: needs driver` installed, and its certificate, open PowerShell as administrator and run:
+
+```
+(pnputil /enum-drivers | Out-String) -split '\r?\n\s*\r?\n' | Where-Object { $_ -match 'rtcbook-myrio\.inf' } | ForEach-Object { if ($_ -match 'oem\d+\.inf') { pnputil /delete-driver $Matches[0] /uninstall /force } }; Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | Where-Object Subject -eq 'CN=RTC Book D1a myRIO driver' | Remove-Item
+```
+
+To remove a driver that Zadig installed, open Device Manager, right-click the myRIO under **Universal Serial Bus devices**, and choose **Uninstall device**. Check **Attempt to remove the driver for this device** and click **Uninstall**.
 
 **Linux:** to remove the permission rule, run:
 
