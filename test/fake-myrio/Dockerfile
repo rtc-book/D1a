@@ -34,5 +34,7 @@ RUN mkdir /opt/busybox && busybox --install -s /opt/busybox \
 COPY test/fake-myrio/gdbserver test/fake-myrio/link.py test/fake-myrio/start /usr/local/bin/
 # Tells myrio to use this gdbserver, not the one it would copy over.
 RUN touch /etc/myrio-stand-in
+# On a myRIO, admin is root. Here admin may write where the FPGA bitfile goes.
+RUN mkdir -p /var/local/natinst && chown admin /var/local/natinst
 EXPOSE 22 2345 3922/udp
 CMD ["/usr/local/bin/start"]

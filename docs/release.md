@@ -20,7 +20,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 
 - [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
 - [ ] In `docs/setup.md`, change `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [ ] If the workspace's `main` branch becomes D1a.2, change the clone command and the zip link in `docs/setup.md`, the guide link in the workspace's `README.md`, the workspace link in the book's section A.2, and the guide link in section A.3 (`chapters/target-system-hardware-setup/` in `real-time-computing-parody`). Do the same for the guide link if this repository's `D1a.2` branch is merged and deleted.
+- [ ] If the workspace's `main` branch becomes D1a.2, change the clone commands in `docs/setup.md` (one per operating system), the guide link in the workspace's `README.md`, the workspace link in the book's section A.2, and the guide link in section A.3 (`chapters/target-system-hardware-setup/` in `real-time-computing-parody`). Do the same for the guide link if this repository's `D1a.2` branch is merged and deleted.
 - [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`) and higher than the version on the Marketplace, which never takes a version twice.
 
 ## Release
@@ -39,5 +39,5 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 
 3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
 4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`. The guide's zip link is GitHub's archive of the workspace branch, so no zip is attached. If it should be a fixed copy instead, attach `T1D1-workspace-D1a.2.zip` made with `git archive --prefix=T1D1-workspace/ -o T1D1-workspace-D1a.2.zip D1a.2` in the workspace, and link that.
-5. Open the workspace on a computer that has never used it, following `docs/setup.md` from step 2, and run `hello-world` on the board.
+5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `hello-world` on the board.
 6. The book's D1a.2 sections are on rtcbook.org (since 2026-12-06, release `v0.1.44` of `real-time-computing-parody`). Check the three items listed under "Before the release" against what was released.

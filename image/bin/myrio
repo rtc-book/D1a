@@ -15,13 +15,16 @@
 #   ssh           open a shell on the board
 #   usb           connect the USB link to the RTC Book D1a Link extension (done
 #                 automatically when the board's address is 172.22.11.2)
+#   address [ADDRESS]  show or set the board's address, for a board on Wi-Fi;
+#                 kept in the workspace's .myrio/address
+#   address usb   use the USB address, 172.22.11.2, again
 #
 # PATH is any file or folder inside a lab folder (default: current folder).
 # A sandbox, a folder whose Makefile includes sandbox.mk, runs and debugs on
 # this computer instead, without the board.
 #
 # Settings, from the environment (VS Code's tasks set them from settings.json):
-#   MYRIO_HOST      board address        default 172.22.11.2 (USB)
+#   MYRIO_HOST      board address        default: myrio address, or 172.22.11.2 (USB)
 #   MYRIO_SSH_PORT  SSH port             default 22
 #   MYRIO_GDB_PORT  gdbserver port       default 2345
 #   MYRIO_USER      login                default admin
@@ -34,6 +37,10 @@ ssh_port=${MYRIO_SSH_PORT:-22}
 gdb_port=${MYRIO_GDB_PORT:-2345}
 user=${MYRIO_USER:-admin}
 dir=${MYRIO_DIR:-/home/admin/labs}
+# NI's C support (C_Support/MyRio.c) opens the FPGA bitfile in this folder on
+# the board. The build is for the myRIO-1900 (lab.mk's -DMyRio_1900).
+bitfiles=/var/local/natinst/bitfiles
+bitfile=NiFpga_MyRio1900Fpga60.lvbitx
 link=${MYRIO_LINK:-host.docker.internal:3922}
 
 
@@ -66,6 +73,10 @@ use_root() {
   root=$(find_root "${1:-.}")
   key=$root/.myrio/id_ed25519
   current=$root/build/current   # the program VS Code's debugger loads
+  # A board on Wi-Fi: myrio address keeps its address in the workspace.
+  if [ -z "${MYRIO_HOST:-}" ] && [ -s "$root/.myrio/address" ]; then
+    host=$(tr -d '[:space:]' < "$root/.myrio/address")
+  fi
 }
 
 # Log in with this computer's key if it has one (myrio setup), otherwise
@@ -117,7 +128,7 @@ check_login() {
       die "the myRIO at $host asks for a password. Run the task \"myRIO: set up board (once per computer)\" and type the board's password." ;;
   esac
   [ "$host" = 172.22.11.2 ] ||
-    die "can't log in to the myRIO at $host. Check that it's powered on and connected to the network, and that myrio.address in .vscode/settings.json is its address."
+    die "can't log in to the myRIO at $host. Check that it's powered on and connected to the network, and that $host is its address (myrio address sets it)."
   if ip link show myrio0 >/dev/null 2>&1; then
     # The link is up: ask the extension what's wrong.
     [ "$host" != 172.22.11.2 ] || link_trouble "$(link_state)"
@@ -146,11 +157,25 @@ build() {
   make --no-print-directory -C "$lab" D1A_WORKSPACE="$root"
 }
 
+# copy_bitfile: put the workspace's FPGA bitfile on the board when the board
+# has none or a different one. A workspace without it (the tests') skips this.
+copy_bitfile() {
+  local file=$root/C_Support/$bitfile here there
+  [ -f "$file" ] || return 0
+  here=$(md5sum < "$file" | cut -d' ' -f1)
+  there=$(on_board "[ -f $bitfiles/$bitfile ] && md5sum < $bitfiles/$bitfile | cut -d' ' -f1" || true)
+  [ "$here" = "$there" ] && return 0
+  echo "myrio: copying the FPGA bitfile $bitfile to the board"
+  on_board "mkdir -p $bitfiles && cat > $bitfiles/.$bitfile.new && mv -f $bitfiles/.$bitfile.new $bitfiles/$bitfile" < "$file" ||
+    die "couldn't copy the FPGA bitfile $bitfile to $bitfiles on the board."
+}
+
 # copy MODE: copy the program to the board for a run or debug session (MODE).
 # Each lab runs in its own folder on the board, $dir/<lab>, so files it writes
 # stay apart from other labs' files.
 copy() {
   check_login
+  copy_bitfile
   local to=$dir/$name
   echo "myrio: copying $name to $host:$to"
   # D1a.1 (Eclipse) puts each program straight in /home/admin, so a board can
@@ -426,7 +451,7 @@ cmd=${1:-}; shift || true
 case $cmd in
   build|run|debug) use_root "${1:-.}" ;;
   fetch) use_root "${2:-.}" ;;
-  stop|setup|ssh) use_root . ;;
+  stop|setup|ssh|address) use_root . ;;
 esac
 case $cmd in
   build) build "${1:-.}" ;;
@@ -545,6 +570,22 @@ case $cmd in
       none) link_up; echo "myrio: USB link is up, but no myRIO is plugged in." ;;
       *) use_link "$state" ;;
     esac
+    ;;
+  address)
+    file=$root/.myrio/address
+    case ${1:-} in
+      "") ;;
+      usb) rm -f "$file"; host=172.22.11.2 ;;
+      *)
+        [[ $1 =~ ^[A-Za-z0-9.:-]+$ ]] || die "'$1' isn't an address, such as 192.168.1.50."
+        mkdir -p "$(dirname "$file")" && echo "$1" > "$file" || die "can't write $file"
+        host=$1 ;;
+    esac
+    if [ "$host" = 172.22.11.2 ]; then
+      echo "myrio: the board's address is 172.22.11.2, over USB"
+    else
+      echo "myrio: the board's address is $host. To use USB again, run: myrio address usb"
+    fi
     ;;
   *) sed -n '2,/^set -euo/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

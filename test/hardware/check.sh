@@ -17,6 +17,23 @@ assert_contains "$out" absent "killall -0 reports a program that isn't running"
 out=$(on_board 'sleep 0.2 && echo fractional' 2>&1)
 assert_contains "$out" fractional "sleep takes fractions of a second (stop waits in 0.2 s steps)"
 on_board 'echo "   login shell: $0 ($(readlink /proc/$$/exe))"'
+on_board 'echo "   system: $(. /etc/os-release && echo $PRETTY_NAME), $(/lib/libc.so.6 | head -1)"'
+
+# The FPGA bitfile: the board's is set aside, and a run copies the
+# workspace's. The FPGA checks below then use the copied one.
+bitfiles=/var/local/natinst/bitfiles
+if [ -f C_Support/NiFpga_MyRio1900Fpga60.lvbitx ]; then
+  on_board "[ -f $bitfiles/NiFpga_MyRio1900Fpga60.lvbitx ] && mv $bitfiles/NiFpga_MyRio1900Fpga60.lvbitx $bitfiles/.NiFpga_MyRio1900Fpga60.lvbitx.saved; true"
+  out=$(myrio run hello-world 2>&1)
+  assert_contains "$out" "copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx" "a run copies the FPGA bitfile to a board without one"
+  here=$(md5sum < C_Support/NiFpga_MyRio1900Fpga60.lvbitx | cut -d' ' -f1)
+  there=$(on_board "md5sum < $bitfiles/NiFpga_MyRio1900Fpga60.lvbitx" | cut -d' ' -f1)
+  [ "$here" = "$there" ] && pass "the board's bitfile is the workspace's" || fail "the board's bitfile is the workspace's" "$here vs $there"
+  out=$(myrio run hello-world 2>&1)
+  assert_not_contains "$out" "FPGA bitfile" "the next run doesn't copy it again"
+else
+  echo "-- no bitfile in C_Support (set BITFILE): the bitfile copy isn't checked"
+fi
 
 # The debugger sees the exit of a program that opens the FPGA session
 # (gdbserver 8.0.1 on the board missed it about 1 run in 3).

@@ -15,7 +15,9 @@ ws = sys.argv[1]
 failed = False
 
 # The myrio subcommands, from image/bin/myrio's usage.
-SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb"}
+SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", "address"}
+# The rtcbook subcommands, from image/bin/rtcbook's usage.
+RTCBOOK = {"update", "labs", "lab"}
 RUN_ARGS = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun", "--add-host=host.docker.internal:host-gateway"]
 EXTENSIONS = ["ms-vscode.cpptools", "rtc-book.d1a-link"]
 
@@ -67,6 +69,7 @@ if dc is not None:
     check(dc.get("containerEnv", {}).get("D1A_WORKSPACE") == "${containerWorkspaceFolder}", "devcontainer.json sets D1A_WORKSPACE")
     exts = dc.get("customizations", {}).get("vscode", {}).get("extensions", [])
     check(all(e in exts for e in EXTENSIONS), "devcontainer.json installs the C/C++ and D1a Link extensions")
+    check(dc.get("postStartCommand") == "rtcbook update --start", "devcontainer.json runs rtcbook update --start when the container starts")
 
 rec = load(".vscode/extensions.json")
 if rec is not None:
@@ -74,7 +77,9 @@ if rec is not None:
 
 settings = load(".vscode/settings.json")
 if settings is not None:
-    check(settings.get("myrio.address") == "172.22.11.2", "settings.json: myrio.address is 172.22.11.2")
+    # The board's address is set with myrio address, in .myrio: settings.json is
+    # the course's, and an edit to it would stop rtcbook update.
+    check("myrio.address" not in settings, "settings.json doesn't set myrio.address")
     check(settings.get("myrio.sshPort") == 22 and settings.get("myrio.gdbPort") == 2345, "settings.json: SSH port 22, GDB port 2345")
 
 tasks = load(".vscode/tasks.json")
@@ -83,9 +88,14 @@ if tasks is not None:
     for t in tasks.get("tasks", []):
         label, args = t.get("label", "?"), t.get("args", [])
         labels.add(label)
-        check(t.get("command") == "myrio" and args[:1] and args[0] in SUBCOMMANDS, f"task {label!r} runs a myrio subcommand")
+        check((t.get("command") == "myrio" and args[:1] and args[0] in SUBCOMMANDS)
+              or (t.get("command") == "rtcbook" and args[:1] and args[0] in RTCBOOK), f"task {label!r} runs a myrio or rtcbook subcommand")
         if args[:1] and args[0] in ("build", "run", "debug"):
             check("${fileDirname}" in args, f"task {label!r} uses the open file's lab")
+    env = tasks.get("options", {}).get("env", {})
+    check("MYRIO_HOST" not in env, "tasks.json doesn't set MYRIO_HOST, so myrio address applies")
+    check(any(t.get("command") == "rtcbook" and t.get("args", [])[:1] == ["update"] for t in tasks.get("tasks", [])),
+          "a task runs rtcbook update")
     check(len(labels) == len(tasks.get("tasks", [])), "task labels are unique")
 
 launch = load(".vscode/launch.json")

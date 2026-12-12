@@ -1,6 +1,6 @@
 # Windows check of the USB link
 
-Checks that the RTC Book D1a Link extension connects a myRIO on Windows: first with no driver, then with WinUSB installed from the status bar or by Zadig, or with NI's driver. Installing a driver needs an administrator account. On a lab computer, ask the computer's administrator.
+Checks that the RTC Book D1a Link extension connects a myRIO on Windows: first with no driver, then with WinUSB installed from the status bar, or with NI's driver. Installing a driver needs an administrator account. On a lab computer, ask the computer's administrator.
 
 Write down the results of each numbered step, and the Windows version (**Settings** > **System** > **About**: edition, version, and x64 or Arm64).
 
@@ -14,7 +14,7 @@ Write down the results of each numbered step, and the Windows version (**Setting
 mkdir -Force C:\rtc | Out-Null; cd C:\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 ```
 
-4. Open the `C:\rtc\T1D1-workspace` folder in VS Code and click **Reopen in Container**. Expected: after the image downloads, the status bar shows `D1a: no board`. If VS Code offers to install Docker in WSL, decline, start Docker Desktop, and try again.
+4. Open the `C:\rtc\T1D1-workspace` folder in VS Code and click **Reopen in Container**. Expected: after the image downloads, a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each program in `labs`, and the status bar shows `D1a: no board`. If VS Code offers to install Docker in WSL, decline, start Docker Desktop, and try again.
 
 ## Without a driver
 
@@ -30,32 +30,30 @@ Use a computer where Device Manager lists the myRIO under **Other devices** once
 9. Copy the link's log (**D1a: Show Link Log**). Expected: `driver install: the myRIO now uses WinUSB`.
 10. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
 
-To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup", then unplug the board and plug it in. To remove a driver that Zadig installed, uninstall the device in Device Manager with **Attempt to remove the driver for this device** checked. If the driver comes back, list Zadig's packages (provider `libwdi`) with `pnputil /enum-drivers | Select-String -Context 2,3 libwdi` and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`.
-
-## Or with WinUSB from Zadig
-
-Do these instead of steps 8–10.
-
-- 8z. Download [Zadig](https://zadig.akeo.ie/) and run it. Choose **Options** > **List All Devices**. Find the myRIO entry with USB ID `3923 762F` whose current driver is empty. If there are several myRIO entries, write down each one's name and driver, and pick the empty one. Select **WinUSB** as the target driver and click **Install Driver**.
-- 9z. In VS Code, run **D1a: Restart USB Link**. Expected: within a few seconds the status bar shows `D1a:` and the board's name.
-- 10z. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
+To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup", then unplug the board and plug it in. On a computer where a driver was installed by another tool, uninstall the device in Device Manager with **Attempt to remove the driver for this device** checked. If the driver comes back, list the other tool's packages (provider `libwdi`) with `pnputil /enum-drivers | Select-String -Context 2,3 libwdi` and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`.
 
 ## Or with NI's driver
 
-On a computer with NI's software for the myRIO, do these instead of steps 8–10. Zadig lists the myRIO's driver as `NationalInstrumentsUSBLAN`.
+On a computer with NI's software for the myRIO, do these instead of steps 8–10.
 
 - 8n. Connect the myRIO. Expected: the status bar shows `D1a: NI driver`.
 - 9n. In the container's terminal, run `myrio usb`. Expected: `myrio: NI's driver is connected to the board, so its network adapter is used.`
 
 ## Programs
 
-11. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
+11. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
 12. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once and continue. Expected: the T1 board's display shows `Hello World!`. Stop the debugger.
 13. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
 14. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
 15. Open `lab0/main.c` and press Ctrl-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Ctrl-Shift-B starts it again.
 16. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name (or `D1a: NI driver`). Run hello-world again.
 17. Copy the link's log again (**D1a: Show Link Log**).
+
+## Updates
+
+18. Run **Terminal** > **Run Task** > **RTC Book: update the workspace**. Expected: `rtcbook: the workspace is up to date`.
+19. Edit `hello-world/main.c` (your copy), then run **RTC Book: update the workspace** again. Expected: `rtcbook: the workspace is up to date`, and your edit is still there.
+20. Close VS Code, then open the workspace again. Expected: the container's start shows `rtcbook: the workspace is up to date`.
 
 Note any Windows security or firewall prompt, the text of any error, and how long the first image download took.
 

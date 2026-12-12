@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks a student workspace (such as T1D1-workspace's D1a.2 branch) against
-# the image: no text file is stored with CRLF line endings, the dev container
-# and VS Code files are consistent with the image and myrio, and every lab
-# builds.
+# the image: no text file is stored with CRLF line endings, git ignores the
+# student's own folders but not the course's, the dev container and VS Code
+# files are consistent with the image, myrio and rtcbook, and every program in
+# labs/ builds.
 #
 # usage: test/workspace-check.sh WORKSPACE
 #
@@ -31,8 +32,17 @@ else
 fi
 
 # Required files.
-for f in C_Support/MyRio.c C_Support/MyRio.h T1/T1.h T1/lib/libT1.a sandbox/main.c; do
+for f in C_Support/MyRio.c C_Support/MyRio.h C_Support/NiFpga_MyRio1900Fpga60.lvbitx T1/T1.h T1/lib/libT1.a labs/sandbox/main.c labs/lab0/main.c; do
   if [ -f "$ws/$f" ]; then ok "$f"; else bad "$f is missing"; fi
+done
+
+# The student's folders at the top (copies of the labs, programs of their own,
+# rtcbook's and myrio's records) are ignored; the course's aren't.
+for p in lab0/main.c my-program/main.c .rtcbook/copied/lab0 .myrio/address labs/lab0/build/lab0; do
+  if git -C "$ws" check-ignore -q --no-index "$p"; then ok "git ignores $p"; else bad "git doesn't ignore $p"; fi
+done
+for p in labs/lab0/main.c T1/T1.h C_Support/MyRio.h .vscode/tasks.json .devcontainer/devcontainer.json; do
+  if git -C "$ws" check-ignore -q --no-index "$p"; then bad "git ignores $p, a course file"; else ok "git keeps $p"; fi
 done
 
 # Dev container and VS Code files, then the image paths they name.
@@ -54,11 +64,11 @@ if tar --version 2>/dev/null | grep -q bsdtar; then tar_flags=(--no-mac-metadata
 out=$(cd "$ws" && git ls-files -z --cached --others --exclude-standard | COPYFILE_DISABLE=1 tar "${tar_flags[@]}" |
   docker run --rm -i -e D1A_WORKSPACE=/tmp/w "$image" bash -c '
     mkdir /tmp/w && tar -xf - -C /tmp/w || exit 2
-    labs=$(cd /tmp/w && find . -mindepth 2 -maxdepth 2 -name Makefile | sed "s|^\./||; s|/Makefile$||" | sort)
-    [ -n "$labs" ] || { echo "FAIL no lab folders with a Makefile"; exit 1; }
+    labs=$(cd /tmp/w && find ./labs -mindepth 2 -maxdepth 2 -name Makefile | sed "s|^\./||; s|/Makefile$||" | sort)
+    [ -n "$labs" ] || { echo "FAIL no programs with a Makefile in labs/"; exit 1; }
     status=0
     for lab in $labs; do
-      if log=$(myrio build "/tmp/w/$lab" 2>&1) && [ -x "/tmp/w/$lab/build/$lab" ]; then
+      if log=$(myrio build "/tmp/w/$lab" 2>&1) && [ -x "/tmp/w/$lab/build/${lab##*/}" ]; then
         echo "ok   build $lab"
       else
         echo "FAIL build $lab"; echo "$log" | tail -15 | sed "s/^/       /"; status=1
