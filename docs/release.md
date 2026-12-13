@@ -24,27 +24,23 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 
 ## Release
 
-1. Tag `main`. The tag starts the image and extension workflows:
+Steps 1 to 5 and step 7 push, publish or deploy, so each needs Rico's OK first.
+
+1. Point the workspace at the release image. Make the changes listed under "Names that change at the release": in the workspace, `.devcontainer/devcontainer.json` names `ghcr.io/rtc-book/d1a:2`. Run the workspace check (`test/workspace-check.sh`) on it, then push the workspace's `main` branch (needs Rico's OK).
+2. Tag `main` in this repository (needs Rico's OK). The tag starts the image and extension workflows and publishes the image tags `2.0` and `2`:
 
 ```
 git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
 ```
 
-2. Check that the image has both platforms under the tags `2` and `2.0`:
+   Check that the image has both platforms under the tags `2` and `2.0`:
 
 ```
 docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
-3. Check that the Extension workflow's publish job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
-4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md`. The guide's zip link is GitHub's archive of the workspace's `main` branch, so no zip is attached. If it should be a fixed copy instead, attach `T1D1-workspace-D1a.2.zip` made with `git archive --prefix=T1D1-workspace/ -o T1D1-workspace-D1a.2.zip main` in the workspace, and link that.
-5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `hello-world` on the board.
-6. The book's D1a.2 sections are on rtcbook.org (since 2026-12-06, release `v0.1.44` of `real-time-computing-parody`). Check the three items listed under "Before the release" against what was released.
-
-## Order of the release steps
-
-1. Point the workspace at the release image: its `.devcontainer/devcontainer.json` names `ghcr.io/rtc-book/d1a:2`. Run the workspace check, then push.
-2. Tag `D1a.2.0` in this repository, with Rico's OK. The image workflow publishes `:2.0` and `:2`.
-3. Publish the extension, with Rico's OK. The extension workflow's publish job publishes 2.0.3.
-4. Push the book and deploy the site, when Rico says: push the book's `D1a.2` branch, merge it, and tag `v*`.
-5. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]`.
+3. Publish the extension (needs Rico's OK). The Extension workflow's publish job publishes version 2.0.3 for the tag. Check that the job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
+4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md` (needs Rico's OK). The guide's zip link is GitHub's archive of the workspace's `main` branch, so no zip is attached. If it should be a fixed copy instead, attach `T1D1-workspace-D1a.2.zip` made with `git archive --prefix=T1D1-workspace/ -o T1D1-workspace-D1a.2.zip main` in the workspace, and link that.
+5. Push the book and deploy the site (needs Rico's OK). The book's D1a.2 sections have been on rtcbook.org since 2026-12-06 (release `v0.1.44` of `real-time-computing-parody`). Push the book's `D1a.2` branch, merge it, and tag `v*`. Check the three items listed under "Before the release" against what was released.
+6. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `hello-world` on the board.
+7. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]` and push (needs Rico's OK).

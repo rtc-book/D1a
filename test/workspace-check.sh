@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a student workspace (such as T1D1-workspace's D1a.2 branch) against
+# Checks a student workspace (such as T1D1-workspace's main branch) against
 # the image: no text file is stored with CRLF line endings, git ignores the
 # student's own folders but not the course's, the dev container and VS Code
 # files are consistent with the image, myrio and rtcbook, and every program in
