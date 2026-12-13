@@ -23,7 +23,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 
 ## Release
 
-Steps 1 to 5, 7 and 8 push, publish or deploy, so each needs Rico's OK first.
+Steps 1 to 4, 6 and 7 push, publish or deploy, so each needs Rico's OK first.
 
 1. Point the workspace at the release image. Make the changes listed under "Names that change at the release": in the workspace, `.devcontainer/devcontainer.json` names `ghcr.io/rtc-book/d1a:2`. Run the workspace check (`test/workspace-check.sh`) on it, then push the workspace's `main` branch (needs Rico's OK).
 2. Tag `main` in this repository (needs Rico's OK). The tag starts the image and extension workflows and publishes the image tags `2.0` and `2`:
@@ -39,8 +39,7 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
 3. Publish the extension (needs Rico's OK). The Extension workflow's publish job publishes version 2.0.3 for the tag. Check that the job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
-4. Make a GitHub release for `D1a.2.0` with a link to `docs/setup.md` (needs Rico's OK).
-5. Push the book and deploy the site (needs Rico's OK). The book's D1a.2 sections have been on rtcbook.org since 2026-12-06 (release `v0.1.44` of `real-time-computing-parody`). Push the book's `D1a.2` branch, merge it, and tag `v*`. Check the three items listed under "Before the release" against what was released.
-6. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `lab0` on the board.
-7. Update the "not yet tested" notes at the top of `docs/setup.md` and at the top of A.3 in the book (`chapters/target-system-hardware-setup/d1a-setup.md`) to what step 6 and the runs of the test plans in `test/hardware` tested. Push both (needs Rico's OK); the book's change reaches rtcbook.org with its next `v*` tag.
-8. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]` and push (needs Rico's OK).
+4. Push the book and deploy the site (needs Rico's OK). The book's D1a.2 sections have been on rtcbook.org since 2026-12-06 (release `v0.1.44` of `real-time-computing-parody`). Push the book's `D1a.2` branch, merge it, and tag `v*`. Check the three items listed under "Before the release" against what was released.
+5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `lab0` on the board.
+6. Update the "not yet tested" notes at the top of `docs/setup.md` and at the top of A.3 in the book (`chapters/target-system-hardware-setup/d1a-setup.md`) to what step 5 and the runs of the test plans in `test/hardware` tested. Push both (needs Rico's OK); the book's change reaches rtcbook.org with its next `v*` tag.
+7. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]` and push (needs Rico's OK).
