@@ -1,10 +1,13 @@
 # The course's files, which a repository in a workspace leaves out: rtcbook
 # keeps them up to date from the course's own repository, so the student's
 # repository holds only the student's folders. Also what the course's
-# .gitignore leaves out: rtcbook's records, the board's SSH key and what the
-# build makes. /etc/gitconfig names this file, through workspace.gitconfig, for
-# a workspace's own repository, /workspaces/NAME/.git, and rtcbook copies its
-# patterns into that repository's .git/info/exclude.
+# .gitignore leaves out: rtcbook's records, the board's SSH key, what the build
+# makes and Finder's .DS_Store; and Windows Explorer's Thumbs.db and
+# desktop.ini, which Get the Workspace leaves in a folder that held only them.
+# /etc/gitconfig and the image's environment config (GIT_CONFIG_*) name this
+# file, through workspace.gitconfig, for a workspace's own repository,
+# /workspaces/NAME/.git, and rtcbook copies its patterns into that repository's
+# .git/info/exclude.
 /.devcontainer/
 /.vscode/
 /C_Support/
@@ -17,3 +20,5 @@
 /.myrio/
 build/
 .DS_Store
+Thumbs.db
+desktop.ini

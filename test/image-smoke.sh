@@ -17,10 +17,10 @@ untracked() (
     mkdir -p course-originals/x lab0 C_Support && touch course-originals/x/main.c lab0/main.c C_Support/a.c &&
     [ "$(git status --porcelain | tr '\n' ' ')" = "$2" ]
 )
-# ignored PATH: in a new repository in the workspace /workspaces/e, git ignores PATH.
+# ignored PATH...: in a new repository in the workspace /workspaces/e, git ignores each PATH.
 ignored() (
   sudo mkdir -p /workspaces/e && sudo chown student /workspaces/e && cd /workspaces/e && { [ -d .git ] || git init -q; } &&
-    mkdir -p "$(dirname "$1")" && touch "$1" && git check-ignore -q "$1"
+    for p in "$@"; do mkdir -p "$(dirname "$p")" && touch "$p" && git check-ignore -q "$p" || exit 1; done
 )
 check "compiler is GCC 12"          bash -c 'arm-linux-gnueabi-gcc --version | grep -q " 12\."'
 check "debugger is GDB 13"          bash -c 'gdb-multiarch --version | grep -q " 13\."'
@@ -46,6 +46,7 @@ check "a workspace repository ignores .rtcbook/" ignored .rtcbook/course.git/HEA
 check "a workspace repository ignores .myrio/" ignored .myrio/id_ed25519
 check "a workspace repository ignores build/" ignored lab0/build/main.o
 check "a workspace repository ignores .DS_Store" ignored lab0/.DS_Store
+check "a workspace repository ignores Thumbs.db and desktop.ini" ignored Thumbs.db desktop.ini lab0/Thumbs.db lab0/desktop.ini
 check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
 check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_Support .myrio && touch C_Support/a.c .myrio/id_ed25519 && [ "$(git --git-dir=.rtcbook/course.git --work-tree=. status --porcelain | tr "\n" " ")" = "?? .myrio/ ?? .rtcbook/ ?? C_Support/ " ]'
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
