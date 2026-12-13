@@ -1,0 +1,26 @@
+{
+  // The D1a.2 development container for the myRIO (target T1a).
+  // Setup guide: https://rtcbook.org/d1a-setup
+  "name": "D1a myRIO",
+  "image": "ghcr.io/rtc-book/d1a:edge",
+  "remoteUser": "student",
+  // For the USB link to the myRIO: a virtual network interface in the container,
+  // and the address of the computer, where the RTC Book D1a Link extension listens.
+  "runArgs": [
+    "--cap-add=NET_ADMIN",
+    "--device=/dev/net/tun",
+    "--add-host=host.docker.internal:host-gateway"
+  ],
+  "mounts": ["source=rtcbook-config,target=/home/student/.config,type=volume"],
+  "containerEnv": {
+    "D1A_WORKSPACE": "${containerWorkspaceFolder}"
+  },
+  // Each time the container starts: get the course's latest files, and copy any
+  // program in course-originals/ the student doesn't have yet (lab0, sandbox, ...).
+  "postStartCommand": "rtcbook update --start",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-vscode.cpptools", "rtc-book.d1a-link"]
+    }
+  }
+}

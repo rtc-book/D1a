@@ -1,0 +1,153 @@
+/**
+ * The logic of "Get the Workspace": pick a folder, check Docker, write a small
+ * bootstrap folder (.devcontainer/devcontainer.json and .rtcbook/source) that
+ * the image's `rtcbook` then completes inside the container. No vscode import,
+ * so it can be tested on its own; extension.ts wires it to the UI.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const DEFAULT_REPOSITORY = 'https://github.com/rtc-book/T1D1-workspace.git';
+export const DEFAULT_BRANCH = 'main';
+
+export function defaultFolder(home: string): string {
+  return path.join(home, 'rtc', 'T1D1-workspace');
+}
+
+/** The URL of the repository's .devcontainer/devcontainer.json on GitHub, or undefined if it isn't a GitHub repository. */
+export function rawDevcontainerUrl(repository: string, branch: string): string | undefined {
+  const m = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(repository.trim()) ?? /^git@github\.com:([^/\s]+)\/([^/\s]+?)(?:\.git)?$/.exec(repository.trim());
+  if (!m) return undefined;
+  return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${branch}/.devcontainer/devcontainer.json`;
+}
+
+/** Removes // and /* comments, and leaves string contents (a URL has //) alone. */
+function stripComments(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+    } else if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** The "image" of a devcontainer.json (JSON with comments and trailing commas), or undefined. */
+export function imageOf(devcontainerJson: string): string | undefined {
+  try {
+    const clean = stripComments(devcontainerJson).replace(/,(\s*[}\]])/g, '$1');
+    const image = (JSON.parse(clean) as { image?: unknown }).image;
+    return typeof image === 'string' ? image : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type FolderState = 'absent' | 'empty' | 'workspace' | 'other';
+
+export function folderState(dir: string): FolderState {
+  if (!fs.existsSync(dir)) return 'absent';
+  if (fs.existsSync(path.join(dir, '.devcontainer', 'devcontainer.json'))) return 'workspace';
+  return fs.readdirSync(dir).length === 0 ? 'empty' : 'other';
+}
+
+export interface FolderContext {
+  platform: NodeJS.Platform;
+  home: string;
+  env: NodeJS.ProcessEnv;
+  isNetworkDrive: (dir: string) => boolean;
+}
+
+/** A one-sentence reason the folder is a poor place for the workspace, or undefined. */
+export function folderProblem(dir: string, ctx: FolderContext): string | undefined {
+  const p = ctx.platform === 'win32' ? path.win32 : path.posix;
+  const fold = (s: string) => (ctx.platform === 'win32' ? s.toLowerCase() : s);
+  const within = (parent: string, child: string) => {
+    const rel = p.relative(fold(p.resolve(parent)), fold(p.resolve(child)));
+    return rel === '' || (!rel.startsWith('..') && !p.isAbsolute(rel));
+  };
+  const home = (...parts: string[]) => p.join(ctx.home, ...parts);
+
+  if (ctx.platform === 'win32' && (dir.startsWith('\\\\') || dir.startsWith('//'))) {
+    return 'This folder is on a network drive, which Docker may not be able to use; choose a folder on this computer.';
+  }
+  if (ctx.isNetworkDrive(dir)) {
+    return 'This folder is on a network drive, which Docker may not be able to use; choose a folder on this computer.';
+  }
+
+  const oneDrive = [ctx.env.OneDrive, ctx.env.OneDriveCommercial, ctx.env.OneDriveConsumer].filter((s): s is string => !!s);
+  const cloud = home('Library', 'CloudStorage');
+  if (oneDrive.some((o) => within(o, dir)) || (within(cloud, dir) && /^onedrive/i.test(p.relative(cloud, dir).split(/[\\/]/)[0]))) {
+    return 'This folder is synced by OneDrive, which can lock or move files the container is using; choose a folder that is not synced.';
+  }
+
+  const iCloudRoot = home('Library', 'Mobile Documents');
+  const iCloudDesktop = p.join(iCloudRoot, 'com~apple~CloudDocs', 'Desktop');
+  const iCloudDesktopOn = ctx.platform === 'darwin' && fs.existsSync(iCloudDesktop);
+  if (within(iCloudRoot, dir) || (iCloudDesktopOn && (within(home('Desktop'), dir) || within(home('Documents'), dir)))) {
+    return 'This folder is synced by iCloud Drive, which can move files out of the folder; choose a folder that is not synced.';
+  }
+
+  if (within(home('Dropbox'), dir) || (within(cloud, dir) && /^dropbox/i.test(p.relative(cloud, dir).split(/[\\/]/)[0]))) {
+    return 'This folder is synced by Dropbox, which can lock or move files the container is using; choose a folder that is not synced.';
+  }
+  return undefined;
+}
+
+/** Writes the folder the container opens: the course's devcontainer.json, and where `rtcbook` gets the rest. */
+export function writeBootstrap(dir: string, devcontainerJson: string, repository: string, branch: string): void {
+  fs.mkdirSync(path.join(dir, '.devcontainer'), { recursive: true });
+  fs.mkdirSync(path.join(dir, '.rtcbook'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.devcontainer', 'devcontainer.json'), devcontainerJson);
+  fs.writeFileSync(path.join(dir, '.rtcbook', 'source'), `repository=${repository}\nbranch=${branch}\n`);
+}
+
+/** Runs a command; code is -1 when it can't be started. */
+export type Runner = (cmd: string, args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
+
+export async function dockerState(run: Runner, docker: string): Promise<'missing' | 'stopped' | 'running'> {
+  const { code } = await run(docker, ['info', '--format', '{{.ServerVersion}}'], 15000);
+  return code === -1 ? 'missing' : code === 0 ? 'running' : 'stopped';
+}
+
+/** The first known docker that exists ('docker' means the one on PATH), else 'docker'. */
+export function dockerExecutable(platform: NodeJS.Platform, home: string, exists: (p: string) => boolean): string {
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  const candidates = [
+    'docker',
+    '/usr/local/bin/docker',
+    '/opt/homebrew/bin/docker',
+    p.join(home, '.docker', 'bin', 'docker'),
+    'C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe',
+  ];
+  return candidates.find((c) => exists(c)) ?? 'docker';
+}
+
+export function dockerDesktopStart(platform: NodeJS.Platform): { command: string; args: string[] } | undefined {
+  if (platform === 'darwin') return { command: 'open', args: ['-a', 'Docker'] };
+  if (platform === 'win32') return { command: 'C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe', args: [] };
+  return undefined;
+}
+
+/** Polls until Docker answers, or the timeout passes. */
+export async function waitForDocker(run: Runner, docker: string, timeoutMs: number, intervalMs: number): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if ((await dockerState(run, docker)) === 'running') return true;
+    if (Date.now() + intervalMs > end) return false;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
