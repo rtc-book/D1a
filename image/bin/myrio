@@ -13,6 +13,8 @@
 #   fetch NAME [PATH]  copy the file NAME from the lab's folder on the board
 #   setup         let this computer log in to the board without a password
 #   ssh           open a shell on the board
+#   check         check that the myRIO is ready: the link, its software, and
+#                 the FPGA
 #   usb           connect the USB link to the RTC Book D1a Link extension (done
 #                 automatically when the board's address is 172.22.11.2)
 #   address [ADDRESS]  show or set the board's address, for a board on Wi-Fi;
@@ -170,7 +172,9 @@ copy_bitfile() {
     die "couldn't copy the FPGA bitfile $bitfile to $bitfiles on the board."
 }
 
-# copy MODE: copy the program to the board for a run or debug session (MODE).
+# copy [MODE]: copy the program to the board for a run or debug session
+# (MODE), which becomes the current session; without MODE (the check), the
+# current session stays as it was.
 # Each lab runs in its own folder on the board, $dir/<lab>, so files it writes
 # stay apart from other labs' files.
 copy() {
@@ -184,7 +188,7 @@ copy() {
   # Write to a temporary name, then rename, so a running copy doesn't block it.
   on_board "{ [ -d $dir ] || [ ! -e $dir ] || { mv -f $dir $dir.old && echo 'myrio: moved the file $dir on the board to $dir.old'; }; } && mkdir -p $to && cat > $to/.$name.new && chmod +x $to/.$name.new && mv -f $to/.$name.new $to/$name" \
     < "$lab/build/$name"
-  record_current "$1" myrio
+  [ -z "${1:-}" ] || record_current "$1" myrio
 }
 
 # record_current MODE WHERE: the session that's starting, for VS Code's
@@ -447,11 +451,15 @@ lost_board() {
   die "lost the connection to the myRIO at $host. $check If the board restarted, wait 30 seconds and try again."
 }
 
+# libc_older V: whether the C library version V is older than 2.23, the
+# board's C library in the image's sysroot, which the programs are built for.
+libc_older() { [ "$(printf '%s\n' "$1" 2.23 | sort -V | sed -n 1p)" != 2.23 ]; }
+
 cmd=${1:-}; shift || true
 case $cmd in
   build|run|debug) use_root "${1:-.}" ;;
   fetch) use_root "${2:-.}" ;;
-  stop|setup|ssh|address) use_root . ;;
+  stop|setup|ssh|address|check) use_root . ;;
 esac
 case $cmd in
   build) build "${1:-.}" ;;
@@ -562,6 +570,43 @@ case $cmd in
     on_board true && echo "myrio: OK, $host accepts this computer's key"
     ;;
   ssh) check_login; on_board_tty ;;
+  # The kit check. Its program, from the image, is built against the
+  # workspace's C_Support in .myrio/check, out of the student's way, and
+  # opens and closes the FPGA session on the board.
+  check)
+    echo "myrio: checking the myRIO at $host"
+    mkdir -p "$root/.myrio/check"
+    cp /opt/d1a/check/main.c "$root/.myrio/check/main.c"
+    echo 'include /opt/d1a/make/lab.mk' > "$root/.myrio/check/Makefile"
+    build "$root/.myrio/check" >/dev/null
+    copy
+    # The board's system, and its C library's version from the board's shell:
+    # a program built for 2.23 may not start on an older one. In
+    # test/integration/34-check.sh, D1A_TEST_LIBC stands in for the version.
+    info=$(on_board 'echo "$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME")"; /lib/libc.so.6 2>/dev/null | head -n 1') ||
+      lost_board
+    system=$(sed -n 1p <<<"$info")
+    libc=$(sed -n '2s/.* version \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' <<<"$info")
+    libc=${D1A_TEST_LIBC:-$libc}
+    if [ -n "$libc" ] && libc_older "$libc"; then
+      die "the myRIO at $host has C library $libc, older than the 2.23 the programs are built for. Update its software, as rtcbook.org/t1a-setup says."
+    fi
+    out=$(on_board "$dir/check/check" 2>&1) && status=0 || status=$?
+    check_lost $status
+    [ -n "$libc" ] || libc=$(sed -n 's/^libc: //p' <<<"$out")
+    if [ $status -eq 0 ] && grep -qx 'fpga: open' <<<"$out"; then
+      echo "myrio: the myRIO at $host is ready: $system, C library $libc, FPGA opened"
+      exit 0
+    fi
+    echo "myrio: the myRIO at $host runs $system, C library $libc"
+    case $out in
+      *"Could not load NiFpga library!"*)
+        die "the myRIO at $host doesn't have NI's software for the myRIO. To install it, see rtcbook.org/t1a-setup" ;;
+    esac
+    # What the program said, if anything, such as MyRio_Open's reason.
+    [ -z "$out" ] || sed '/^libc: /d; s/^/  /' <<<"$out" >&2
+    die "the myRIO's FPGA didn't open. Restart the myRIO, wait 30 seconds, and run the check again. If it still doesn't open, see rtcbook.org/t1a-setup"
+    ;;
   usb)
     state=$(link_state)
     case $state in

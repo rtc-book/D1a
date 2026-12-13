@@ -35,6 +35,8 @@ else
   echo "-- no bitfile in C_Support (set BITFILE): the bitfile copy isn't checked"
 fi
 
+out=$(myrio check 2>&1); assert_contains "$out" "is ready" "the kit check passes on a prepared myRIO"
+
 # The debugger sees the exit of a program that opens the FPGA session
 # (gdbserver 8.0.1 on the board missed it about 1 run in 3).
 # As VS Code's launch configuration does, the debugger ignores a stray SIGSTOP

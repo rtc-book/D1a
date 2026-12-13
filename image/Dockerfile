@@ -59,6 +59,8 @@ COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
 COPY bin/ /opt/d1a/bin/
 COPY make/ /opt/d1a/make/
 COPY include/ /opt/d1a/include/
+# The program myrio check builds and runs on the board.
+COPY check/ /opt/d1a/check/
 COPY git/ /opt/d1a/git/
 ENV PATH=/opt/d1a/bin:$PATH \
     MYRIO_SYSROOT=/opt/nilrt-sysroot \
