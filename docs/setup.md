@@ -2,14 +2,14 @@
 
 D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a). You edit, build and debug programs in VS Code. The compiler, debugger and the myRIO's C libraries are in a Docker container, and the RTC Book D1a Link extension connects the myRIO to the container over USB. NI software isn't needed.
 
-Set up your computer once, following the section for macOS, Windows or Linux. After that, follow [Each time you work](#5-each-time-you-work).
+Set up your computer once, following the section for Windows, macOS or Linux. After that, follow [Each time you work](#5-each-time-you-work).
 
 > [!IMPORTANT]
-> These steps are tested on macOS on Apple Silicon and on Windows. They are not yet tested on macOS on Intel or on Linux.
+> These steps are tested on Windows and on macOS on Apple Silicon. They are not yet tested on macOS on Intel or on Linux.
 
 1. [What you need](#1-what-you-need)
-2. [Set up a Mac (once)](#2-set-up-a-mac-once)
-3. [Set up a Windows computer (once)](#3-set-up-a-windows-computer-once)
+2. [Set up a Windows computer (once)](#2-set-up-a-windows-computer-once)
+3. [Set up a Mac (once)](#3-set-up-a-mac-once)
 4. [Set up a Linux computer (once)](#4-set-up-a-linux-computer-once)
 5. [Each time you work](#5-each-time-you-work)
 6. [Your lab folders and updates](#6-your-lab-folders-and-updates)
@@ -22,85 +22,67 @@ Set up your computer once, following the section for macOS, Windows or Linux. Af
 ## 1. What you need
 
 - A computer with one of these:
-  - macOS, one of the three latest versions, on Apple Silicon or Intel
   - Windows 10 (22H2) or Windows 11, 64-bit
+  - macOS, one of the three latest versions, on Apple Silicon or Intel
   - Linux on x64 or Arm64
 - About 4 GB of free disk space
 - The myRIO-1900 with its power supply and USB cable, and the T1 board. The myRIO must be prepared once, as [Preparing a myRIO](#11-preparing-a-myrio) says. The course's myRIOs are already prepared.
 - An internet connection during setup
 - Windows: an administrator account, once, to install Docker Desktop and the myRIO's driver. On a lab computer, ask the computer's administrator.
 
-## 2. Set up a Mac (once)
+## 2. Set up a Windows computer (once)
 
-1. Find out which chip your Mac has: choose **Apple menu** > **About This Mac**. It shows **Chip** (Apple silicon, such as M1) or **Processor** (Intel).
-2. Download [Docker Desktop](https://www.docker.com/products/docker-desktop/) for Mac, the Apple Silicon or Intel version to match. Open the downloaded file and drag **Docker** to **Applications**.
-3. Open Docker from Applications. Accept the agreement and use the recommended settings, typing your password if it asks. You don't need a Docker account, so skip signing in. Wait until Docker Desktop shows **Engine running**.
-4. Download [VS Code](https://code.visualstudio.com/) and move **Visual Studio Code** to **Applications**. Open it.
-5. In VS Code, open the Extensions view (**View** > **Extensions**). Search for and install these two:
-   - **Dev Containers**, by Microsoft
-   - **RTC Book D1a Link**, by rtc-book
-6. Open the **Terminal** app (in **Applications** > **Utilities**) and check for git:
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) for Windows, the AMD64 version (ARM64 on a computer with an Arm processor). Keep **Use WSL 2** selected. Installing it needs an administrator account. Restart when it asks.
+2. Start Docker Desktop, accept the agreement, and skip signing in. If it asks to install or update WSL, do so and restart. Wait until it shows **Engine running**.
+3. Install [VS Code](https://code.visualstudio.com/) and open it.
+4. In VS Code's Extensions view (**View** > **Extensions**), install **Dev Containers** (by Microsoft) and **RTC Book D1a Link** (by rtc-book).
+5. Install [Git for Windows](https://git-scm.com/download/win) with its default options.
+6. Get the workspace, the folder with the labs, the T1 library and NI's C support files. Open **PowerShell** from the Start menu and run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else on the computer's own disk, change `~\rtc` in the command.
 
 ```
-git --version
+mkdir -Force ~\rtc | Out-Null; cd ~\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 ```
 
-7. If it prints a version, go on. If a window offers to install the command line developer tools, click **Install** and wait for it to finish.
-8. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In Terminal, run this to put it in a folder named `rtc` in your home folder:
-
-```
-mkdir -p ~/rtc && cd ~/rtc && git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
-```
-
-9. In VS Code, choose **File** > **Open Folder**, go to your home folder, and open `rtc/T1D1-workspace`.
-10. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
-11. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the Mac. The status bar at the bottom of the window shows `D1a:` and the board's name. macOS needs no driver for the myRIO.
-12. Check that it works: open `hello-world/main.c` and press Cmd-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
-
-Keep the workspace out of folders that iCloud Drive or Dropbox sync, such as Desktop and Documents when iCloud syncs them. The container writes build files in it, and syncing those can fail or slow the build.
-
-## 3. Set up a Windows computer (once)
-
-1. Download [Docker Desktop](https://www.docker.com/products/docker-desktop/) for Windows. Most computers need the AMD64 version; a computer with an Arm processor needs the ARM64 version. Run the installer and keep **Use WSL 2** selected. Installing it needs an administrator account. When the installer asks you to restart or log out, do so.
-2. Start Docker Desktop from the Start menu. Accept the agreement. You don't need a Docker account, so skip signing in. If it asks to install or update WSL, do so and restart the computer. Wait until Docker Desktop shows **Engine running**.
-3. Download and install [VS Code](https://code.visualstudio.com/). Open it.
-4. In VS Code, open the Extensions view (**View** > **Extensions**). Search for and install these two:
-   - **Dev Containers**, by Microsoft
-   - **RTC Book D1a Link**, by rtc-book
-5. Download and install [Git for Windows](https://git-scm.com/download/win) with its default options.
-6. Get the workspace, the folder with the labs, the T1 library and NI's C support files. Open **PowerShell** from the Start menu and run this to put it in `C:\rtc`:
-
-```
-mkdir -Force C:\rtc | Out-Null; cd C:\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
-```
-
-7. In VS Code, choose **File** > **Open Folder** and open `C:\rtc\T1D1-workspace`.
+7. In VS Code, choose **File** > **Open Folder** and open `T1D1-workspace` in the `rtc` folder. Your home folder is `C:\Users\` followed by your user name.
 8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. If VS Code offers to install Docker in WSL, decline. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
 9. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the computer. The status bar at the bottom of the window shows `D1a: needs driver`.
 10. Click `D1a: needs driver`. Windows asks whether to allow Windows PowerShell to make changes. Click **Yes**, or enter an administrator's name and password. Within a few seconds VS Code says "The myRIO's driver is installed", and the status bar shows `D1a:` and the board's name. If the computer has NI's software for the myRIO, the status bar shows `D1a: NI driver` instead, and nothing needs installing.
 11. Check that it works: open `hello-world/main.c` and press Ctrl-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
 
-Keep the workspace on the computer's own disk, as in `C:\rtc`. Docker can't open a workspace on a network drive, such as `H:`. Keep it out of folders that OneDrive syncs, such as Documents when OneDrive backs it up. The container writes build files in it, and syncing those can fail or slow the build.
+Keep the workspace on the computer's own disk. Docker can't open a workspace on a network drive, such as `H:`. Keep it out of folders that OneDrive syncs, such as Documents and Desktop when OneDrive backs them up. The container writes build files in it, and syncing those can fail or slow the build.
 
 The driver in step 10 uses Windows' own WinUSB driver. The extension makes a driver package for the myRIO, signs it with a certificate made for it on the computer, and installs it. The certificate can't sign anything else, because its private key is deleted. A myRIO that has NI's driver keeps it.
+
+## 3. Set up a Mac (once)
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) for Mac, the Apple Silicon or Intel version. **Apple menu** > **About This Mac** shows which chip your Mac has. Drag **Docker** to **Applications**.
+2. Open Docker, accept the agreement and the recommended settings, and skip signing in. Wait until it shows **Engine running**.
+3. Install [VS Code](https://code.visualstudio.com/) by moving **Visual Studio Code** to **Applications**, and open it.
+4. In VS Code's Extensions view (**View** > **Extensions**), install **Dev Containers** (by Microsoft) and **RTC Book D1a Link** (by rtc-book).
+5. Open the **Terminal** app (in **Applications** > **Utilities**) and run `git --version`. If a window offers to install the command line developer tools, click **Install** and wait for it to finish.
+6. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In Terminal, run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else, change `~/rtc` in the command.
+
+```
+mkdir -p ~/rtc && cd ~/rtc && git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
+```
+
+7. In VS Code, choose **File** > **Open Folder**, go to your home folder, and open `rtc/T1D1-workspace`.
+8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
+9. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the Mac. The status bar at the bottom of the window shows `D1a:` and the board's name. macOS needs no driver for the myRIO.
+10. Check that it works: open `hello-world/main.c` and press Cmd-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
+
+Keep the workspace out of folders that iCloud Drive or Dropbox sync, such as Desktop and Documents when iCloud syncs them. The container writes build files in it, and syncing those can fail or slow the build.
 
 ## 4. Set up a Linux computer (once)
 
 > [!WARNING]
 > Not yet tested.
 
-1. Install [Docker Engine](https://docs.docker.com/engine/install/). Add yourself to the `docker` group, then log out and back in:
-
-```
-sudo usermod -aG docker $USER
-```
-
-2. Install [VS Code](https://code.visualstudio.com/) from its `.deb` or `.rpm` package. Open it.
-3. In VS Code, open the Extensions view (**View** > **Extensions**). Search for and install these two:
-   - **Dev Containers**, by Microsoft
-   - **RTC Book D1a Link**, by rtc-book
+1. Install [Docker Engine](https://docs.docker.com/engine/install/). Add yourself to the `docker` group with `sudo usermod -aG docker $USER`, then log out and back in.
+2. Install [VS Code](https://code.visualstudio.com/) from its `.deb` or `.rpm` package, and open it.
+3. In VS Code's Extensions view (**View** > **Extensions**), install **Dev Containers** (by Microsoft) and **RTC Book D1a Link** (by rtc-book).
 4. Install git, with `sudo apt install git` on Debian or Ubuntu, or `sudo dnf install git` on Fedora.
-5. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In a terminal, run this to put it in a folder named `rtc` in your home folder:
+5. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In a terminal, run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else, change `~/rtc` in the command.
 
 ```
 mkdir -p ~/rtc && cd ~/rtc && git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
@@ -121,7 +103,7 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="3923", TAG+="uaccess"' | sudo tee /etc/
 ## 5. Each time you work
 
 1. On macOS and Windows, start Docker Desktop and wait until it shows **Engine running**. Start it before VS Code. You can set it to start when you sign in, in its **Settings** > **General**.
-2. Open VS Code. If it doesn't reopen the workspace, choose **File** > **Open Recent** > **T1D1-workspace [Dev Container]**.
+2. Open VS Code. If it doesn't open the workspace in its container, choose **File** > **Open Folder** and open `T1D1-workspace`, in the `rtc` folder in your home folder. Click **Reopen in Container** when VS Code offers it.
 3. When the container starts, `rtcbook` gets the course's latest files. A terminal shows `rtcbook: the workspace is up to date` or `rtcbook: updated the workspace with the course's changes`. It also says if the course has changed a lab you already have ([Your lab folders and updates](#6-your-lab-folders-and-updates)).
 4. Connect the myRIO's power supply and wait 30 seconds. Connect its USB cable. The status bar shows `D1a:` and the board's name.
 5. Open the lab's `main.c` in your own folder, such as `lab3/main.c`. Press Cmd-Shift-B (macOS) or Ctrl-Shift-B (Windows, Linux) to build and run it, or F5 to debug it ([Build, run and debug](#7-build-run-and-debug)).
@@ -133,7 +115,7 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="3923", TAG+="uaccess"' | sudo tee /etc/
 |---|---|---|
 | `D1a: …` with the board's name | The board is connected | Nothing |
 | `D1a: no board` | No myRIO on USB | Check that the myRIO is powered on and its USB cable is plugged in. If it just started, wait 30 seconds. |
-| `D1a: needs driver` | Windows: the board needs a driver | Click it ([step 10 of the Windows setup](#3-set-up-a-windows-computer-once)) |
+| `D1a: needs driver` | Windows: the board needs a driver | Click it ([step 10 of the Windows setup](#2-set-up-a-windows-computer-once)) |
 | `D1a: needs permission` | Linux: VS Code isn't allowed to use the board | Click it ([step 9 of the Linux setup](#4-set-up-a-linux-computer-once)) |
 | `D1a: NI driver` | Windows: NI's driver is connected to the board | Nothing. The container uses NI's network adapter. |
 | `D1a: board in use` | Another program has the board open | Close that program, then run **D1a: Restart USB Link** from the Command Palette |
@@ -215,7 +197,7 @@ myrio address usb
 | Windows: Docker Desktop says "running wslexec: An error occurred" | Restart the computer. WSL needs a restart after it's installed. |
 | Windows: Docker Desktop doesn't open from the Start menu | Part of Docker Desktop is still running. Right-click the whale in the notification area and choose **Quit Docker Desktop**, or restart the computer. Then start Docker Desktop again. |
 | Windows: **Reopen in Container** offers to install Docker in WSL, then says the WSL distribution isn't supported | Decline the offer. Start Docker Desktop and run **Dev Containers: Reopen in Container**. If the offer comes back, turn off the setting **Dev › Containers: Execute In WSL** and restart VS Code. |
-| Windows: "A mount config is invalid … a source folder that exists on the machine where the Docker daemon is running" | The workspace is on a network drive, such as `H:`. Clone it to `C:\rtc` ([step 6 of the Windows setup](#3-set-up-a-windows-computer-once)) and open it from there. |
+| Windows: "A mount config is invalid … a source folder that exists on the machine where the Docker daemon is running" | The workspace is on a network drive, such as `H:`. Clone it to your home folder ([step 6 of the Windows setup](#2-set-up-a-windows-computer-once)) and open it from there. |
 | Linux: "permission denied while trying to connect to the Docker daemon socket" | Run `sudo usermod -aG docker $USER`, then log out and back in. |
 
 ### Messages from rtcbook
@@ -266,17 +248,6 @@ Run **D1a: Show Link Log** from the Command Palette, or click the `D1a` item in 
 
 ## 10. Removing the setup
 
-### macOS
-
-1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
-2. In Terminal, remove the D1a image:
-
-```
-docker image rm ghcr.io/rtc-book/d1a:edge
-```
-
-3. Delete the workspace folder, `rtc/T1D1-workspace` in your home folder, after copying your own folders from it.
-
 ### Windows
 
 1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
@@ -292,7 +263,18 @@ docker image rm ghcr.io/rtc-book/d1a:edge
 (pnputil /enum-drivers | Out-String) -split '\r?\n\s*\r?\n' | Where-Object { $_ -match 'rtcbook-myrio\.inf' } | ForEach-Object { if ($_ -match 'oem\d+\.inf') { pnputil /delete-driver $Matches[0] /uninstall /force } }; Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | Where-Object Subject -eq 'CN=RTC Book D1a myRIO driver' | Remove-Item
 ```
 
-4. Delete the workspace folder, `C:\rtc\T1D1-workspace`, after copying your own folders from it.
+4. Delete the workspace folder, `rtc\T1D1-workspace` in your home folder, after copying your own folders from it.
+
+### macOS
+
+1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
+2. In Terminal, remove the D1a image:
+
+```
+docker image rm ghcr.io/rtc-book/d1a:edge
+```
+
+3. Delete the workspace folder, `rtc/T1D1-workspace` in your home folder, after copying your own folders from it.
 
 ### Linux
 

@@ -11,10 +11,10 @@ Write down the results of each numbered step, and the Windows version (**Setting
 3. Clone the workspace in PowerShell, into a folder on the computer's own disk. Docker can't open a workspace on a network drive.
 
 ```
-mkdir -Force C:\rtc | Out-Null; cd C:\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
+mkdir -Force ~\rtc | Out-Null; cd ~\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
 ```
 
-4. Open the `C:\rtc\T1D1-workspace` folder in VS Code and click **Reopen in Container**. Expected: after the image downloads, a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each program in `labs`, and the status bar shows `D1a: no board`. If VS Code offers to install Docker in WSL, decline, start Docker Desktop, and try again.
+4. Open the `rtc\T1D1-workspace` folder in your home folder in VS Code and click **Reopen in Container**. Expected: after the image downloads, a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each program in `labs`, and the status bar shows `D1a: no board`. If VS Code offers to install Docker in WSL, decline, start Docker Desktop, and try again.
 
 ## Without a driver
 
