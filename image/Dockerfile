@@ -81,8 +81,9 @@ RUN useradd -m -s /bin/bash -u 1000 student \
 # files (git/). The pattern's * doesn't match a /, so this leaves out the
 # course's repository, .rtcbook/course.git, which must see the student's files
 # so that an update doesn't replace them, and repositories in the student's
-# folders.
-RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n' >> /etc/gitconfig
+# folders. A new repository's branch is main, as on GitHub, and git init gives
+# no hint about it.
+RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n[init]\n\tdefaultBranch = main\n' >> /etc/gitconfig
 # The same include in git's environment config, which git reads after
 # ~/.gitconfig. Dev Containers copies ~/.gitconfig in from the computer, and a
 # core.excludesFile there (SourceTree sets one, as do many .DS_Store how-tos)

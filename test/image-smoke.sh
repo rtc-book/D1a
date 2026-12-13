@@ -49,6 +49,8 @@ check "a workspace repository ignores .DS_Store" ignored lab0/.DS_Store
 check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
 check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_Support .myrio && touch C_Support/a.c .myrio/id_ed25519 && [ "$(git --git-dir=.rtcbook/course.git --work-tree=. status --porcelain | tr "\n" " ")" = "?? .myrio/ ?? .rtcbook/ ?? C_Support/ " ]'
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
+check "git init gives no hint about the branch name" bash -c 'out=$(git init /tmp/scratch 2>&1) && ! grep -q "^hint:" <<<"$out"'
+check "and its branch is main"      bash -c '[ "$(git -C /tmp/scratch symbolic-ref --short HEAD)" = main ]'
 # A ~/.gitconfig that Dev Containers copies in from the computer may name
 # another core.excludesFile, as SourceTree's does. /workspaces/h: a new
 # repository with the course's files and folders and a student's lab0, and the
