@@ -17,6 +17,8 @@ import {
   imageOf,
   rawDevcontainerUrl,
   Runner,
+  SETUP_WALKTHROUGH,
+  shouldOpenSetup,
   waitForDocker,
   writeBootstrap,
 } from '../src/getWorkspace';
@@ -307,6 +309,24 @@ test('folderState calls a file or an unreadable path other, not absent or an err
     try { fs.chmodSync(locked, 0o700); } catch { /* not created */ }
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('shouldOpenSetup: once, in a window on this computer, unless the default folder holds the workspace', () => {
+  const first = { shown: false, remoteName: undefined, defaultState: 'absent' as const };
+  for (const defaultState of ['absent', 'empty', 'other'] as const) {
+    assert.equal(shouldOpenSetup({ ...first, defaultState }), true, defaultState);
+  }
+  assert.equal(shouldOpenSetup({ ...first, shown: true }), false, 'shown before');
+  assert.equal(shouldOpenSetup({ ...first, remoteName: 'dev-container' }), false, 'a window connected to a container');
+  assert.equal(shouldOpenSetup({ ...first, remoteName: 'wsl' }), false, 'a WSL window');
+  assert.equal(shouldOpenSetup({ ...first, defaultState: 'workspace' }), false, 'the default folder holds the workspace');
+});
+
+test('SETUP_WALKTHROUGH names the setup walkthrough in package.json', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const id = pkg.contributes.walkthroughs.find((w: { title: string }) => w.title === 'Set up RTC Book D1a')?.id;
+  assert.equal(SETUP_WALKTHROUGH, `${pkg.publisher}.${pkg.name}#${id}`);
+  assert.equal(SETUP_WALKTHROUGH, 'rtc-book.d1a-link#rtcbook.setup');
 });
 
 test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.5 and the setup walkthrough', () => {

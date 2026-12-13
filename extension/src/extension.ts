@@ -24,6 +24,8 @@ import {
   folderState,
   imageOf,
   rawDevcontainerUrl,
+  SETUP_WALKTHROUGH,
+  shouldOpenSetup,
   waitForDocker,
   writeBootstrap,
 } from './getWorkspace';
@@ -117,6 +119,8 @@ export function activate(context: vscode.ExtensionContext): void {
     { dispose: () => { void stop(); } },
   );
 
+  openSetupOnce(context, log).catch((e) => log(`can't open the setup page: ${e}`));
+
   void (async () => {
     if (!vscode.workspace.getConfiguration('d1aLink').get<boolean>('enabled', true)) return;
     if (!(await isD1aWorkspace())) return;
@@ -126,6 +130,22 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
+
+/** The globalState key that records that the extension opened the setup page. */
+const SETUP_SHOWN = 'rtcbook.setupShown';
+
+/** Opens the setup page once, after the extension is installed (shouldOpenSetup). */
+async function openSetupOnce(context: vscode.ExtensionContext, log: Log): Promise<void> {
+  const open = shouldOpenSetup({
+    shown: context.globalState.get<boolean>(SETUP_SHOWN, false),
+    remoteName: vscode.env.remoteName,
+    defaultState: folderState(defaultFolder(os.homedir())),
+  });
+  if (!open) return;
+  await vscode.commands.executeCommand('workbench.action.openWalkthrough', SETUP_WALKTHROUGH, false);
+  await context.globalState.update(SETUP_SHOWN, true);
+  log('opened the setup page, Set up RTC Book D1a, as the extension started for the first time');
+}
 
 /** A dev container window whose devcontainer.json uses the D1a image. */
 async function isD1aWorkspace(): Promise<boolean> {

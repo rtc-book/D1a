@@ -15,6 +15,19 @@ export function defaultFolder(home: string): string {
   return path.join(home, 'rtc', 'T1D1-workspace');
 }
 
+/** The setup page, the walkthrough Set up RTC Book D1a: the extension's ID, #, and the walkthrough's id in package.json. */
+export const SETUP_WALKTHROUGH = 'rtc-book.d1a-link#rtcbook.setup';
+
+/**
+ * Whether the extension opens the setup page when it starts: if it hasn't
+ * before, the window is on this computer (not connected to a container), and
+ * the default folder doesn't hold the workspace yet. VS Code doesn't always
+ * open it when the extension is installed.
+ */
+export function shouldOpenSetup(s: { shown: boolean; remoteName: string | undefined; defaultState: FolderState }): boolean {
+  return !s.shown && s.remoteName === undefined && s.defaultState !== 'workspace';
+}
+
 /** The URL of the repository's .devcontainer/devcontainer.json on GitHub, or undefined if it isn't a GitHub repository. */
 export function rawDevcontainerUrl(repository: string, branch: string): string | undefined {
   const m = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(repository.trim()) ?? /^git@github\.com:([^/\s]+)\/([^/\s]+?)(?:\.git)?$/.exec(repository.trim());
