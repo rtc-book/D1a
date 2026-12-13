@@ -1,67 +1,98 @@
-# Windows check of the USB link
+# Windows check of D1a.2
 
-Checks that the RTC Book D1a Link extension connects a myRIO on Windows: first with no driver, then with WinUSB installed from the status bar, or with NI's driver. Installing a driver needs an administrator account. On a lab computer, ask the computer's administrator.
+Checks the student setup in `docs/setup.md` on Windows, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs: first with no driver, then with WinUSB installed from the status bar, or with NI's driver. Installing Docker Desktop and a driver needs an administrator account. On a lab computer, ask the computer's administrator.
 
-Write down the results of each numbered step, and the Windows version (**Settings** > **System** > **About**: edition, version, and x64 or Arm64).
+Follow `docs/setup.md` and this plan together. Write down the result of each numbered step, and the Windows version (**Settings** > **System** > **About**: edition, version, and x64 or Arm64). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub, the removal step in PowerShell) are new: note anything that differs from the guide.
+
+## Before the run
+
+Testers who used the old setup remove it first. These commands are untested. Run them in PowerShell.
+
+1. Delete the old `T1D1-workspace` folder (wherever it was cloned, such as `C:\rtc\T1D1-workspace`), after copying anything to keep from it.
+2. Remove the containers made from the old image, then the image. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing.
+
+```
+docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | ForEach-Object { docker rm -f $_ }; docker image rm ghcr.io/rtc-book/d1a:edge
+```
+
+3. Note whether RTC Book D1a Link is already installed in VS Code. If it is, uninstall it (and Dev Containers) so step 5 starts clean.
 
 ## Install
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), [VS Code](https://code.visualstudio.com/), [Git for Windows](https://git-scm.com/download/win), and the **Dev Containers** extension in VS Code.
-2. In VS Code's Extensions view, search for **RTC Book D1a Link** (by rtc-book) and install it. Expected: version 2.0.2 or later. Note whether VS Code had already installed it.
-3. Clone the workspace in PowerShell, into a folder on the computer's own disk. Docker can't open a workspace on a network drive.
-
-```
-mkdir -Force ~\rtc | Out-Null; cd ~\rtc; git clone https://github.com/rtc-book/T1D1-workspace.git
-```
-
-4. Open the `rtc\T1D1-workspace` folder in your home folder in VS Code and click **Reopen in Container**. Expected: after the image downloads, a terminal shows `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program in `course-originals`, and the status bar shows `D1a: no board`. If VS Code offers to install Docker in WSL, decline, start Docker Desktop, and try again.
+4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 2, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens. Git for Windows isn't needed.
+5. Get the extension's VSIX. On GitHub, open the latest successful run of the extension workflow on `main`, and download the artifact `d1a-link-win32-x64` (`d1a-link-win32-arm64` on an Arm computer). Unzip it. In VS Code, open the Extensions view, click **...** > **Install from VSIX...**, and choose the `.vsix` file. Or run `code --install-extension <file>` in PowerShell. Expected: the extension installs as **RTC Book D1a Link**, version 2.0.3; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
+6. Check the extension's version in the Extensions view. Expected: 2.0.3.
+7. Quit Docker Desktop (right-click the whale in the notification area > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code says it is starting Docker Desktop, Docker Desktop starts, and Get the Workspace continues without being run again.
+8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in OneDrive (a folder under `OneDrive`, or Documents or Desktop when OneDrive backs them up). Expected: a warning that the folder is synced by OneDrive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
+9. If the computer has a mapped network drive, choose a folder on it. Expected: a warning that the folder is on a network drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. If there's no network drive, write "no network drive" and go on.
+10. Choose **Put it in …** (or **Choose another folder…** and a folder on the computer's own disk). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container. If VS Code offers to install Docker in WSL, decline.
+11. When the workspace is open, check the lower-left corner and the terminal. Expected: the corner shows **Dev Container: D1a myRIO**; the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program in `course-originals`; and the status bar shows `D1a: no board`. In the Explorer, `lab0`, `hello-world`, `sandbox` and the others are at the top of the workspace next to `course-originals`.
+12. Run **Terminal** > **Run Task**. Expected: the list has **myRIO: check the board** and **RTC Book: get my work from GitHub**.
 
 ## Without a driver
 
 Use a computer where Device Manager lists the myRIO under **Other devices** once it's connected.
 
-5. Power the myRIO, wait 30 seconds, and connect its USB cable. Expected: within 10 seconds the status bar shows `D1a: needs driver`.
-6. Run **D1a: Show Link Log** from the Command Palette and copy the log. Expected: `found the board but can't open it: Windows has no driver for the myRIO`.
-7. In a terminal in VS Code (in the container), run `myrio usb`. Expected: `myrio: the board needs setup on this computer. …`
+13. Power the myRIO, wait 30 seconds, and connect its USB cable. Expected: within 10 seconds the status bar shows `D1a: needs driver`.
+14. Run **D1a: Show Link Log** from the Command Palette and copy the log. Expected: `found the board but can't open it: Windows has no driver for the myRIO`.
+15. In a terminal in VS Code (in the container), run `myrio usb`. Expected: `myrio: the board needs setup on this computer. …`
 
 ## With WinUSB from the status bar
 
-8. Click `D1a: needs driver`. Expected: Windows asks whether to allow Windows PowerShell to make changes. Click **Yes**, or enter an administrator's name and password. Within a few seconds VS Code says "The myRIO's driver is installed", and the status bar shows `D1a:` and the board's name.
-9. Copy the link's log (**D1a: Show Link Log**). Expected: `driver install: the myRIO now uses WinUSB`.
-10. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
+16. Click `D1a: needs driver`. Expected: Windows asks whether to allow Windows PowerShell to make changes. Click **Yes**, or enter an administrator's name and password. Within a few seconds VS Code says "The myRIO's driver is installed", and the status bar shows `D1a:` and the board's name.
+17. Copy the link's log (**D1a: Show Link Log**). Expected: `driver install: the myRIO now uses WinUSB`.
+18. In the container's terminal, run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
+19. Run **Terminal** > **Run Task** > **myRIO: check the board**. Expected: the last line is `myrio: the myRIO at … is ready: …, C library …, FPGA opened`.
 
-To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup", then unplug the board and plug it in. On a computer where a driver was installed by another tool, uninstall the device in Device Manager with **Attempt to remove the driver for this device** checked. If the driver comes back, list the other tool's packages (provider `libwdi`) with `pnputil /enum-drivers | Select-String -Context 2,3 libwdi` and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`.
+To test the install again, remove the driver with the PowerShell command in the setup guide's "Removing the setup" (step 3), then unplug the board and plug it in. On a computer where a driver was installed by another tool, uninstall the device in Device Manager with **Attempt to remove the driver for this device** checked. If the driver comes back, list the other tool's packages (provider `libwdi`) with `pnputil /enum-drivers | Select-String -Context 2,3 libwdi` and remove the myRIO's with `pnputil /delete-driver oemNN.inf /uninstall /force`.
 
 ## Or with NI's driver
 
-On a computer with NI's software for the myRIO, do these instead of steps 8–10.
+On a computer with NI's software for the myRIO, do these instead of steps 16 to 19.
 
-- 8n. Connect the myRIO. Expected: the status bar shows `D1a: NI driver`.
-- 9n. In the container's terminal, run `myrio usb`. Expected: `myrio: NI's driver is connected to the board, so its network adapter is used.`
+- 16n. Connect the myRIO. Expected: the status bar shows `D1a: NI driver`.
+- 17n. In the container's terminal, run `myrio usb`. Expected: `myrio: NI's driver is connected to the board, so its network adapter is used.`
+- 18n. Run **Terminal** > **Run Task** > **myRIO: check the board**. Expected: the last line is `myrio: the myRIO at … is ready: …, C library …, FPGA opened`.
 
 ## Programs
 
-11. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
-12. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once and continue. Expected: the T1 board's display shows `Hello World!`. Stop the debugger.
-13. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
-14. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
-15. Open `lab0/main.c` and press Ctrl-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Ctrl-Shift-B starts it again.
-16. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name (or `D1a: NI driver`). Run hello-world again.
-17. Copy the link's log again (**D1a: Show Link Log**).
+20. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
+21. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once and continue. Expected: the T1 board's display shows `Hello World!`. Stop the debugger.
+22. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
+23. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
+24. Open `lab0/main.c` and press Ctrl-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Ctrl-Shift-B starts it again.
+25. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name (or `D1a: NI driver`). Run hello-world again.
+26. Copy the link's log (**D1a: Show Link Log**).
+
+## The course's files
+
+27. Open `course-originals/lab0/main.c` in the editor and try to type in it. Expected: the editor is read-only and says so. Do the same in `T1` and `C_Support`. Then edit `lab0/main.c`. Expected: the edit is kept.
+28. In a terminal in VS Code (in the container), run `git config --show-origin core.excludesFile` and write down the whole output. Expected: `file:/opt/d1a/git/workspace.gitconfig core.excludesFile=/opt/d1a/git/workspace-excludes` (the image's setting). If another file is listed (such as a `.gitconfig` in the home folder that Dev Containers copied in from the host), note which one and its value.
+29. Follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)) in that terminal: run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/` or `.devcontainer/`.
+30. Open VS Code's Source Control view. Expected: it lists the same files, and shows no "dubious ownership" message. Run `git commit -m "First commit"` in the terminal. Expected: it commits (if Git asks who you are, set `user.name` and `user.email` with `git config --global`, and note that it asked).
+31. Run `gh auth login` and follow its prompts (GitHub.com, HTTPS, log in with a web browser). Expected: `gh auth status` shows you logged in.
+32. Run `gh repo create workspace --private --source . --push` (a scratch repository; delete it at the end). Expected: the repository is created and the commit is pushed. Note its URL.
+33. Run **Dev Containers: Rebuild Container** from the Command Palette. Expected: the workspace opens again in its container, with `rtcbook: the workspace is up to date`, and `gh auth status` still shows the login.
+
+## Restore
+
+34. Run **RTC Book: Get the Workspace** and click **Choose another folder…**. Choose a new, empty folder (not inside the first workspace). Expected: VS Code opens that second `T1D1-workspace` in its container, and the first window's workspace is unchanged.
+35. In the second workspace, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type the scratch repository's URL. Log in to GitHub as the terminal says if it asks. Expected: the terminal shows `rtcbook: restored your work from …`, `lab0` and any other folders of the student's are back, and `git status` shows a clean working tree.
 
 ## Updates
 
-18. Run **Terminal** > **Run Task** > **RTC Book: update the workspace**. Expected: `rtcbook: the workspace is up to date`.
-19. Edit `hello-world/main.c` (your copy), then run **RTC Book: update the workspace** again. Expected: `rtcbook: the workspace is up to date`, and your edit is still there.
-20. Close VS Code, then open the workspace again. Expected: the container's start shows `rtcbook: the workspace is up to date`.
+Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
 
-Note any Windows security or firewall prompt, the text of any error, and how long the first image download took.
+## Profiles
 
-If the status bar shows `D1a: link failed`, copy the link's log and the output of this PowerShell command, which lists the UDP ports Windows reserves (the link uses 3922):
+36. On a computer whose accounts use a roaming profile, before step 4, sign out and sign in again, and write down how long each took.
+37. After the workspace exists (after the steps above, with the image and containers present), sign out and sign in again, and write down how long each took. Expected: no longer than 36 by more than a few seconds, and the sign-out doesn't hang on saving the profile. Skip this step on a computer without a roaming profile.
 
-```
-netsh int ipv4 show excludedportrange protocol=udp
-```
+## Removing the setup
+
+38. Follow the "Removing the setup" section of `docs/setup.md` for this computer, delete the scratch repository (`gh repo delete workspace --yes`, or on github.com), and delete the second workspace folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+
+Note any security or firewall prompt, the text of any error, and how long the first image download took.
 
 ## Runs
 
@@ -86,3 +117,7 @@ The second computer, with Windows 10 (x64), had NI's software for the myRIO:
 - Docker Desktop didn't open from the Start menu at first. VS Code started it, but Dev Containers gave "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine", because the engine hadn't finished starting. Docker Desktop then said "running wslexec: An error occurred" until the computer was restarted. Closing VS Code also closed the Docker Desktop that VS Code had started, and Docker Desktop then didn't open from the Start menu again. Once Docker Desktop was running before VS Code opened, the workspace opened in its container.
 - Every step passed, with WinUSB installed by Zadig (steps 8z–10z).
 - Zadig's driver was then removed, which needed **Attempt to remove the driver for this device** in Device Manager. With extension 2.0.2, clicking `D1a: needs driver` installed WinUSB, and the board connected (step 8).
+
+2026-12-12, extension 2.0.3, D1a.2 setup guide (Get the Workspace, `course-originals`):
+
+- Not run yet.

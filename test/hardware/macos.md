@@ -1,0 +1,72 @@
+# macOS check of D1a.2
+
+Checks the student setup in `docs/setup.md` on a Mac, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs. macOS needs no driver for the myRIO.
+
+Follow `docs/setup.md` and this plan together. Write down the result of each numbered step, and the Mac's macOS version and chip (**Apple menu** > **About This Mac**). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub) are new: note anything that differs from the guide.
+
+## Before the run
+
+Testers who used the old setup remove it first. These commands are untested. Run them in Terminal.
+
+1. Delete the old `T1D1-workspace` folder (wherever it was cloned, such as `~/rtc/T1D1-workspace`), after copying anything to keep from it.
+2. Remove the containers made from the old image, then the image. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing. In Docker Desktop's **Containers** view, you can delete the containers there instead of using the first command.
+
+```
+docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | xargs docker rm -f; docker image rm ghcr.io/rtc-book/d1a:edge
+```
+
+3. Note whether RTC Book D1a Link is already installed in VS Code. If it is, uninstall it (and Dev Containers) so step 5 starts clean.
+
+## Install
+
+4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 3, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens.
+5. Get the extension's VSIX. On GitHub, open the latest successful run of the extension workflow on `main`, and download the artifact `d1a-link-darwin-arm64` (`d1a-link-darwin-x64` on an Intel Mac). Unzip it. In VS Code, open the Extensions view, click **...** > **Install from VSIX...**, and choose the `.vsix` file. Or run `code --install-extension <file>` in Terminal. Expected: the extension installs as **RTC Book D1a Link**, and Dev Containers is installed with it. The setup page **Set up RTC Book D1a** opens.
+6. Check the extension's version in the Extensions view. Expected: 2.0.3.
+7. Quit Docker Desktop (the whale in the menu bar > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code starts Docker Desktop, waits for it, and Get the Workspace continues without being run again.
+8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in iCloud Drive's Desktop or Documents (with **Desktop & Documents Folders** on in iCloud settings). Expected: a warning that the folder is synced by iCloud Drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
+9. Choose **Put it in …** (or **Choose another folder…** and a folder that isn't synced). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container.
+10. When the workspace is open, check the lower-left corner and the terminal. Expected: the corner shows **Dev Container: D1a myRIO**; the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program in `course-originals`; and the status bar shows `D1a: no board`. In the Explorer, `lab0`, `hello-world`, `sandbox` and the others are at the top of the workspace next to `course-originals`.
+11. Run **Terminal** > **Run Task**. Expected: the list has **myRIO: check the board** and **RTC Book: get my work from GitHub**.
+
+## The board
+
+12. Power the myRIO, wait 30 seconds, and connect its USB cable. Expected: within 10 seconds the status bar shows `D1a:` and the board's name, with no driver step.
+13. In a terminal in VS Code (in the container), run `myrio usb`. Expected: `myrio: USB link is up (board …)`.
+14. Run **Terminal** > **Run Task** > **myRIO: check the board**. Expected: the last line is `myrio: the myRIO at … is ready: …, C library …, FPGA opened`.
+
+## Programs
+
+15. Open `hello-world/main.c` and press Cmd-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
+16. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once and continue. Expected: the T1 board's display shows `Hello World!`. Stop the debugger.
+17. Open `sandbox/main.c` and press Cmd-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
+18. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
+19. Open `lab0/main.c` and press Cmd-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Cmd-Shift-B starts it again.
+20. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name. Run hello-world again.
+21. Copy the link's log (**D1a: Show Link Log**).
+
+## The course's files
+
+22. Open `course-originals/lab0/main.c` in the editor and try to type in it. Expected: the editor is read-only and says so. Do the same in `T1` and `C_Support`. Then edit `lab0/main.c`. Expected: the edit is kept.
+23. In a terminal in VS Code (in the container), run `git config --show-origin core.excludesFile` and write down the whole output. Expected: `file:/opt/d1a/git/workspace.gitconfig core.excludesFile=/opt/d1a/git/workspace-excludes` (the image's setting). If another file is listed (such as a `.gitconfig` in the home folder that Dev Containers copied in from the host), note which one and its value.
+24. Follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)) in that terminal: run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/` or `.devcontainer/`.
+25. Open VS Code's Source Control view. Expected: it lists the same files, and shows no "dubious ownership" message. Run `git commit -m "First commit"` in the terminal. Expected: it commits (if Git asks who you are, set `user.name` and `user.email` with `git config --global`, and note that it asked).
+26. Run `gh auth login` and follow its prompts (GitHub.com, HTTPS, log in with a web browser). Expected: `gh auth status` shows you logged in.
+27. Run `gh repo create workspace --private --source . --push` (a scratch repository; delete it at the end). Expected: the repository is created and the commit is pushed. Note its URL.
+28. Run **Dev Containers: Rebuild Container** from the Command Palette. Expected: the workspace opens again in its container, with `rtcbook: the workspace is up to date`, and `gh auth status` still shows the login.
+
+## Restore
+
+29. Run **RTC Book: Get the Workspace** and click **Choose another folder…**. Choose a new, empty folder (not inside the first workspace). Expected: VS Code opens that second `T1D1-workspace` in its container, and the first window's workspace is unchanged.
+30. In the second workspace, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type the scratch repository's URL. Log in to GitHub as the terminal says if it asks. Expected: the terminal shows `rtcbook: restored your work from …`, `lab0` and any other folders of the student's are back, and `git status` shows a clean working tree.
+
+## Updates
+
+Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
+
+## Removing the setup
+
+31. Follow the "Removing the setup" section of `docs/setup.md` for this computer, delete the scratch repository (`gh repo delete workspace --yes`, or on github.com), and delete the second workspace folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+
+Note any security or firewall prompt, the text of any error, and how long the first image download took.
+
+## Runs
