@@ -12,6 +12,7 @@ import {
   dockerExecutable,
   dockerState,
   execRunner,
+  folderDialogOptions,
   folderProblem,
   folderState,
   imageOf,
@@ -309,6 +310,21 @@ test('folderState calls a file or an unreadable path other, not absent or an err
     try { fs.chmodSync(locked, 0o700); } catch { /* not created */ }
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('folderDialogOptions starts the folder dialog at the home folder, as a file: URI', () => {
+  const made: string[] = [];
+  const fileUri = (p: string) => (made.push(p), { scheme: 'file', fsPath: p });
+  const options = folderDialogOptions('/Users/ana', fileUri);
+  assert.deepEqual(made, ['/Users/ana']);
+  assert.deepEqual(options, {
+    canSelectFiles: false,
+    canSelectFolders: true,
+    canSelectMany: false,
+    title: 'Choose the folder to put T1D1-workspace in',
+    openLabel: 'Choose',
+    defaultUri: { scheme: 'file', fsPath: '/Users/ana' },
+  });
 });
 
 test('shouldOpenSetup: once, in a window on this computer, unless the default folder holds the workspace', () => {

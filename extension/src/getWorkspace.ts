@@ -89,6 +89,25 @@ export function folderState(dir: string): FolderState {
   }
 }
 
+/**
+ * The options of the folder dialog for Choose another folder…, which starts at
+ * the home folder: fileUri (vscode.Uri.file) makes it a file: URI, so VS Code
+ * shows the computer's own folder dialog in any window. With no start folder, a
+ * window connected to a container shows VS Code's simple dialog on the
+ * container's files, which refuses the computer's paths ("Please enter a path
+ * that exists").
+ */
+export function folderDialogOptions<U>(home: string, fileUri: (p: string) => U) {
+  return {
+    canSelectFiles: false,
+    canSelectFolders: true,
+    canSelectMany: false,
+    title: 'Choose the folder to put T1D1-workspace in',
+    openLabel: 'Choose',
+    defaultUri: fileUri(home),
+  };
+}
+
 export interface FolderContext {
   platform: NodeJS.Platform;
   home: string;

@@ -20,6 +20,7 @@ import {
   dockerExecutable,
   dockerState,
   execRunner,
+  folderDialogOptions,
   folderProblem,
   folderState,
   imageOf,
@@ -370,13 +371,7 @@ async function pickFolder(log: Log): Promise<string | undefined> {
 
 /** The folder dialog. The workspace goes in T1D1-workspace inside the chosen folder, unless the chosen folder is that one. */
 async function chooseFolder(): Promise<string | undefined> {
-  const uris = await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    title: 'Choose the folder to put T1D1-workspace in',
-    openLabel: 'Choose',
-  });
+  const uris = await vscode.window.showOpenDialog(folderDialogOptions(os.homedir(), (p) => vscode.Uri.file(p)));
   const chosen = uris?.[0]?.fsPath;
   if (!chosen) return undefined;
   if (path.basename(chosen) === 'T1D1-workspace' || folderState(chosen) === 'workspace') return chosen;
