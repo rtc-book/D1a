@@ -15,9 +15,9 @@ ws = sys.argv[1]
 failed = False
 
 # The myrio subcommands, from image/bin/myrio's usage.
-SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", "address"}
+SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", "address", "check"}
 # The rtcbook subcommands, from image/bin/rtcbook's usage.
-RTCBOOK = {"update", "labs", "lab"}
+RTCBOOK = {"update", "labs", "lab", "restore"}
 RUN_ARGS = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun", "--add-host=host.docker.internal:host-gateway"]
 EXTENSIONS = ["ms-vscode.cpptools", "rtc-book.d1a-link"]
 
@@ -69,6 +69,7 @@ if dc is not None:
     check(dc.get("containerEnv", {}).get("D1A_WORKSPACE") == "${containerWorkspaceFolder}", "devcontainer.json sets D1A_WORKSPACE")
     exts = dc.get("customizations", {}).get("vscode", {}).get("extensions", [])
     check(all(e in exts for e in EXTENSIONS), "devcontainer.json installs the C/C++ and D1a Link extensions")
+    check(dc.get("mounts") == ["source=rtcbook-config,target=/home/student/.config,type=volume"], "devcontainer.json mounts the rtcbook-config volume at /home/student/.config")
     check(dc.get("postStartCommand") == "rtcbook update --start", "devcontainer.json runs rtcbook update --start when the container starts")
 
 rec = load(".vscode/extensions.json")
@@ -81,6 +82,7 @@ if settings is not None:
     # the course's, and an edit to it would stop rtcbook update.
     check("myrio.address" not in settings, "settings.json doesn't set myrio.address")
     check(settings.get("myrio.sshPort") == 22 and settings.get("myrio.gdbPort") == 2345, "settings.json: SSH port 22, GDB port 2345")
+    check(settings.get("files.readonlyInclude", {}).get("course-originals/**") is True, "settings.json makes course-originals/ read-only")
 
 tasks = load(".vscode/tasks.json")
 labels = set()
@@ -96,6 +98,10 @@ if tasks is not None:
     check("MYRIO_HOST" not in env, "tasks.json doesn't set MYRIO_HOST, so myrio address applies")
     check(any(t.get("command") == "rtcbook" and t.get("args", [])[:1] == ["update"] for t in tasks.get("tasks", [])),
           "a task runs rtcbook update")
+    check(any(t.get("command") == "myrio" and t.get("args", [])[:1] == ["check"] for t in tasks.get("tasks", [])),
+          "a task runs myrio check")
+    check(any(t.get("command") == "rtcbook" and t.get("args", [])[:1] == ["restore"] for t in tasks.get("tasks", [])),
+          "a task runs rtcbook restore")
     check(len(labels) == len(tasks.get("tasks", [])), "task labels are unique")
 
 launch = load(".vscode/launch.json")
