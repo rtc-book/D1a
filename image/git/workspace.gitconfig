@@ -3,3 +3,16 @@
 # environment (GIT_CONFIG_*), which git reads after ~/.gitconfig.
 [core]
 	excludesFile = /opt/d1a/git/workspace-excludes
+# An https address on GitHub stays https, for fetches and for pushes. Dev
+# Containers copies ~/.gitconfig in from the computer, and a developer's often
+# rewrites https://github.com/ to SSH (url."git@github.com:".insteadOf, or
+# .pushInsteadOf), which has no key here and bypasses gh's login: the origin
+# that gh repo create adds then fails with "Permission denied (publickey)".
+# These rewrite it to itself. Git uses the longest match, and of two as long,
+# the one it read first (remote.c, alias_url). It reads /etc/gitconfig, which
+# includes this file, before ~/.gitconfig, so these win. This relies on that
+# rule for ties. A rewrite of a longer start, such as a whole address, still
+# wins.
+[url "https://github.com/"]
+	insteadOf = https://github.com/
+	pushInsteadOf = https://github.com/

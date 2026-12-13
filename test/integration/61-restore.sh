@@ -229,3 +229,42 @@ git -C "$ws10" -c user.name=me -c user.email=m@m commit -qam "pushed"
 out=$(git -C "$ws10" push -q origin HEAD 2>&1) && [ "$(git --git-dir=/tmp/student.git rev-parse HEAD)" = "$(git -C "$ws10" rev-parse HEAD)" ] \
   && pass "and a git push of a new commit reaches it" || fail "and a git push of a new commit reaches it" "$out"
 rm -f "$HOME/.gitconfig"
+
+# The student's first push to GitHub, as the book's C.2 does it: gh repo create
+# --source . --push adds the origin https://github.com/USER/workspace.git in
+# the workspace and pushes. A ~/.gitconfig that Dev Containers copies in from
+# the computer may rewrite https://github.com/ to SSH, for fetches and for
+# pushes; there's no SSH key here. The GitHub stand-in is a remote helper that
+# git uses for the origin (remote.origin.vcs), given the address after any
+# rewrite: it reaches a bare repository in /tmp/github for an https address,
+# and refuses an SSH one, as GitHub does without a key.
+mkdir -p /tmp/github/octo-student && git init -q --bare /tmp/github/octo-student/workspace.git
+cat > /tmp/fakebin/git-remote-github <<'HELPER'
+#!/bin/sh
+case $2 in
+  https://github.com/*) repo=/tmp/github/${2#https://github.com/} ;;
+  *) echo "$2: Permission denied (publickey)." >&2; exit 128 ;;
+esac
+unset GIT_DIR
+while read -r line; do
+  case $line in
+    capabilities) printf 'connect\n\n' ;;
+    "connect git-"*) printf '\n'; exec git "${line#connect git-}" "$repo" ;;
+    *) exit 1 ;;
+  esac
+done
+HELPER
+chmod +x /tmp/fakebin/git-remote-github
+standin() { PATH=/tmp/fakebin:$PATH git -c remote.origin.vcs=github "$@"; }
+printf '[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n\tpushInsteadOf = https://github.com/\n' > "$HOME/.gitconfig"
+wg=/workspaces/first-push
+start "$wg"
+git -C "$wg" init -q && git -C "$wg" add -A && git -C "$wg" -c user.name=me -c user.email=m@m commit -qm "my work"
+git -C "$wg" remote add origin https://github.com/octo-student/workspace.git
+out=$(standin -C "$wg" push -q --set-upstream origin HEAD 2>&1) \
+  && [ "$(git --git-dir=/tmp/github/octo-student/workspace.git rev-parse HEAD)" = "$(git -C "$wg" rev-parse HEAD)" ] \
+  && pass "with a ~/.gitconfig that rewrites https://github.com/ to SSH, a workspace's first push to GitHub reaches it" \
+  || fail "with a ~/.gitconfig that rewrites https://github.com/ to SSH, a workspace's first push to GitHub reaches it" "$out"
+out=$(standin -C "$wg" fetch origin 2>&1) && pass "and a later git fetch reaches it" \
+  || fail "and a later git fetch reaches it" "$out"
+rm -f "$HOME/.gitconfig"

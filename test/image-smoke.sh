@@ -67,5 +67,16 @@ check "and git add -A takes in none of the course's files" bash -c '[ "$(git -C 
 check "a repository nested in that workspace keeps the ~/.gitconfig's" bash -c 'git init -q /workspaces/h/my-robot && [ "$(git -C /workspaces/h/my-robot config core.excludesFile)" = /tmp/home-excludes ]'
 check "and so does the course's repository" bash -c '[ "$(git --git-dir=/workspaces/h/.rtcbook/course.git config core.excludesFile)" = /tmp/home-excludes ]'
 rm -f ~/.gitconfig
+# A ~/.gitconfig that Dev Containers copies in from the computer may rewrite
+# https://github.com/ to SSH, which has no key here, for fetches and for
+# pushes. /workspaces/g: a workspace repository with the https origin that gh
+# repo create adds; /tmp/g: a repository elsewhere, with the same origin.
+printf '[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n\tpushInsteadOf = https://github.com/\n' > ~/.gitconfig
+sudo mkdir -p /workspaces/g && sudo chown student /workspaces/g && git init -q /workspaces/g && git -C /workspaces/g remote add origin https://github.com/u/r.git
+git init -q /tmp/g && git -C /tmp/g remote add origin https://github.com/u/r.git
+check "with a ~/.gitconfig that rewrites https://github.com/ to SSH, a workspace repository fetches from the https address" bash -c '[ "$(git -C /workspaces/g remote get-url origin)" = https://github.com/u/r.git ]'
+check "and pushes to it" bash -c '[ "$(git -C /workspaces/g remote get-url --push origin)" = https://github.com/u/r.git ]'
+check "a repository elsewhere keeps the ~/.gitconfig's rewrite" bash -c '[ "$(git -C /tmp/g remote get-url origin)" = git@github.com:u/r.git ] && [ "$(git -C /tmp/g remote get-url --push origin)" = git@github.com:u/r.git ]'
+rm -f ~/.gitconfig
 exit $failed
 CHECKS
