@@ -101,7 +101,8 @@ An opening paragraph says that both Windows steps can be done in one sitting on 
      - No `docker` command: it says to install Docker and links to the download.
      - Docker installed but not running on macOS or Windows: it starts Docker Desktop and waits with a progress message until the engine answers.
      - On Linux: it says how to start the Docker service.
-  2. **Picks the folder.** The default is `~/rtc/T1D1-workspace`. **Choose another folder** is also offered.
+  2. **Picks the folder.** The default is `rtc/T1D1-workspace` in the home folder, Node's `os.homedir()`. On Windows that's the profile folder (`USERPROFILE`, `C:\Users\…`), which is on the local disk even when the network gives the user a home drive such as `H:`. **Choose another folder** is also offered.
+     - **Roaming profiles (Windows):** the profile folder is a local copy that Windows copies to a server at sign-out and back at sign-in. The workspace is about 12 MB, including the course's shallow repository, so it travels with the student between lab computers at little cost. That makes the home folder a good place for it there. To check on one of the lab computers during the run-through: sign-in and sign-out times, and the profile's size limit.
      - It warns, and offers to choose again, for a network drive, a folder OneDrive syncs, or a folder iCloud Drive syncs.
      - A folder that already holds the workspace is just opened.
      - Any other folder that isn't empty is refused.
