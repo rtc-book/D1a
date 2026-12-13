@@ -206,7 +206,7 @@ An opening paragraph says that both Windows steps can be done in one sitting on 
 - **Opening a folder straight in a container** isn't a documented part of the Dev Containers API. The fallback is the **Reopen in Container** prompt.
 - **The walkthrough might not open on install** on some VS Code versions. The command stays in the Command Palette, and the guide names it.
 - **Old clones of `main` change layout.** Pulling one gets the new layout. Rico accepted this, since D1a.1 is retired.
-- **Shallow fetches and `reset --keep`** need tests for edited files, for conversion from a clone, and for a missing branch.
+- **Shallow fetches and `reset --keep`** need tests for edited files and for conversion from a clone.
 - **Parody's tabs are untested in this book.** Tab content is written by `pandoc.write` inside the filter. Hashrefs, `.menu` spans and code blocks in tabs need a check in a build.
 - **Starting Docker Desktop** and detecting that its engine is ready differ between Windows and macOS.
 
@@ -220,7 +220,7 @@ An opening paragraph says that both Windows steps can be done in one sitting on 
    - `myrio check`;
    - `gh` in the image, and `rtcbook restore`.
 
-   The integration tests cover all three first-start cases, updates, `--discard`, `--fresh` and a missing branch.
+   The integration tests cover all three first-start cases, updates, `--discard` and `--fresh`.
 2. **The branch switch** in both repositories, and their CI.
 3. **Extension 2.0.3:** Get the workspace, the Dev Containers dependency, the walkthrough and starting Docker. It is published with Rico's OK.
 4. **The book:** A.3, A.1, §0.3, the Git appendix and the D1 systems list. Also D1a's `docs/setup.md` as a pointer, and the guide check on the book's side.
