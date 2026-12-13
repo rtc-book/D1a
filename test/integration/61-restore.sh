@@ -213,3 +213,19 @@ pinned=$(git -C "$ws9" config --get "url.$typed.insteadOf" 2>&1)
 out=$(git -C "$ws9" fetch origin 2>&1) && pass "and a later git fetch reaches it" \
   || fail "and a later git fetch reaches it" "$out"
 rm -f "$HOME/.gitconfig"
+
+# The same for pushes only, as url."git@github.com:".pushInsteadOf =
+# https://github.com/ does: the push address is the one typed, too.
+printf '[url "file:///nonexistent/"]\n\tpushInsteadOf = file:///tmp/\n' > "$HOME/.gitconfig"
+ws10=/workspaces/ws10
+start "$ws10"
+out=$(D1A_WORKSPACE=$ws10 rtcbook restore "$typed" 2>&1)
+assert_contains "$out" "rtcbook: restored your work from $typed" "with a ~/.gitconfig that rewrites the push address, restore restores"
+pushurl=$(git -C "$ws10" remote get-url --push origin 2>&1)
+[ "$pushurl" = "$typed" ] && pass "and the push address is the one typed" \
+  || fail "and the push address is the one typed" "$pushurl"
+echo '/* pushed */' >> "$ws10/lab0/main.c"
+git -C "$ws10" -c user.name=me -c user.email=m@m commit -qam "pushed"
+out=$(git -C "$ws10" push -q origin HEAD 2>&1) && [ "$(git --git-dir=/tmp/student.git rev-parse HEAD)" = "$(git -C "$ws10" rev-parse HEAD)" ] \
+  && pass "and a git push of a new commit reaches it" || fail "and a git push of a new commit reaches it" "$out"
+rm -f "$HOME/.gitconfig"

@@ -281,17 +281,18 @@ restore() {
   fi
   # Its default branch. The address is used as typed: a ~/.gitconfig that Dev
   # Containers copies in from the computer may rewrite https://github.com/ to
-  # SSH (url."git@github.com:".insteadOf), which has no key here and bypasses
-  # gh's login. A rewrite of the whole address to itself is the longest match,
-  # so it wins. The repository's .git/config keeps it, for later fetches and
-  # pushes; the student's other settings are left as they are.
+  # SSH (url."git@github.com:".insteadOf, or .pushInsteadOf for pushes), which
+  # has no key here and bypasses gh's login. A rewrite of the whole address to
+  # itself is the longest match, so it wins. The repository's .git/config keeps
+  # both, for later fetches and pushes; the student's other settings are left
+  # as they are.
   refs=$(git -c "url.$url.insteadOf=$url" ls-remote --symref "$url" HEAD 2>/dev/null) ||
     die "can't reach $url. Check the URL and the internet connection, then run: rtcbook restore $url"
   branch=$(printf '%s\n' "$refs" | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
   [ -n "$branch" ] || die "there's nothing in $url to restore."
 
   if ! { git init -q "$root" 2>/dev/null && dotgit remote add origin "$url" && dotgit config "url.$url.insteadOf" "$url" &&
-    dotgit fetch -q origin "$branch" 2>/dev/null; }; then
+    dotgit config "url.$url.pushInsteadOf" "$url" && dotgit fetch -q origin "$branch" 2>/dev/null; }; then
     rm -rf "${root:?}/.git"
     die "can't get your repository's files from $url. Check the internet connection, then run: rtcbook restore $url"
   fi
