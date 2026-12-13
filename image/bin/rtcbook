@@ -130,9 +130,10 @@ same_repo() {
 }
 
 # ensure_course: make the course's repository if there isn't one. A .git that
-# is a plain clone of the course (its origin is the course's, and it has no
-# commits of its own) is moved there; any other .git is the student's, and is
-# left alone. Sets first=1 when the course's files are yet to be checked out.
+# is a plain clone of the course (its origin is the course's, no branch has
+# commits of its own, and it has no stash) is moved there; any other .git is
+# the student's, and is left alone. Sets first=1 when the course's files are
+# yet to be checked out.
 ensure_course() {
   local course url own branch
   if [ -d "$records/course.git" ]; then
@@ -145,7 +146,8 @@ ensure_course() {
   if [ -d "$root/.git" ]; then
     url=$(dotgit remote get-url origin 2>/dev/null)
     if [ -n "$url" ] && same_repo "$url" "$course" &&
-      own=$(dotgit rev-list HEAD --not --remotes=origin 2>/dev/null) && [ -z "$own" ]; then
+      own=$(dotgit rev-list HEAD --branches --not --remotes=origin 2>/dev/null) && [ -z "$own" ] &&
+      ! dotgit rev-parse -q --verify refs/stash >/dev/null; then
       branch=$(dotgit symbolic-ref --short -q HEAD) || branch=$(source_get branch)
       mv "$root/.git" "$records/course.git" || stop "can't move .git to .rtcbook/course.git. Close any program using it and try again."
       [ -f "$records/source" ] || printf 'repository=%s\nbranch=%s\n' "$url" "$branch" > "$records/source"
@@ -155,6 +157,13 @@ ensure_course() {
   cg init -q || stop "can't make the course's repository, .rtcbook/course.git"
   cg remote add origin "$course"
   first=1
+}
+
+# keep FILE: copy FILE to $kept, update's .rtcbook/discarded/<time>, before
+# it's replaced. If the copy can't be made, stop with nothing replaced.
+keep() {
+  mkdir -p "$kept/$(dirname "$1")" 2>/dev/null && cp -R "$root/$1" "$kept/$1" 2>/dev/null ||
+    stop "can't keep a copy of $1 in .rtcbook/discarded/, so nothing was replaced."
 }
 
 update() {
@@ -179,7 +188,7 @@ update() {
     while IFS= read -r -d '' f; do
       [ -e "$root/$f" ] || continue
       cg cat-file blob "FETCH_HEAD:$f" 2>/dev/null | cmp -s - "$root/$f" && continue
-      mkdir -p "$kept/$(dirname "$f")" && cp -pR "$root/$f" "$kept/$f"
+      keep "$f"
       [ "$f" = .devcontainer/devcontainer.json ] || others=1
     done < <(cg ls-tree -r -z --full-tree --name-only FETCH_HEAD)
     cg checkout -q -f -B "$branch" FETCH_HEAD || stop "the course's files can't be put in the workspace. Ask your instructor."
@@ -195,7 +204,7 @@ update() {
       fi
       while IFS= read -r f; do
         [ -f "$root/$f" ] || continue
-        mkdir -p "$kept/$(dirname "$f")" && cp -p "$root/$f" "$kept/$f"
+        keep "$f"
       done <<< "$edited"
       cg reset -q --hard HEAD || die "can't put back the course's files"
       say "put back the course's version of the edited files. Your edited copies are in ${kept#"$root"/}"

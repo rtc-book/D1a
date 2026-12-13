@@ -71,6 +71,18 @@ kept=$(find "$zip/.rtcbook/discarded" -path '*/T1/T1.h' 2>/dev/null | head -1)
 [ -n "$kept" ] && grep -q older "$kept" && pass "the older file is kept in .rtcbook/discarded" \
   || fail "the older file is kept in .rtcbook/discarded" "$(find "$zip/.rtcbook" 2>&1)"
 
+# The same, when .rtcbook/discarded can't be made: nothing is replaced.
+zip2=/tmp/zip2
+mkdir -p "$zip2/.rtcbook" && git -C "$src" archive HEAD | tar -x -C "$zip2"
+printf '/* T1, older */\n' > "$zip2/T1/T1.h" && touch "$zip2/.rtcbook/discarded"
+out=$(D1A_WORKSPACE=$zip2 rtcbook update 2>&1); status=$?
+[ $status -ne 0 ] && grep -q older "$zip2/T1/T1.h" && pass "a first start that can't keep a differing file replaces nothing, and fails" \
+  || fail "a first start that can't keep a differing file replaces nothing, and fails" "exit $status: $out"
+assert_contains "$out" "rtcbook: can't keep a copy of T1/T1.h in .rtcbook/discarded/, so nothing was replaced." "and says which file it couldn't keep"
+out=$(D1A_WORKSPACE=$zip2 rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && grep -q older "$zip2/T1/T1.h" && grep -qF "rtcbook: can't keep a copy of T1/T1.h" <<<"$out" \
+  && pass "with --start, it says so and exits 0" || fail "with --start, it says so and exits 0" "exit $status: $out"
+
 # A clone of the course with the old layout, labs/.
 out=$(D1A_WORKSPACE=/tmp/clone rtcbook update 2>&1)
 assert_file /tmp/clone/.rtcbook/course.git/HEAD "an update moves a clone's .git to .rtcbook/course.git"
@@ -95,6 +107,22 @@ out=$(D1A_WORKSPACE=$own rtcbook update 2>&1)
   || fail "an update leaves the student's own .git as it was" "$out"
 assert_file "$own/.rtcbook/course.git/HEAD" "and makes the course's repository in .rtcbook/course.git"
 
+# Clones of the course with work of the student's own, on another branch or in
+# a stash: each .git is the student's.
+git clone -q "$course" /tmp/branchy
+git -C /tmp/branchy checkout -q -b mine && echo '/* mine */' >> /tmp/branchy/T1/T1.h
+git -C /tmp/branchy -c user.name=me -c user.email=m@m commit -qam "mine" && git -C /tmp/branchy checkout -q main
+out=$(D1A_WORKSPACE=/tmp/branchy rtcbook update 2>&1)
+git -C /tmp/branchy rev-parse -q --verify mine >/dev/null && [ -f /tmp/branchy/.rtcbook/course.git/HEAD ] \
+  && pass "a clone with a commit on another branch keeps its .git, and gets the course's repository" \
+  || fail "a clone with a commit on another branch keeps its .git, and gets the course's repository" "$out"
+git clone -q "$course" /tmp/stashy
+echo '/* stashed */' >> /tmp/stashy/T1/T1.h && git -C /tmp/stashy -c user.name=me -c user.email=m@m stash push -q -m mine
+out=$(D1A_WORKSPACE=/tmp/stashy rtcbook update 2>&1)
+git -C /tmp/stashy rev-parse -q --verify refs/stash >/dev/null && [ -f /tmp/stashy/.rtcbook/course.git/HEAD ] \
+  && pass "a clone with a stash keeps its .git, and gets the course's repository" \
+  || fail "a clone with a stash keeps its .git, and gets the course's repository" "$out"
+
 # An update: a new lab, and a change to one the student has.
 echo '/* mine */' >> "$ws/lab0/main.c"
 mkdir -p "$src/course-originals/lab1" && cp "$src/course-originals/lab0/"* "$src/course-originals/lab1/"
@@ -115,6 +143,14 @@ out=$(rtcbook update 2>&1); status=$?
 assert_contains "$out" "rtcbook: these are the course's files, which an update replaces, and they were edited:" "an update stops when a course file was edited"
 [ $status -eq 1 ] && grep -qF "copy what you want to keep from them into your own folders, such as lab0 for course-originals/lab0. Then run: rtcbook update --discard" <<<"$out" \
   && pass "and says how to go on, and exits 1" || fail "and says how to go on, and exits 1" "exit $status: $out"
+# update --discard when .rtcbook/discarded can't be made: nothing is put back.
+mv "$ws/.rtcbook/discarded" /tmp/discarded.saved && touch "$ws/.rtcbook/discarded"
+out=$(rtcbook update --discard 2>&1); status=$?
+[ $status -ne 0 ] && grep -q edited "$ws/course-originals/lab0/main.c" \
+  && grep -qF "rtcbook: can't keep a copy of course-originals/lab0/main.c in .rtcbook/discarded/, so nothing was replaced." <<<"$out" \
+  && pass "update --discard that can't keep an edited file puts back nothing, says so, and fails" \
+  || fail "update --discard that can't keep an edited file puts back nothing, says so, and fails" "exit $status: $out"
+rm "$ws/.rtcbook/discarded" && mv /tmp/discarded.saved "$ws/.rtcbook/discarded"
 out=$(rtcbook update --discard 2>&1)
 grep -q 'course fix' "$ws/course-originals/lab0/main.c" && ! grep -q edited "$ws/course-originals/lab0/main.c" \
   && pass "update --discard puts back the course's file" || fail "update --discard puts back the course's file" "$out"
