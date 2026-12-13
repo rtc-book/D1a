@@ -59,6 +59,9 @@ export function imageOf(devcontainerJson: string): string | undefined {
 
 export type FolderState = 'absent' | 'empty' | 'workspace' | 'other';
 
+/** Files that Finder and Windows Explorer put in a folder they show. A folder holding only these is empty. */
+const SYSTEM_FILES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+
 export function folderState(dir: string): FolderState {
   try {
     if (!fs.statSync(dir).isDirectory()) return 'other';
@@ -67,7 +70,7 @@ export function folderState(dir: string): FolderState {
   }
   try {
     if (fs.existsSync(path.join(dir, '.devcontainer', 'devcontainer.json'))) return 'workspace';
-    return fs.readdirSync(dir).length === 0 ? 'empty' : 'other';
+    return fs.readdirSync(dir).every((name) => SYSTEM_FILES.has(name.toLowerCase())) ? 'empty' : 'other';
   } catch {
     return 'other';
   }

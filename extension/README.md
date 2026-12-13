@@ -18,7 +18,7 @@ Installing the extension also installs Dev Containers (by Microsoft).
 **RTC Book: Get the Workspace**:
 
 1. Checks Docker. If Docker Desktop isn't running on macOS or Windows, it starts it and waits up to 3 minutes for it.
-2. Asks where to put the workspace. It warns about a network drive or a folder that OneDrive, iCloud Drive or Dropbox syncs. A folder that already holds the workspace is opened as it is. A folder with other files in it is refused.
+2. Asks where to put the workspace. It warns about a network drive or a folder that OneDrive, iCloud Drive or Dropbox syncs. A folder that already holds the workspace is opened as it is. A folder with other files in it is refused. `.DS_Store`, `Thumbs.db` and `desktop.ini`, which Finder and Windows Explorer add, don't count.
 3. Gets the course's `.devcontainer/devcontainer.json` from GitHub, and the development container it names (about 220 MB).
 4. Writes `.devcontainer/devcontainer.json` and `.rtcbook/source` into the folder.
 5. Opens the folder in its container. When the container starts, `rtcbook` gets the course's files.

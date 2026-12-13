@@ -2,7 +2,7 @@
   "name": "d1a-link",
   "displayName": "RTC Book D1a Link",
   "description": "Sets up D1a for Real-Time Computing: gets the course workspace, opens it in its development container, and connects a myRIO on USB without NI software.",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "icon": "images/icon.png",
   "publisher": "rtc-book",
   "license": "MIT",

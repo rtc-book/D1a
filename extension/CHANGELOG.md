@@ -1,5 +1,9 @@
 # Changes
 
+## 2.0.5
+
+- **Get the Workspace** accepts a folder that holds only `.DS_Store`, `Thumbs.db` or `desktop.ini`.
+
 ## 2.0.4
 
 - The Marketplace summary says what the extension does now: it gets the course workspace, opens it in its development container, and connects the myRIO.

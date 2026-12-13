@@ -79,6 +79,23 @@ test('folderState tells absent, empty, workspace and other apart', () => {
   }
 });
 
+test('folderState calls a folder holding only .DS_Store, Thumbs.db or desktop.ini empty', () => {
+  const root = tmp();
+  try {
+    const cases = [['.DS_Store'], ['Thumbs.db'], ['desktop.ini'], ['Desktop.ini'], ['.DS_Store', 'Thumbs.db', 'desktop.ini']];
+    for (const [i, names] of cases.entries()) {
+      const dir = path.join(root, String(i));
+      fs.mkdirSync(dir);
+      for (const n of names) fs.writeFileSync(path.join(dir, n), 'x');
+      assert.equal(folderState(dir), 'empty', names.join(', '));
+      fs.writeFileSync(path.join(dir, 'notes.txt'), 'x');
+      assert.equal(folderState(dir), 'other', `${names.join(', ')} and notes.txt`);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('writeBootstrap works in a folder with spaces and an accent', () => {
   const root = tmp();
   try {
@@ -171,6 +188,43 @@ test('a failed writeBootstrap into an empty folder leaves it empty', () => {
   }
 });
 
+test('writeBootstrap into a folder holding only .DS_Store leaves .DS_Store where it is', () => {
+  const root = tmp();
+  try {
+    const dir = path.join(root, 'T1D1-workspace');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, '.DS_Store'), 'finder');
+    assert.equal(folderState(dir), 'empty');
+    writeBootstrap(dir, REAL_DEVCONTAINER, REPO, 'main');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['.DS_Store', '.devcontainer', '.rtcbook']);
+    assert.equal(fs.readFileSync(path.join(dir, '.DS_Store'), 'utf8'), 'finder');
+    assert.equal(folderState(dir), 'workspace');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a failed writeBootstrap into a folder holding only .DS_Store leaves only .DS_Store', () => {
+  const root = tmp();
+  const dir = path.join(root, 'T1D1-workspace');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, '.DS_Store'), 'finder');
+  try {
+    for (const name of ['source', 'devcontainer.json']) {
+      const spy = failWrites(name);
+      try {
+        assert.throws(() => writeBootstrap(dir, '{}', REPO, 'main'), { code: 'ENOSPC' }, name);
+      } finally {
+        spy.mock.restore();
+      }
+      assert.deepEqual(fs.readdirSync(dir), ['.DS_Store'], name);
+      assert.equal(folderState(dir), 'empty', name);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('folderProblem accepts ordinary folders', () => {
   const none = () => false;
   assert.equal(folderProblem(defaultFolder('/Users/ana'), { platform: 'darwin', home: '/Users/ana', env: {}, isNetworkDrive: none }), undefined);
@@ -255,10 +309,10 @@ test('folderState calls a file or an unreadable path other, not absent or an err
   }
 });
 
-test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.4 and the setup walkthrough', () => {
+test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.5 and the setup walkthrough', () => {
   const root = path.join(__dirname, '..', '..');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.0.4');
+  assert.equal(pkg.version, '2.0.5');
   assert.deepEqual(pkg.extensionDependencies, ['ms-vscode-remote.remote-containers']);
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === 'd1aLink.getWorkspace');
   assert.deepEqual(command, { command: 'd1aLink.getWorkspace', title: 'Get the Workspace', category: 'RTC Book' });
