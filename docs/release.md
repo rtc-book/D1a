@@ -19,7 +19,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 ## Names that change at the release
 
 - [x] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [x] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). `main` has 2.0.6, which the tag's publish job publishes. Version 2.0.5 went to the Marketplace from `main` on 2026-12-13, before the test runs. The Marketplace never takes a version twice, so if the extension changes again before the tag, raise the version again.
+- [x] For the tag `D1a.2.0`, the version in `extension/package.json` was `2.0.x`, as the publish job requires: 2.0.5, which went to the Marketplace from `main` on 2026-12-13, before the test runs. `main` now has 2.1.0, which the publish job of the tag `D1a.2.1` publishes (see "Patch releases" below).
 
 ## Release
 
@@ -43,3 +43,28 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `lab0` on the board.
 6. Update the "not yet tested" notes at the top of `docs/setup.md` and at the top of A.3 in the book (`chapters/target-system-hardware-setup/d1a-setup.md`) to what step 5 and the runs of the test plans in `test/hardware` tested. Push both (needs Rico's OK); the book's change reaches rtcbook.org with its next `v*` tag.
 7. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]` and push (needs Rico's OK).
+
+## Patch releases (D1a.2.1 and later)
+
+A patch release D1a.2.N, such as D1a.2.1, publishes the image tags `2.N` and `2`, and the extension. The workspace keeps naming `ghcr.io/rtc-book/d1a:2`, so it needs no change. Steps 2 and 3 push or publish, so each needs Rico's OK first.
+
+1. If the extension changed since the last release, raise its version to 2.N.0: in `extension/`, run `npm version 2.N.0 --no-git-tag-version`, change the version in the version test (`extension/test/getWorkspace.test.ts`), and add the changes to `extension/CHANGELOG.md`. The tag's publish job requires 2.N.x for the tag D1a.2.N, and skips a version the Marketplace already has. If the extension didn't change, leave its version: the tag's publish job then fails at its version check, and publishes nothing. Before tagging, check the version:
+
+```
+node -p 'require("./extension/package.json").version'
+```
+
+2. Push `main` and wait until its Image and Extension workflows pass (needs Rico's OK).
+3. Tag `main` and push the tag (needs Rico's OK). The tag publishes the image tags `2.N` and `2`, and the extension. For D1a.2.1:
+
+```
+git tag -a D1a.2.1 -m "D1a.2.1" && git push origin D1a.2.1
+```
+
+   Check that the image has both platforms under the tag `2.N`, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux. For D1a.2.1:
+
+```
+docker manifest inspect ghcr.io/rtc-book/d1a:2.1 | grep architecture
+```
+
+4. Update the extension's expected version in step 6 of the test plans, `test/hardware/macos.md` and `test/hardware/windows.md`.

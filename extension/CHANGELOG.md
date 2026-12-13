@@ -1,6 +1,6 @@
 # Changes
 
-## 2.0.6
+## 2.1.0
 
 - The setup page, **Set up RTC Book D1a**, opens after the extension is installed.
 - **Choose another folder…** in **Get the Workspace** works in a window that's connected to a container.
