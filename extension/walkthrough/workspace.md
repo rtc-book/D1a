@@ -13,4 +13,4 @@ The workspace is the folder with the labs, the T1 library and NI's C support fil
 3. Wait while it gets the development container (about 220 MB). The first time, this takes a few minutes.
 4. The window reopens in the container. A terminal shows `rtcbook: getting the course's files`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each lab.
 
-When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**.
+When the workspace is open in its container, the text in the lower-left corner of the window starts with **Dev Container: D1a myRIO**.
