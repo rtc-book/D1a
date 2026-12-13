@@ -6,6 +6,12 @@ Follow `docs/setup.md` and this plan together. Write down the result of each num
 
 ## Before the run
 
+The run needs the image `ghcr.io/rtc-book/d1a:edge` that D1a's `main` branch published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, the image from `main` isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
+
+```
+docker run --rm --pull always ghcr.io/rtc-book/d1a:edge grep -c "using the GitHub account" /opt/d1a/bin/rtcbook
+```
+
 Testers who used the old setup remove it first. These commands are untested. Run them in PowerShell.
 
 1. Delete the old `T1D1-workspace` folder (wherever it was cloned, such as `C:\rtc\T1D1-workspace`), after copying anything to keep from it.
@@ -56,28 +62,39 @@ On a computer with NI's software for the myRIO, do these instead of steps 16 to 
 
 ## Programs
 
-20. Open `hello-world/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running hello-world` and then `Here`, the line the program prints. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
+20. Open `lab0/main.c` and press Ctrl-Shift-B. Expected: the terminal shows `myrio: running lab0` and then `Hello World!`, and the T1 board's display shows `Hello World!`. On a board that didn't have the workspace's FPGA bitfile, `myrio: copying the FPGA bitfile NiFpga_MyRio1900Fpga60.lvbitx to the board` comes first; the next run doesn't show it.
 21. Open `lab0/main.c` and press F5. Expected: the debugger stops at the start of `main`. Step once and continue. Expected: the T1 board's display shows `Hello World!`. Stop the debugger.
-22. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end.
+22. Open `sandbox/main.c` and press Ctrl-Shift-B. Expected: `myrio: running sandbox on this computer` and `Hello from the sandbox!`. Press F5. Expected: the debugger stops at the start of `main`; continue to the end. Then open `hello-world/main.c` and press Ctrl-Shift-B. Expected: `myrio: running hello-world on this computer` and `Here`.
 23. Open `debug-demo/main.c`, press F5, and press Stop as soon as the debug toolbar appears. Press F5 again. Expected: the second session stops at the start of `main` in `debug-demo`.
 24. Open `lab0/main.c` and press Ctrl-Shift-B. While lab0 runs, close its terminal with the trash icon. Expected: lab0 stops on the board (it no longer answers the keypad), and the next Ctrl-Shift-B starts it again.
-25. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name (or `D1a: NI driver`). Run hello-world again.
+25. Unplug the USB cable, wait 5 seconds, and plug it in. Expected: the status bar shows `D1a: no board`, then the board's name (or `D1a: NI driver`). Open `lab0/main.c` and press Ctrl-Shift-B. Expected: `Hello World!`.
 26. Copy the link's log (**D1a: Show Link Log**).
 
 ## The course's files
 
 27. Open `course-originals/lab0/main.c` in the editor and try to type in it. Expected: the editor is read-only and says so. Do the same in `T1` and `C_Support`. Then edit `lab0/main.c`. Expected: the edit is kept.
-28. Follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)) in that terminal: run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/` or `.devcontainer/`.
+28. In a terminal in VS Code (in the container), follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)): run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/`, `.devcontainer/`, `.rtcbook/` or `.myrio/`.
 29. In the same terminal, run `git config --show-origin core.excludesFile` and write down the whole output. Expected: one line, `file:/opt/d1a/git/workspace.gitconfig`, a tab, then `/opt/d1a/git/workspace-excludes`. If another line is printed (for example from `.gitconfig` in the home folder, which Dev Containers copies in from the computer), record it. The last line printed is the one in effect; a different file or value there means the course's folders aren't ignored.
 30. Open VS Code's Source Control view. Expected: it lists the same files, and shows no "dubious ownership" message. Run `git commit -m "First commit"` in the terminal. Expected: it commits (if Git asks who you are, set `user.name` and `user.email` with `git config --global`, and note that it asked).
 31. Run `gh auth login` and follow its prompts (GitHub.com, HTTPS, log in with a web browser). Expected: `gh auth status` shows you logged in.
 32. Run `gh repo create workspace --private --source . --push` (a scratch repository; delete it at the end). Expected: the repository is created and the commit is pushed. Note its URL.
 33. Run **Dev Containers: Rebuild Container** from the Command Palette. Expected: the workspace opens again in its container, with `rtcbook: the workspace is up to date`, and `gh auth status` still shows the login.
+34. In a terminal in VS Code, run `git config --global --show-origin user.name`. Expected: it prints the name Git used for the commit in step 30. Write down the file it names.
+
+## Getting the workspace again
+
+35. Open a new window (**File** > **New Window**), and close the workspace's window. In the new window, run **RTC Book: Get the Workspace** and click **Put it in …** (or **Choose another folder…** and the folder chosen in step 10). Expected: VS Code opens the workspace in its container, and the terminal shows `rtcbook: the workspace is up to date`. In a terminal in VS Code, `git status` shows a clean working tree, and `git log --oneline` shows the first commit.
+36. Run **RTC Book: Get the Workspace**, click **Choose another folder…**, and make and choose a new folder, `rtc-bootstrap` in your home folder. As soon as the new window shows "Starting Dev Container", close that window. In File Explorer, open `rtc-bootstrap\T1D1-workspace`. Expected: it has `.devcontainer` and `.rtcbook`, and no `course-originals`. If `course-originals` is there, the start had finished; delete `rtc-bootstrap` and do this step again.
+37. Run **RTC Book: Get the Workspace** again, click **Choose another folder…**, and choose `rtc-bootstrap`. Expected: no message that the folder has other files in it. VS Code opens `rtc-bootstrap\T1D1-workspace` in its container, and the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program. Close that window.
 
 ## Restore
 
-34. Run **RTC Book: Get the Workspace** and click **Choose another folder…**. Choose a new, empty folder (not inside the first workspace). Expected: VS Code opens that second `T1D1-workspace` in its container, and the first window's workspace is unchanged.
-35. In the second workspace, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type the scratch repository's URL. Log in to GitHub as the terminal says if it asks. Expected: the terminal shows `rtcbook: restored your work from …`, `lab0` and any other folders of the student's are back, and `git status` shows a clean working tree.
+38. In the first workspace's window, in a terminal in VS Code, run `gh auth logout`, and answer yes if it asks. Expected: `gh auth status` says you aren't logged in to GitHub.
+39. On github.com, open the scratch repository, click **Add file** > **Create new file**, name the file `README.md`, type a line in it, and click **Commit changes**. Expected: the repository lists `README.md` next to `lab0`.
+40. Run **RTC Book: Get the Workspace**, click **Choose another folder…**, and make and choose a new folder whose name has a space and an accent, `rtc José` in your home folder (`C:\Users\<name>\rtc José`). Expected: VS Code opens `rtc José\T1D1-workspace` in its container, the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program, and the first window's workspace is unchanged.
+41. In that window, open `lab0/main.c` and run **Terminal** > **Run Task** > **myRIO: build**. Expected: the build finishes without an error.
+42. Run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type the scratch repository's URL. Expected: the terminal asks you to log in to GitHub. Log in as it says. Then the terminal shows `rtcbook: using the GitHub account …` with your account's name, and `rtcbook: your repository has README.md, which is the course's file. Delete it from your repository on GitHub, then run: rtcbook restore …`. In a terminal in VS Code, `ls -a` lists no `.git`, and `lab0` is still there.
+43. On github.com, open `README.md` in the scratch repository, click **…** > **Delete file**, and click **Commit changes**. Run **RTC Book: get my work from GitHub** again with the same URL. Expected: no login this time. The terminal shows `rtcbook: using the GitHub account …`, then `rtcbook: restored your work from …`. `lab0` (with the edit from step 27) and any other folders of the student's are back, and `git status` shows a clean working tree.
 
 ## Updates
 
@@ -85,12 +102,12 @@ Not tested in this plan unless the course has changed since the workspace was ma
 
 ## Profiles
 
-36. On a computer whose accounts use a roaming profile, before step 4, sign out and sign in again, and write down how long each took.
-37. After the workspace exists (after the steps above, with the image and containers present), sign out and sign in again, and write down how long each took. Expected: no longer than 36 by more than a few seconds, and the sign-out doesn't hang on saving the profile. Skip this step on a computer without a roaming profile.
+44. On a computer whose accounts use a roaming profile, before step 4, sign out and sign in again, and write down how long each took.
+45. After the workspace exists (after the steps above, with the image and containers present), sign out and sign in again, and write down how long each took. Expected: no longer than 44 by more than a few seconds, and the sign-out doesn't hang on saving the profile. Skip this step on a computer without a roaming profile.
 
 ## Removing the setup
 
-38. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the "Removing the setup" section of `docs/setup.md` for this computer, and delete the second workspace folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+46. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the "Removing the setup" section of `docs/setup.md` for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
 
 Note any security or firewall prompt, the text of any error, and how long the first image download took.
 
@@ -101,6 +118,8 @@ netsh int ipv4 show excludedportrange protocol=udp
 ```
 
 ## Runs
+
+The runs before 2026-12-12 followed an earlier version of this plan, so their step numbers are that version's.
 
 2026-12-07, two lab computers, extension 2.0.0.
 

@@ -5,7 +5,7 @@ D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a
 Set up your computer once, following the section for Windows, macOS or Linux. After that, follow [Each time you work](#5-each-time-you-work).
 
 > [!IMPORTANT]
-> These steps are tested on Windows and on macOS on Apple Silicon, except **RTC Book: Get the Workspace**, **myRIO: check the board**, **RTC Book: get my work from GitHub** and, on Windows, step 2 of [Removing the setup](#10-removing-the-setup), which are not yet tested. Nothing is yet tested on macOS on Intel or on Linux.
+> These steps are tested on Windows and on macOS on Apple Silicon, except **RTC Book: Get the Workspace**, **myRIO: check the board**, **RTC Book: get my work from GitHub** and step 2 of [Removing the setup](#10-removing-the-setup), which are not yet tested. Nothing is yet tested on macOS on Intel or on Linux.
 
 1. [What you need](#1-what-you-need)
 2. [Set up a Windows computer (once)](#2-set-up-a-windows-computer-once)
@@ -26,7 +26,8 @@ Set up your computer once, following the section for Windows, macOS or Linux. Af
   - macOS, one of the three latest versions, on Apple Silicon or Intel
   - Linux on x64 or Arm64
 - About 4 GB of free disk space
-- The myRIO-1900 with its power supply and USB cable, and the T1 board. The myRIO must be prepared once, as [Preparing a myRIO](#11-preparing-a-myrio) says. The course's myRIOs are already prepared.
+- The myRIO-1900 with its power supply and USB cable, and the T1 board. If your instructor prepared your kit, it's ready to use. Otherwise, prepare your kit once, as the book's [Setting up a T1a target system](https://rtcbook.org/t1a-setup) describes.
+- A [GitHub](https://github.com/) account, to keep your work in a repository on GitHub. On a lab computer that doesn't keep files, you need it each time you work ([On a lab computer that doesn't keep files](#on-a-lab-computer-that-doesnt-keep-files)).
 - An internet connection during setup
 - Windows: an administrator account, once, to install Docker Desktop and the myRIO's driver. On a lab computer, ask the computer's administrator.
 
@@ -93,12 +94,15 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="3923", TAG+="uaccess"' | sudo tee /etc/
 
 ### On a lab computer that doesn't keep files
 
-Some lab computers delete your files when you sign out. On one of those, keep your work in your repository on GitHub. Make the repository once, as the book's [Git appendix](https://rtcbook.org/qa) describes. The lab computer needs Docker Desktop, VS Code and the RTC Book D1a Link extension. Each time you work there:
+Some lab computers delete your files when you sign out. On one of those, keep your work in your repository on GitHub. Make the repository once, as the book's Git appendix describes in [Setting up your workspace as a Git repository](https://rtcbook.org/qa) and [A remote Git repository](https://rtcbook.org/5i). The lab computer needs Docker Desktop, VS Code and the RTC Book D1a Link extension. Each time you work there:
 
-1. Start Docker Desktop and open VS Code. Run **RTC Book: Get the Workspace** from the Command Palette and click **Put it in …**. If the computer didn't keep the development container, getting it again takes a few minutes.
-2. When the workspace is open in its container, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type your repository's URL, such as `https://github.com/you/workspace`. Log in to GitHub as the terminal says. The terminal shows `rtcbook: restored your work from …`.
-3. Connect the myRIO and work as in [Each time you work](#5-each-time-you-work).
-4. When you finish, commit your work and push it to GitHub. Then close VS Code.
+1. Start Docker Desktop and open VS Code.
+2. If the RTC Book D1a Link extension isn't installed, install it. In VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. A computer that deletes your files can remove VS Code's extensions too.
+3. Run **RTC Book: Get the Workspace** from the Command Palette and click **Put it in …**. If the computer didn't keep the development container, getting it again takes a few minutes.
+4. When the workspace is open in its container, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type your repository's URL, such as `https://github.com/you/workspace`. If the terminal asks you to log in to GitHub, log in as it says. The terminal shows `rtcbook: using the GitHub account …` with the account's name, then `rtcbook: restored your work from …`. If the account isn't yours, run `gh auth logout` in a terminal in VS Code, then run **RTC Book: get my work from GitHub** again.
+5. Connect the myRIO and work as in [Each time you work](#5-each-time-you-work).
+6. When you finish, commit your work and push it to GitHub.
+7. On a computer others use, run `gh auth logout` in a terminal in VS Code. Your GitHub login stays on the computer until you do. Then close VS Code.
 
 ### The status bar
 
@@ -232,9 +236,11 @@ These are the messages **RTC Book: Get the Workspace** shows.
 | `rtcbook: say which repository to restore from, …` | Run **RTC Book: get my work from GitHub** again and type your repository's URL. |
 | `rtcbook: this workspace already has a Git repository of its own, so there's nothing to restore into.` | Your repository is already in this workspace. To get the work you pushed from another computer, run `git pull` in a terminal in VS Code. |
 | `rtcbook: can't log in to GitHub. To try again, run: rtcbook restore …` | Run **RTC Book: get my work from GitHub** again, and log in to GitHub as the terminal says. |
+| `rtcbook: using the GitHub account …` | Nothing. Check that it's your account. If it isn't, run `gh auth logout` in a terminal in VS Code, then run **RTC Book: get my work from GitHub** again. |
 | `rtcbook: can't reach …. Check the URL and the internet connection, then run: rtcbook restore …` | Check your repository's URL, such as `https://github.com/you/workspace`, and the internet connection. Then run **RTC Book: get my work from GitHub** again. |
 | `rtcbook: there's nothing in … to restore.` | The repository is empty. Check its URL, and that you pushed your work to it. |
 | `rtcbook: can't get your repository's files from …. Check the internet connection, then run: rtcbook restore …` | Check the internet connection, then run **RTC Book: get my work from GitHub** again. |
+| `rtcbook: your repository has …, which is the course's file. Delete it from your repository on GitHub, then run: rtcbook restore …` or `rtcbook: your repository has …, which are the course's files. …` | The workspace gets those files and folders from the course, such as the `README.md` that GitHub can add when it makes a repository. On GitHub, delete the ones it names from your repository. Then run **RTC Book: get my work from GitHub** again. Nothing in the workspace was changed. |
 | `rtcbook: can't remove …, an unchanged copy of course-originals/…. Close any program using it, then run: rtcbook restore …` | Close any program that has a file in that folder open, then run **RTC Book: get my work from GitHub** again. |
 | `rtcbook: these folders have changes that aren't in your repository:` | Your repository has folders of the same names. Move the folders it lists out of the workspace, then run **RTC Book: get my work from GitHub** again. |
 | `rtcbook: your repository's files can't be put in the workspace. Ask your instructor.` | Ask your instructor, and show them the message. |
@@ -284,10 +290,10 @@ Run **D1a: Show Link Log** from the Command Palette, or click the `D1a` item in 
 ### Windows
 
 1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
-2. Close VS Code. In PowerShell, remove the workspace's container, the D1a image, and the Docker volume `rtcbook-config` with your Git settings and GitHub login:
+2. Close VS Code. In PowerShell, remove the workspace's container, the D1a images, and the Docker volume `rtcbook-config` with your Git settings and GitHub login:
 
 ```
-docker ps -aq --filter volume=rtcbook-config | ForEach-Object { docker rm -f $_ }; docker image rm ghcr.io/rtc-book/d1a:edge; docker volume rm rtcbook-config
+docker ps -aq --filter volume=rtcbook-config | ForEach-Object { docker rm -f $_ }; docker images -q ghcr.io/rtc-book/d1a | Sort-Object -Unique | ForEach-Object { docker image rm -f $_ }; docker volume rm rtcbook-config
 ```
 
 3. To remove the myRIO's driver and its certificate, open PowerShell as administrator and run:
@@ -301,10 +307,10 @@ docker ps -aq --filter volume=rtcbook-config | ForEach-Object { docker rm -f $_ 
 ### macOS
 
 1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
-2. Close VS Code. In Terminal, remove the workspace's container, the D1a image, and the Docker volume `rtcbook-config` with your Git settings and GitHub login:
+2. Close VS Code. In Terminal, remove the workspace's container, the D1a images, and the Docker volume `rtcbook-config` with your Git settings and GitHub login:
 
 ```
-docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f && docker image rm ghcr.io/rtc-book/d1a:edge && docker volume rm rtcbook-config
+docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker images -q ghcr.io/rtc-book/d1a | sort -u | xargs -r docker image rm -f; docker volume rm rtcbook-config
 ```
 
 3. Delete the workspace folder, `rtc/T1D1-workspace` in your home folder, after pushing your work to GitHub or copying your own folders from it.
@@ -312,10 +318,10 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f && docker i
 ### Linux
 
 1. In VS Code's Extensions view, uninstall RTC Book D1a Link and Dev Containers.
-2. Close VS Code. Remove the workspace's container, the D1a image, the Docker volume `rtcbook-config` with your Git settings and GitHub login, and the permission rule for the board:
+2. Close VS Code. Remove the workspace's container, the D1a images, the Docker volume `rtcbook-config` with your Git settings and GitHub login, and the permission rule for the board:
 
 ```
-docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f && docker image rm ghcr.io/rtc-book/d1a:edge && docker volume rm rtcbook-config && sudo rm /etc/udev/rules.d/70-rtc-book-d1a.rules
+docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker images -q ghcr.io/rtc-book/d1a | sort -u | xargs -r docker image rm -f; docker volume rm rtcbook-config; sudo rm -f /etc/udev/rules.d/70-rtc-book-d1a.rules
 ```
 
 3. Delete the workspace folder, `~/rtc/T1D1-workspace`, after pushing your work to GitHub or copying your own folders from it.
