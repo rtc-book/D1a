@@ -1,14 +1,29 @@
 # RTC Book D1a Link
 
-Connects a myRIO on USB to the D1a development container for *Real-Time Computing*, without NI software. It's part of D1a.2, the development system for target T1a.
+Connects a myRIO on USB to the D1a development container for *Real-Time Computing*, without NI software, and gets the D1a workspace. It's part of D1a.2, the development system for target T1a.
 
 The myRIO's USB connection is a network device that macOS has no driver for, and Windows has no driver for without NI's software. This extension runs on your computer, opens the board's USB network device directly, and passes its traffic to the container. In the container, `myrio run` and the debugger reach the board at 172.22.11.2.
 
+Installing the extension also installs Dev Containers (by Microsoft).
+
 ## Use
 
-1. Install the extension in VS Code on your computer.
-2. Open the D1a workspace and reopen it in its container.
-3. Plug in the myRIO's USB cable.
+1. Install and start Docker Desktop.
+2. Install the extension in VS Code on your computer. The setup page, **Set up RTC Book D1a**, opens. To open it later, run **Welcome: Open Walkthrough…** from the Command Palette and choose **Set up RTC Book D1a**.
+3. Click **Get the Workspace** on the setup page, or run **RTC Book: Get the Workspace** from the Command Palette. Choose where to put the workspace. The default is `rtc/T1D1-workspace` in your home folder. The workspace opens in its container.
+4. Plug in the myRIO's USB cable.
+
+## Get the Workspace
+
+**RTC Book: Get the Workspace**:
+
+1. Checks Docker. If Docker Desktop isn't running on macOS or Windows, it starts it and waits up to 3 minutes for it.
+2. Asks where to put the workspace. It warns about a network drive or a folder that OneDrive, iCloud Drive or Dropbox syncs. A folder that already holds the workspace is opened as it is. A folder with other files in it is refused.
+3. Gets the course's `.devcontainer/devcontainer.json` from GitHub, and the development container it names (about 220 MB).
+4. Writes `.devcontainer/devcontainer.json` and `.rtcbook/source` into the folder.
+5. Opens the folder in its container. When the container starts, `rtcbook` gets the course's files.
+
+## The link
 
 The status bar shows the link's state:
 
@@ -24,6 +39,7 @@ The status bar shows the link's state:
 
 Commands, in the Command Palette:
 
+- **RTC Book: Get the Workspace**
 - **D1a: Show Link Log**
 - **D1a: Restart USB Link**
 - **D1a: Set Up the Board on This Computer**
@@ -36,6 +52,8 @@ Tested on macOS on Apple Silicon, and on Windows x64 with NI's driver or with Wi
 
 - `d1aLink.enabled`: connect the board when a D1a container window opens. Default `true`.
 - `d1aLink.listenAddresses`: where to listen for the container, on UDP port 3922. The default is 127.0.0.1, plus docker0's address on Linux.
+- `rtcbook.workspace.repository`: the GitHub repository that **Get the Workspace** gets the workspace from. Default `https://github.com/rtc-book/T1D1-workspace.git`. Change it only to test another repository.
+- `rtcbook.workspace.branch`: its branch. Default `main`.
 
 ## Icon
 

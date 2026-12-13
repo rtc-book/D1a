@@ -4,10 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  commandExists,
+  DEFAULT_BRANCH,
+  DEFAULT_REPOSITORY,
   defaultFolder,
   dockerDesktopStart,
   dockerExecutable,
   dockerState,
+  execRunner,
   folderProblem,
   folderState,
   imageOf,
@@ -173,4 +177,63 @@ test('folderState calls a file or an unreadable path other, not absent or an err
     try { fs.chmodSync(locked, 0o700); } catch { /* not created */ }
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.3 and the setup walkthrough', () => {
+  const root = path.join(__dirname, '..', '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, '2.0.3');
+  assert.deepEqual(pkg.extensionDependencies, ['ms-vscode-remote.remote-containers']);
+  const command = pkg.contributes.commands.find((c: { command: string }) => c.command === 'd1aLink.getWorkspace');
+  assert.deepEqual(command, { command: 'd1aLink.getWorkspace', title: 'Get the Workspace', category: 'RTC Book' });
+
+  const settings = Object.assign({}, ...[pkg.contributes.configuration].flat().map((c: { properties: object }) => c.properties));
+  assert.equal(settings['rtcbook.workspace.repository']?.default, DEFAULT_REPOSITORY);
+  assert.equal(settings['rtcbook.workspace.branch']?.default, DEFAULT_BRANCH);
+
+  const walkthrough = pkg.contributes.walkthroughs.find((w: { id: string }) => w.id === 'rtcbook.setup');
+  assert.equal(walkthrough?.title, 'Set up RTC Book D1a');
+  const steps: { id: string; description: string; media: { markdown: string } }[] = walkthrough.steps;
+  assert.deepEqual(steps.map((s) => s.id), ['docker', 'workspace', 'board', 'check']);
+  for (const s of steps) assert.ok(fs.existsSync(path.join(root, s.media.markdown)), `${s.id}: ${s.media.markdown} is missing`);
+  const workspace = steps[1];
+  assert.match(workspace.description, /\(command:d1aLink\.getWorkspace\)/);
+  assert.match(fs.readFileSync(path.join(root, workspace.media.markdown), 'utf8'), /\(command:d1aLink\.getWorkspace\)/);
+});
+
+test('commandExists finds a bare name on PATH, and checks an absolute path directly', () => {
+  const root = tmp();
+  try {
+    const bin = path.join(root, 'bin');
+    fs.mkdirSync(path.join(bin, 'adir'), { recursive: true });
+    fs.writeFileSync(path.join(bin, 'docker'), '');
+    fs.writeFileSync(path.join(bin, 'tool.exe'), '');
+    const env = { PATH: ['/nowhere', bin].join(':') };
+    assert.equal(commandExists('docker', env, 'darwin'), true);
+    assert.equal(commandExists('podman', env, 'darwin'), false);
+    assert.equal(commandExists('adir', env, 'darwin'), false);
+    assert.equal(commandExists('docker', {}, 'darwin'), false);
+    assert.equal(commandExists(path.join(bin, 'docker'), {}, 'darwin'), true);
+    assert.equal(commandExists(path.join(bin, 'nope'), env, 'darwin'), false);
+    // Windows: PATH's separator is ';', and a bare name may be name.exe.
+    assert.equal(commandExists('tool', { Path: `C:\\nowhere;${bin}` }, 'win32'), true);
+    assert.equal(commandExists('tool', { PATH: bin }, 'darwin'), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('execRunner gives the exit code, -1 when the command is missing, and 124 on a timeout', async () => {
+  const node = process.execPath;
+  assert.deepEqual(await execRunner(node, ['-e', 'process.stdout.write("hi")'], 10000).then((r: { code: number; stdout: string }) => [r.code, r.stdout]), [0, 'hi']);
+  assert.equal((await execRunner(node, ['-e', 'process.exit(3)'], 10000)).code, 3);
+  assert.equal((await execRunner('d1a-no-such-command', [], 10000)).code, -1);
+  assert.equal((await execRunner(node, ['-e', 'setTimeout(() => {}, 20000)'], 300)).code, 124);
+  const r = await execRunner(node, ['-e', 'console.error("why"); process.exit(1)'], 10000);
+  assert.equal(r.stderr.trim(), 'why');
+});
+
+test('execRunner puts the folder of a command given by path first on its PATH', { skip: process.platform === 'win32' }, async () => {
+  const r = await execRunner('/bin/sh', ['-c', 'echo "$PATH"'], 10000);
+  assert.equal(r.stdout.trim().split(':')[0], '/bin');
 });

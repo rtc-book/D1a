@@ -1,21 +1,39 @@
 /**
  * RTC Book D1a Link: connects a myRIO on USB to the D1a development
- * container. Runs on the computer (not in the container), because the board
- * is plugged into the computer.
+ * container, and gets the workspace (RTC Book: Get the Workspace). Runs on the
+ * computer (not in the container), because the board is plugged into the
+ * computer.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { Board, hostHasNiAddress, UsbBoards } from './board';
 import { driverInstallOutcome, linuxFix, windowsDriverInstall } from './fix';
+import {
+  commandExists,
+  DEFAULT_BRANCH,
+  DEFAULT_REPOSITORY,
+  defaultFolder,
+  dockerDesktopStart,
+  dockerExecutable,
+  dockerState,
+  execRunner,
+  folderProblem,
+  folderState,
+  imageOf,
+  rawDevcontainerUrl,
+  waitForDocker,
+  writeBootstrap,
+} from './getWorkspace';
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
 import { anotherWindow, linkFailed, Status, statusFor, usbSupportFailed } from './status';
 
 const PORT = 3922;
 const IMAGE = 'ghcr.io/rtc-book/d1a';
+const DOCKER_DESKTOP = 'https://www.docker.com/products/docker-desktop/';
 
 interface Running {
   relay: Relay;
@@ -89,6 +107,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('d1aLink.restart', () => start().catch((e) => log(`can't start the link: ${e}`))),
     vscode.commands.registerCommand('d1aLink.fix', () => fix(context, output, log, () => {
       start().catch((e) => log(`can't start the link: ${e}`));
+    })),
+    vscode.commands.registerCommand('d1aLink.getWorkspace', () => getWorkspace(output, log).catch((e) => {
+      log(`get the workspace: ${(e as Error).stack ?? e}`);
+      void vscode.window.showErrorMessage(`Get the Workspace failed: ${(e as Error).message}`, 'Show Log').then((choice) => {
+        if (choice) output.show();
+      });
     })),
     { dispose: () => { void stop(); } },
   );
@@ -192,5 +216,232 @@ async function installDriver(script: string, output: vscode.OutputChannel, log: 
   } finally {
     installing = false;
     fs.rm(logFile, { force: true }, () => {});
+  }
+}
+
+type Log = (line: string) => void;
+type Progress = vscode.Progress<{ message?: string }>;
+
+/** Runs commands for Get the Workspace (a Runner): -1 when one isn't there, 124 on a timeout. */
+const run = execRunner;
+
+let getting = false;
+
+/**
+ * RTC Book: Get the Workspace. Checks Docker, picks the folder, writes the
+ * bootstrap folder (the course's devcontainer.json and .rtcbook/source), and
+ * opens it in its container, where the image's rtcbook gets the rest.
+ */
+async function getWorkspace(output: vscode.OutputChannel, log: Log): Promise<void> {
+  if (getting) return;
+  getting = true;
+  try {
+    const settings = vscode.workspace.getConfiguration('rtcbook.workspace');
+    const repository = settings.get<string>('repository', DEFAULT_REPOSITORY).trim() || DEFAULT_REPOSITORY;
+    const branch = settings.get<string>('branch', DEFAULT_BRANCH).trim() || DEFAULT_BRANCH;
+    const url = rawDevcontainerUrl(repository, branch);
+    if (!url) {
+      void vscode.window.showErrorMessage(`The setting rtcbook.workspace.repository must be a GitHub repository, such as ${DEFAULT_REPOSITORY}.`);
+      return;
+    }
+    log(`get the workspace: ${repository}, branch ${branch}`);
+
+    const docker = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'RTC Book' },
+      (progress) => readyDocker(progress, log));
+    if (!docker) return;
+
+    const dir = await pickFolder(log);
+    if (!dir) return;
+
+    if (folderState(dir) === 'workspace') {
+      log(`get the workspace: ${dir} holds the workspace; opening it`);
+    } else {
+      const written = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'RTC Book' },
+        (progress) => writeWorkspace(dir, repository, branch, url, docker, progress, output, log));
+      if (!written) return;
+    }
+    await openInContainer(dir, log);
+  } finally {
+    getting = false;
+  }
+}
+
+/** Step 1: the docker command, once Docker answers, or undefined after saying why not. */
+async function readyDocker(progress: Progress, log: Log): Promise<string | undefined> {
+  progress.report({ message: 'Checking Docker…' });
+  const docker = dockerExecutable(process.platform, os.homedir(), (p) => commandExists(p, process.env, process.platform));
+  const state = await dockerState(run, docker);
+  log(`get the workspace: docker is ${docker}, ${state}`);
+  if (state === 'running') return docker;
+  if (state === 'missing') {
+    void vscode.window.showErrorMessage("Docker isn't installed. Install Docker Desktop, start it, and try again.", 'Get Docker Desktop').then((choice) => {
+      if (choice) void vscode.env.openExternal(vscode.Uri.parse(DOCKER_DESKTOP));
+    });
+    return undefined;
+  }
+  const start = dockerDesktopStart(process.platform);
+  if (!start) {
+    // Linux: docker info also fails for a user who isn't in the docker group.
+    const { stderr } = await run(docker, ['info'], 15000);
+    if (/permission denied/i.test(stderr)) {
+      log(`get the workspace: ${stderr.trim()}`);
+      void vscode.window.showErrorMessage("Docker doesn't let you use it. Add yourself to the docker group with: sudo usermod -aG docker $USER, then log out and back in.");
+      return undefined;
+    }
+    void vscode.window.showErrorMessage("Docker isn't running. Start it with: sudo systemctl start docker");
+    return undefined;
+  }
+  progress.report({ message: 'Starting Docker Desktop…' });
+  log(`get the workspace: starting Docker Desktop: ${[start.command, ...start.args].join(' ')}`);
+  try {
+    const child = spawn(start.command, start.args, { detached: true, stdio: 'ignore' });
+    child.on('error', (e) => log(`get the workspace: can't start Docker Desktop: ${e.message}`));
+    child.unref();
+  } catch (e) {
+    log(`get the workspace: can't start Docker Desktop: ${(e as Error).message}`);
+  }
+  if (await waitForDocker(run, docker, 180000, 2000)) {
+    log('get the workspace: Docker is running');
+    return docker;
+  }
+  log("get the workspace: Docker didn't answer within 180 s");
+  void vscode.window.showErrorMessage("Docker Desktop didn't start. Start it, wait until it shows Engine running, and try again.");
+  return undefined;
+}
+
+/** Step 2: a folder that is absent, empty or holds the workspace, or undefined if the student stops. */
+async function pickFolder(log: Log): Promise<string | undefined> {
+  const suggested = defaultFolder(os.homedir());
+  const here: vscode.QuickPickItem = { label: `Put it in ${suggested}` };
+  const elsewhere: vscode.QuickPickItem = {
+    label: 'Choose another folder…',
+    detail: 'The workspace goes in a folder named T1D1-workspace inside the folder you choose.',
+  };
+  const pick = await vscode.window.showQuickPick([here, elsewhere], {
+    title: 'RTC Book: Get the Workspace',
+    placeHolder: 'Where to put the workspace',
+    ignoreFocusOut: true,
+  });
+  if (!pick) return undefined;
+  let dir = pick === here ? suggested : await chooseFolder();
+  while (dir) {
+    const network = await isNetworkDrive(dir);
+    const problem = folderProblem(dir, { platform: process.platform, home: os.homedir(), env: process.env, isNetworkDrive: () => network });
+    if (problem) {
+      log(`get the workspace: ${dir}: ${problem}`);
+      const choice = await vscode.window.showWarningMessage(problem, { modal: true, detail: dir }, 'Choose Another Folder', 'Use It Anyway');
+      if (choice === 'Choose Another Folder') {
+        dir = await chooseFolder();
+        continue;
+      }
+      if (choice !== 'Use It Anyway') return undefined;
+    }
+    if (folderState(dir) !== 'other') return dir;
+    log(`get the workspace: ${dir} has other files in it`);
+    const choice = await vscode.window.showWarningMessage(
+      'This folder already has other files in it; choose another folder.', { modal: true, detail: dir }, 'Choose Another Folder');
+    if (choice !== 'Choose Another Folder') return undefined;
+    dir = await chooseFolder();
+  }
+  return undefined;
+}
+
+/** The folder dialog. The workspace goes in T1D1-workspace inside the chosen folder, unless the chosen folder is that one. */
+async function chooseFolder(): Promise<string | undefined> {
+  const uris = await vscode.window.showOpenDialog({
+    canSelectFiles: false,
+    canSelectFolders: true,
+    canSelectMany: false,
+    title: 'Choose the folder to put T1D1-workspace in',
+    openLabel: 'Choose',
+  });
+  const chosen = uris?.[0]?.fsPath;
+  if (!chosen) return undefined;
+  if (path.basename(chosen) === 'T1D1-workspace' || folderState(chosen) === 'workspace') return chosen;
+  return path.join(chosen, 'T1D1-workspace');
+}
+
+/** Windows: whether the folder's drive is a network drive, such as a mapped H:. */
+async function isNetworkDrive(dir: string): Promise<boolean> {
+  if (process.platform !== 'win32') return false;
+  const drive = /^([a-zA-Z]):/.exec(dir)?.[1];
+  if (!drive) return false;
+  const { code, stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object System.IO.DriveInfo '${drive}').DriveType`], 15000);
+  return code === 0 && stdout.trim() === 'Network';
+}
+
+/** Steps 3 to 5: the course's devcontainer.json from GitHub, its image, and the bootstrap folder. */
+async function writeWorkspace(
+  dir: string, repository: string, branch: string, url: string, docker: string,
+  progress: Progress, output: vscode.OutputChannel, log: Log,
+): Promise<boolean> {
+  const showLog = (choice: string | undefined) => {
+    if (choice) output.show();
+  };
+  progress.report({ message: "Getting the workspace's settings from GitHub…" });
+  let json: string;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (res.status === 404) {
+      log(`get the workspace: ${url}: 404`);
+      void vscode.window.showErrorMessage(
+        `GitHub has no .devcontainer/devcontainer.json in ${repository} on the branch ${branch}. Check the settings rtcbook.workspace.repository and rtcbook.workspace.branch.`);
+      return false;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    json = await res.text();
+  } catch (e) {
+    log(`get the workspace: can't get ${url}: ${(e as Error).message}`);
+    void vscode.window.showErrorMessage("Can't reach GitHub. Check the internet connection, and try again.");
+    return false;
+  }
+  const image = imageOf(json);
+  if (!image) {
+    log(`get the workspace: ${url} names no image`);
+    void vscode.window.showErrorMessage(`The .devcontainer/devcontainer.json in ${repository} names no image.`);
+    return false;
+  }
+
+  progress.report({ message: 'Getting the development container (about 220 MB)…' });
+  log(`get the workspace: ${docker} pull ${image}`);
+  const pull = await run(docker, ['pull', image], 600000);
+  if (pull.code !== 0) {
+    log(`get the workspace: docker pull ended with exit code ${pull.code}`);
+    for (const line of pull.stderr.split(/\r?\n/)) if (line.trim()) log(`docker: ${line.trim()}`);
+    void vscode.window.showErrorMessage(
+      "Docker couldn't get the development container. Check the internet connection, and try again.", 'Show Log').then(showLog);
+    return false;
+  }
+
+  const state = folderState(dir);
+  if (state !== 'absent' && state !== 'empty') {
+    log(`get the workspace: ${dir} changed while Docker got the development container (${state}); not writing`);
+    void vscode.window.showErrorMessage(`${dir} changed while Docker got the development container. Run RTC Book: Get the Workspace again.`);
+    return false;
+  }
+  try {
+    writeBootstrap(dir, json, repository, branch);
+  } catch (e) {
+    log(`get the workspace: can't write ${dir}: ${(e as Error).message}`);
+    void vscode.window.showErrorMessage(`Can't write the workspace in ${dir}: ${(e as Error).message}`, 'Show Log').then(showLog);
+    return false;
+  }
+  log(`get the workspace: wrote ${path.join(dir, '.devcontainer', 'devcontainer.json')} and ${path.join(dir, '.rtcbook', 'source')}`);
+  return true;
+}
+
+/** Step 6: Dev Containers opens the folder in its container; failing that, VS Code opens it and offers Reopen in Container. */
+async function openInContainer(dir: string, log: Log): Promise<void> {
+  const uri = vscode.Uri.file(dir);
+  // This window, unless it already has a folder open.
+  const forceNewWindow = (vscode.workspace.workspaceFolders?.length ?? 0) > 0 || vscode.workspace.workspaceFile !== undefined;
+  try {
+    await vscode.commands.executeCommand('remote-containers.openFolder', uri, { forceNewWindow });
+    log(`get the workspace: opening ${dir} in its container`);
+  } catch (e) {
+    log(`get the workspace: Dev Containers can't open ${dir} (${(e as Error).message}); opening the folder instead`);
+    await vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow });
   }
 }

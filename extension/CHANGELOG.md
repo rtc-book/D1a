@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.3
+
+- **RTC Book: Get the Workspace** puts the workspace on the computer and opens it in its container, with no git on the computer. It checks Docker and starts Docker Desktop if it isn't running, warns about a network drive or a folder that OneDrive, iCloud Drive or Dropbox syncs, gets the development container, and writes the folder that the container's `rtcbook` completes.
+- A setup page, **Set up RTC Book D1a**, with four steps: Docker, Get the Workspace, connect the myRIO, and check the board.
+- Dev Containers is installed with the extension.
+- The settings `rtcbook.workspace.repository` and `rtcbook.workspace.branch` choose another repository or branch for testing.
+
 ## 2.0.2
 
 - Windows: clicking `D1a: needs driver` installs WinUSB for the myRIO, with one administrator prompt, and the link starts. Zadig isn't needed.

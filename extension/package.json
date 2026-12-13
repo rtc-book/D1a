@@ -2,7 +2,7 @@
   "name": "d1a-link",
   "displayName": "RTC Book D1a Link",
   "description": "Connects a myRIO on USB to the D1a development container, without NI software.",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "icon": "images/icon.png",
   "publisher": "rtc-book",
   "license": "MIT",
@@ -22,6 +22,9 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "extensionDependencies": [
+    "ms-vscode-remote.remote-containers"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
@@ -39,26 +42,95 @@
         "command": "d1aLink.fix",
         "title": "Set Up the Board on This Computer",
         "category": "D1a"
+      },
+      {
+        "command": "d1aLink.getWorkspace",
+        "title": "Get the Workspace",
+        "category": "RTC Book"
       }
     ],
-    "configuration": {
-      "title": "RTC Book D1a Link",
-      "properties": {
-        "d1aLink.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Connect the myRIO when a D1a dev container window opens."
-        },
-        "d1aLink.listenAddresses": {
-          "type": "array",
-          "items": {
-            "type": "string"
+    "configuration": [
+      {
+        "title": "RTC Book D1a Link",
+        "properties": {
+          "d1aLink.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Connect the myRIO when a D1a dev container window opens."
           },
-          "default": [],
-          "description": "Addresses to listen on for the container, on UDP port 3922. Empty: 127.0.0.1, and on Linux also the address of docker0."
+          "d1aLink.listenAddresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Addresses to listen on for the container, on UDP port 3922. Empty: 127.0.0.1, and on Linux also the address of docker0."
+          }
+        }
+      },
+      {
+        "title": "RTC Book: Get the Workspace",
+        "properties": {
+          "rtcbook.workspace.repository": {
+            "type": "string",
+            "default": "https://github.com/rtc-book/T1D1-workspace.git",
+            "description": "The GitHub repository that RTC Book: Get the Workspace gets the workspace from. Change it only to test another repository."
+          },
+          "rtcbook.workspace.branch": {
+            "type": "string",
+            "default": "main",
+            "description": "The branch of rtcbook.workspace.repository. Change it only to test another branch."
+          }
         }
       }
-    }
+    ],
+    "walkthroughs": [
+      {
+        "id": "rtcbook.setup",
+        "title": "Set up RTC Book D1a",
+        "description": "Get the D1a workspace on this computer, open it in its container, and connect the myRIO.",
+        "steps": [
+          {
+            "id": "docker",
+            "title": "Install and start Docker Desktop",
+            "description": "Docker runs the workspace's container. Install Docker Desktop and start it.\n[Get Docker Desktop](https://www.docker.com/products/docker-desktop/)",
+            "media": {
+              "markdown": "walkthrough/docker.md"
+            },
+            "completionEvents": [
+              "onLink:https://www.docker.com/products/docker-desktop/"
+            ]
+          },
+          {
+            "id": "workspace",
+            "title": "Get the workspace",
+            "description": "Put the workspace on this computer and open it in its container.\n[Get the Workspace](command:d1aLink.getWorkspace)",
+            "media": {
+              "markdown": "walkthrough/workspace.md"
+            },
+            "completionEvents": [
+              "onCommand:d1aLink.getWorkspace"
+            ]
+          },
+          {
+            "id": "board",
+            "title": "Connect the myRIO",
+            "description": "Power on the myRIO and plug its USB cable into this computer. The status bar shows the link.",
+            "media": {
+              "markdown": "walkthrough/board.md"
+            }
+          },
+          {
+            "id": "check",
+            "title": "Check the board",
+            "description": "Run the task **myRIO: check the board**.",
+            "media": {
+              "markdown": "walkthrough/check.md"
+            }
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node20 --format=cjs --external:vscode --external:usb --outfile=dist/extension.js",

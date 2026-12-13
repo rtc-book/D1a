@@ -4,6 +4,7 @@
  * the image's `rtcbook` then completes inside the container. No vscode import,
  * so it can be tested on its own; extension.ts wires it to the UI.
  */
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -125,6 +126,49 @@ export function writeBootstrap(dir: string, devcontainerJson: string, repository
 
 /** Runs a command; code is -1 when it can't be started. */
 export type Runner = (cmd: string, args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
+
+/**
+ * The Runner for real commands. code is -1 only when the command isn't there
+ * (ENOENT), 124 when the timeout stops it, and otherwise its exit code (1 when
+ * it has none), so a slow command never reads as a missing one.
+ */
+export function execRunner(cmd: string, args: string[], timeoutMs: number): Promise<{ code: number; stdout: string; stderr: string }> {
+  // Docker's helpers, such as docker-credential-desktop, are found on PATH: give
+  // them the folder of a docker found elsewhere. (Windows' installer puts its
+  // folder on PATH.)
+  const env = path.isAbsolute(cmd) && process.platform !== 'win32'
+    ? { ...process.env, PATH: [path.dirname(cmd), process.env.PATH].filter(Boolean).join(path.delimiter) }
+    : process.env;
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: timeoutMs, env, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (!err) return resolve({ code: 0, stdout, stderr });
+      const e = err as { code?: unknown; killed?: boolean };
+      if (e.code === 'ENOENT') return resolve({ code: -1, stdout, stderr });
+      if (e.killed) return resolve({ code: 124, stdout, stderr });
+      resolve({ code: typeof e.code === 'number' && e.code !== -1 ? e.code : 1, stdout, stderr });
+    });
+  });
+}
+
+/**
+ * Whether a command is there: an absolute path as it is, and a bare name in a
+ * folder on PATH (as name or, on Windows, name.exe). platform gives PATH's
+ * separator; the files are looked up on this computer.
+ */
+export function commandExists(cmd: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): boolean {
+  const isFile = (f: string) => {
+    try {
+      return fs.statSync(f).isFile();
+    } catch {
+      return false;
+    }
+  };
+  if (path.isAbsolute(cmd)) return isFile(cmd);
+  if (/[\\/]/.test(cmd)) return false;
+  const dirs = (env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  const names = platform === 'win32' ? [cmd, `${cmd}.exe`] : [cmd];
+  return dirs.some((d) => names.some((n) => isFile(path.join(d, n))));
+}
 
 export async function dockerState(run: Runner, docker: string): Promise<'missing' | 'stopped' | 'running'> {
   const { code } = await run(docker, ['info', '--format', '{{.ServerVersion}}'], 15000);
