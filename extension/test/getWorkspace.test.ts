@@ -255,10 +255,10 @@ test('folderState calls a file or an unreadable path other, not absent or an err
   }
 });
 
-test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.3 and the setup walkthrough', () => {
+test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.4 and the setup walkthrough', () => {
   const root = path.join(__dirname, '..', '..');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.0.3');
+  assert.equal(pkg.version, '2.0.4');
   assert.deepEqual(pkg.extensionDependencies, ['ms-vscode-remote.remote-containers']);
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === 'd1aLink.getWorkspace');
   assert.deepEqual(command, { command: 'd1aLink.getWorkspace', title: 'Get the Workspace', category: 'RTC Book' });

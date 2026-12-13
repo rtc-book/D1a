@@ -1,5 +1,9 @@
 # Changes
 
+## 2.0.4
+
+- The Marketplace summary says what the extension does now: it gets the course workspace, opens it in its development container, and connects the myRIO.
+
 ## 2.0.3
 
 - **RTC Book: Get the Workspace** puts the workspace on the computer and opens it in its container, with no git on the computer. It checks Docker and starts Docker Desktop if it isn't running, warns about a network drive or a folder that OneDrive, iCloud Drive or Dropbox syncs, gets the development container, and writes the folder that the container's `rtcbook` completes.
