@@ -1,0 +1,12 @@
+# The course's files, which a repository in a workspace leaves out: rtcbook
+# keeps them up to date from the course's own repository, so the student's
+# repository holds only the student's folders. /etc/gitconfig names this file,
+# through workspace.gitconfig, for repositories in /workspaces/.
+/.devcontainer/
+/.vscode/
+/C_Support/
+/T1/
+/course-originals/
+/README.md
+/.gitattributes
+/.gitignore

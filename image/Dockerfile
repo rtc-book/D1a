@@ -44,12 +44,13 @@ LABEL org.opencontainers.image.title="D1a" \
 
 ARG DEBIAN_FRONTEND=noninteractive
 # socat, iproute2 and sudo are for the USB link (myrio0). gcc, libc6-dev and
-# gdbserver are for sandbox programs, which run here (make/sandbox.mk).
+# gdbserver are for sandbox programs, which run here (make/sandbox.mk). gh is
+# for the student's own repository on GitHub.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gcc-arm-linux-gnueabi gdb-multiarch make binutils \
       gcc libc6-dev gdbserver \
-      openssh-client ca-certificates curl git less \
+      openssh-client ca-certificates curl git gh less \
       socat iproute2 sudo \
  && rm -rf /var/lib/apt/lists/*
 
@@ -58,12 +59,22 @@ COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
 COPY bin/ /opt/d1a/bin/
 COPY make/ /opt/d1a/make/
 COPY include/ /opt/d1a/include/
+COPY git/ /opt/d1a/git/
 ENV PATH=/opt/d1a/bin:$PATH \
     MYRIO_SYSROOT=/opt/nilrt-sysroot \
     MYRIO_GDBSERVER=/opt/d1a/gdbserver/gdbserver \
     D1A_VERSION=$D1A_VERSION
 
 # Non-root user. The dev container tooling remaps its UID to the host user's on Linux.
+# The student's git settings and gh's login are in /home/student/.config, where
+# the dev container mounts a volume, so they're kept when it's rebuilt. git
+# config --global writes to .config/git/config, as it exists and ~/.gitconfig
+# doesn't.
 RUN useradd -m -s /bin/bash -u 1000 student \
- && echo 'student ALL=(root) NOPASSWD: ALL' > /etc/sudoers.d/student
+ && echo 'student ALL=(root) NOPASSWD: ALL' > /etc/sudoers.d/student \
+ && install -d -o 1000 -g 1000 /home/student/.config /home/student/.config/gh /home/student/.config/git \
+ && touch /home/student/.config/git/config \
+ && chown 1000:1000 /home/student/.config/git/config
+# Repositories in the workspace folders leave out the course's files (git/).
+RUN printf '[includeIf "gitdir:/workspaces/"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n' >> /etc/gitconfig
 USER student

@@ -10,6 +10,13 @@ check() {  # check NAME COMMAND...
   local name=$1; shift
   if "$@" >/dev/null 2>&1; then echo "ok   $name"; else echo "FAIL $name"; failed=1; fi
 }
+# untracked DIR LIST: in a new repository in DIR, with a student's lab0 and
+# two of the course's folders, git status lists LIST as untracked.
+untracked() (
+  sudo mkdir -p "$1" && sudo chown student "$1" && cd "$1" && git init -q &&
+    mkdir -p course-originals/x lab0 C_Support && touch course-originals/x/main.c lab0/main.c C_Support/a.c &&
+    [ "$(git status --porcelain | tr '\n' ' ')" = "$2" ]
+)
 check "compiler is GCC 12"          bash -c 'arm-linux-gnueabi-gcc --version | grep -q " 12\."'
 check "debugger is GDB 13"          bash -c 'gdb-multiarch --version | grep -q " 13\."'
 check "gdbserver is ARM"            bash -c 'readelf -h /opt/d1a/gdbserver/gdbserver | grep -q "Machine:.*ARM"'
@@ -26,5 +33,9 @@ check "cross compiler builds for the board" bash -c 'echo "int main(void){return
 check "sandbox rules are installed" test -f /opt/d1a/make/sandbox.mk
 check "native compiler builds a program that runs" bash -c 'echo "int main(void){return 7;}" > /tmp/n.c && gcc -o /tmp/n /tmp/n.c; /tmp/n; [ $? = 7 ]'
 check "gdbserver for sandboxes is installed" gdbserver --version
+check "gh is installed"             gh --version
+check "the student's config folder is theirs" bash -c '[ "$(stat -c %U /home/student/.config/gh)" = student ]'
+check "a workspace repository ignores the course's folders" untracked /workspaces/t '?? lab0/ '
+check "a repository elsewhere doesn't" untracked /tmp/t '?? C_Support/ ?? course-originals/ ?? lab0/ '
 exit $failed
 CHECKS

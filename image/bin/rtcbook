@@ -19,9 +19,14 @@
 #   lab NAME          copy course-originals/NAME to NAME
 #   lab NAME --fresh  move the student's NAME to NAME-previous, and copy
 #                     course-originals/NAME again
+#   restore URL       bring the student's own repository at URL, such as on
+#                     GitHub, into a workspace that has none. The copies of the
+#                     course's programs that weren't changed make way for the
+#                     repository's folders. Then the same as labs
 #
 # The course's repository is .rtcbook/course.git, and its work tree is the
-# workspace folder. A .git in the workspace is the student's own. The first
+# workspace folder. A .git in the workspace is the student's own; the image's
+# git settings leave the course's files out of it (/opt/d1a/git). The first
 # update makes the course's repository and checks out the course's files; any
 # that were already here and differ are kept in .rtcbook/discarded. A .git
 # that is a plain clone of the course is moved to .rtcbook/course.git instead.
@@ -55,7 +60,7 @@ records=$root/.rtcbook
 cg() { git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" "$@"; }
 
 # git in the workspace's own .git.
-dotgit() { git -c safe.directory='*' --git-dir="$root/.git" "$@"; }
+dotgit() { git -c safe.directory='*' --git-dir="$root/.git" --work-tree="$root" "$@"; }
 
 # source_get KEY: the repository or branch that .rtcbook/source names, or the
 # default.
@@ -221,9 +226,56 @@ update() {
   labs
 }
 
+# restore URL: make the workspace's .git from the student's repository at URL,
+# with its default branch checked out. The copies of the course's programs
+# whose digest is still the one recorded when they were copied are removed
+# first. If any of the repository's folders is still here, it stops, with the
+# new .git removed so that restore can be run again.
+restore() {
+  local url=${1:-} refs branch stamp name here=()
+  [ -n "$url" ] || die "say which repository to restore from, such as: rtcbook restore https://github.com/YOUR-NAME/YOUR-REPOSITORY"
+  [ -e "$root/.git" ] && die "this workspace already has a Git repository of its own, so there's nothing to restore into."
+  # A private repository on GitHub needs gh's login, which git then uses.
+  if [[ $url == https://github.com/* ]]; then
+    gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w ||
+      die "can't log in to GitHub. To try again, run: rtcbook restore $url"
+    gh auth setup-git
+  fi
+  # Its default branch, before anything here is changed.
+  refs=$(git ls-remote --symref "$url" HEAD 2>/dev/null) ||
+    die "can't reach $url. Check the URL and the internet connection, then run: rtcbook restore $url"
+  branch=$(printf '%s\n' "$refs" | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
+  [ -n "$branch" ] || die "there's nothing in $url to restore."
+
+  for stamp in "$records"/copied/*; do
+    name=${stamp##*/}
+    [ -f "$stamp" ] && [ -d "$root/$name" ] && [ "$(digest "$root/$name")" = "$(cat "$stamp")" ] || continue
+    rm -rf "${root:?}/$name" || die "can't remove $name, an unchanged copy of course-originals/$name. Close any program using it, then run: rtcbook restore $url"
+  done
+
+  if ! { git init -q "$root" 2>/dev/null && dotgit remote add origin "$url" && dotgit fetch -q origin "$branch" 2>/dev/null; }; then
+    rm -rf "${root:?}/.git"
+    die "can't get your repository's files from $url. Check the internet connection, then run: rtcbook restore $url"
+  fi
+  while IFS= read -r -d '' name; do
+    [ -e "$root/$name" ] || [ -L "$root/$name" ] && here+=("$name")
+  done < <(dotgit ls-tree -z --name-only FETCH_HEAD)
+  if [ ${#here[@]} -gt 0 ]; then
+    rm -rf "${root:?}/.git"
+    say "these folders have changes that aren't in your repository:"
+    printf '    %s\n' "${here[@]}"
+    echo "Move them out of the workspace, then run: rtcbook restore $url" >&2
+    exit 1
+  fi
+  dotgit checkout -q -b "$branch" --track "origin/$branch" || die "your repository's files can't be put in the workspace. Ask your instructor."
+  say "restored your work from $url"
+  labs
+}
+
 case ${1:-} in
   update) shift; update "$@" ;;
   labs) labs ;;
   lab) shift; lab "$@" ;;
+  restore) shift; restore "$@" ;;
   *) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; [ -n "${1:-}" ] && exit 2; exit 0 ;;
 esac
