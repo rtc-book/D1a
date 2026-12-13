@@ -6,19 +6,19 @@ Follow `docs/setup.md` and this plan together. Write down the result of each num
 
 ## Before the run
 
-The run needs the image `ghcr.io/rtc-book/d1a:edge` that D1a's `main` branch published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, the image from `main` isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
+The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.0` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
 
 ```
-docker run --rm --pull always ghcr.io/rtc-book/d1a:edge grep -c "using the GitHub account" /opt/d1a/bin/rtcbook
+docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c pushInsteadOf /opt/d1a/bin/rtcbook
 ```
 
 Testers who used the old setup remove it first. These commands are untested. Run them in Terminal.
 
 1. Delete the old `T1D1-workspace` folder (wherever it was cloned, such as `~/rtc/T1D1-workspace`), after copying anything to keep from it.
-2. Remove the containers made from the old image, then the image. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing. In Docker Desktop's **Containers** view, you can delete the containers there instead of using the first command.
+2. Remove the containers made from the D1a images, then the images. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing. In Docker Desktop's **Containers** view, you can delete the containers there instead of using the first command.
 
 ```
-docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | xargs docker rm -f; docker image rm ghcr.io/rtc-book/d1a:edge
+docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge --filter ancestor=ghcr.io/rtc-book/d1a:2 | xargs docker rm -f; docker images -q ghcr.io/rtc-book/d1a | sort -u | xargs docker image rm -f
 ```
 
 3. Note whether RTC Book D1a Link is already installed in VS Code. If it is, uninstall it (and Dev Containers) so step 5 starts clean.
@@ -27,7 +27,7 @@ docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | xargs docker rm -f; 
 
 4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 3, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens.
 5. Install the extension from the Marketplace as `docs/setup.md` says (section 3, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
-6. Check the extension's version in the Extensions view. Expected: 2.0.4.
+6. Check the extension's version in the Extensions view. Expected: 2.0.5.
 7. Quit Docker Desktop (the whale in the menu bar > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code starts Docker Desktop, waits for it, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in iCloud Drive's Desktop or Documents (with **Desktop & Documents Folders** on in iCloud settings). Expected: a warning that the folder is synced by iCloud Drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
 9. Choose **Put it in …** (or **Choose another folder…** and a folder that isn't synced). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container.

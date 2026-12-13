@@ -6,19 +6,19 @@ Follow `docs/setup.md` and this plan together. Write down the result of each num
 
 ## Before the run
 
-The run needs the image `ghcr.io/rtc-book/d1a:edge` that D1a's `main` branch published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, the image from `main` isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
+The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.0` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
 
 ```
-docker run --rm --pull always ghcr.io/rtc-book/d1a:edge grep -c "using the GitHub account" /opt/d1a/bin/rtcbook
+docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c pushInsteadOf /opt/d1a/bin/rtcbook
 ```
 
 Testers who used the old setup remove it first. These commands are untested. Run them in PowerShell.
 
 1. Delete the old `T1D1-workspace` folder (wherever it was cloned, such as `C:\rtc\T1D1-workspace`), after copying anything to keep from it.
-2. Remove the containers made from the old image, then the image. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing.
+2. Remove the containers made from the D1a images, then the images. Expected: no error, and `docker image ls ghcr.io/rtc-book/d1a` lists nothing.
 
 ```
-docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | ForEach-Object { docker rm -f $_ }; docker image rm ghcr.io/rtc-book/d1a:edge
+docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge --filter ancestor=ghcr.io/rtc-book/d1a:2 | ForEach-Object { docker rm -f $_ }; docker images -q ghcr.io/rtc-book/d1a | Sort-Object -Unique | ForEach-Object { docker image rm -f $_ }
 ```
 
 3. Note whether RTC Book D1a Link is already installed in VS Code. If it is, uninstall it (and Dev Containers) so step 5 starts clean.
@@ -27,7 +27,7 @@ docker ps -aq --filter ancestor=ghcr.io/rtc-book/d1a:edge | ForEach-Object { doc
 
 4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 2, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens. Git for Windows isn't needed.
 5. Install the extension from the Marketplace as `docs/setup.md` says (section 2, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
-6. Check the extension's version in the Extensions view. Expected: 2.0.4.
+6. Check the extension's version in the Extensions view. Expected: 2.0.5.
 7. Quit Docker Desktop (right-click the whale in the notification area > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code says it is starting Docker Desktop, Docker Desktop starts, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in OneDrive (a folder under `OneDrive`, or Documents or Desktop when OneDrive backs them up). Expected: a warning that the folder is synced by OneDrive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
 9. If the computer has a mapped network drive, choose a folder on it. Expected: a warning that the folder is on a network drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. If there's no network drive, write "no network drive" and go on.
@@ -143,6 +143,6 @@ The second computer, with Windows 10 (x64), had NI's software for the myRIO:
 - Every step passed, with WinUSB installed by Zadig (steps 8z–10z).
 - Zadig's driver was then removed, which needed **Attempt to remove the driver for this device** in Device Manager. With extension 2.0.2, clicking `D1a: needs driver` installed WinUSB, and the board connected (step 8).
 
-2026-12-12, extension 2.0.4, D1a.2 setup guide (Get the Workspace, `course-originals`):
+2026-12-13, release D1a.2.0 (image `2.0`, extension 2.0.5), D1a.2 setup guide (Get the Workspace, `course-originals`):
 
 - Not run yet.
