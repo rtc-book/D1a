@@ -49,5 +49,20 @@ check "a workspace repository ignores .DS_Store" ignored lab0/.DS_Store
 check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
 check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_Support .myrio && touch C_Support/a.c .myrio/id_ed25519 && [ "$(git --git-dir=.rtcbook/course.git --work-tree=. status --porcelain | tr "\n" " ")" = "?? .myrio/ ?? .rtcbook/ ?? C_Support/ " ]'
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
+# A ~/.gitconfig that Dev Containers copies in from the computer may name
+# another core.excludesFile, as SourceTree's does. /workspaces/h: a new
+# repository with the course's files and folders and a student's lab0, and the
+# course's repository.
+printf '[core]\n\texcludesFile = /tmp/home-excludes\n' > ~/.gitconfig && touch /tmp/home-excludes
+sudo mkdir -p /workspaces/h && sudo chown student /workspaces/h && (cd /workspaces/h && git init -q &&
+  mkdir -p .devcontainer .vscode C_Support T1 course-originals/lab0 .rtcbook .myrio lab0/build &&
+  touch .devcontainer/devcontainer.json .vscode/settings.json C_Support/a.c T1/T1.h course-originals/lab0/main.c \
+    README.md .gitattributes .gitignore .rtcbook/source .myrio/id_ed25519 lab0/main.c lab0/build/main.o lab0/.DS_Store &&
+  git init -q --bare .rtcbook/course.git)
+check "with a ~/.gitconfig naming another core.excludesFile, a workspace repository's is still the image's" bash -c '[ "$(git -C /workspaces/h config core.excludesFile)" = /opt/d1a/git/workspace-excludes ]'
+check "and git add -A takes in none of the course's files" bash -c '[ "$(git -C /workspaces/h add -A --dry-run)" = "add '\''lab0/main.c'\''" ]'
+check "a repository nested in that workspace keeps the ~/.gitconfig's" bash -c 'git init -q /workspaces/h/my-robot && [ "$(git -C /workspaces/h/my-robot config core.excludesFile)" = /tmp/home-excludes ]'
+check "and so does the course's repository" bash -c '[ "$(git --git-dir=/workspaces/h/.rtcbook/course.git config core.excludesFile)" = /tmp/home-excludes ]'
+rm -f ~/.gitconfig
 exit $failed
 CHECKS

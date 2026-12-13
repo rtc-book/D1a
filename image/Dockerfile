@@ -83,4 +83,13 @@ RUN useradd -m -s /bin/bash -u 1000 student \
 # so that an update doesn't replace them, and repositories in the student's
 # folders.
 RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n' >> /etc/gitconfig
+# The same include in git's environment config, which git reads after
+# ~/.gitconfig. Dev Containers copies ~/.gitconfig in from the computer, and a
+# core.excludesFile there (SourceTree sets one, as do many .DS_Store how-tos)
+# would override /etc/gitconfig's, so a student's first git add -A would take
+# in the course's files. /etc/gitconfig keeps the include for a program that
+# sets GIT_CONFIG_COUNT itself, which replaces these.
+ENV GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=includeIf.gitdir:/workspaces/*/.git.path \
+    GIT_CONFIG_VALUE_0=/opt/d1a/git/workspace.gitconfig
 USER student

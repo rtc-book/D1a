@@ -1,4 +1,5 @@
 # Git settings for a workspace's own repository, /workspaces/NAME/.git.
-# /etc/gitconfig includes this file for it.
+# /etc/gitconfig includes this file for it, and so does the image's
+# environment (GIT_CONFIG_*), which git reads after ~/.gitconfig.
 [core]
 	excludesFile = /opt/d1a/git/workspace-excludes

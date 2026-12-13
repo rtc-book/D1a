@@ -46,6 +46,19 @@ files=$(git -C "$ws" ls-files | cut -d/ -f1 | sort -u | paste -sd' ' -)
 [ "$files" = "lab0 my-robot sandbox" ] && pass "the student's repository has only their own folders" \
   || fail "the student's repository has only their own folders" "$files"
 
+# The same in a workspace just started, with a ~/.gitconfig that Dev Containers
+# copies in from the computer and that names another core.excludesFile, as
+# SourceTree's does: the student's first git init and git add -A, before any
+# update has run, take in only their own folders.
+printf '[core]\n\texcludesFile = ~/.gitignore_global\n' > "$HOME/.gitconfig"
+wh=/workspaces/home-config
+start "$wh"
+st=$(cd "$wh" && git init -q && git add -A && git status --porcelain 2>&1)
+top=$(cut -c4- <<<"$st" | cut -d/ -f1 | sort -u | paste -sd' ' -)
+[ "$top" = "lab0 sandbox" ] && pass "with a ~/.gitconfig naming another core.excludesFile, a first git add -A takes in only the student's folders" \
+  || fail "with a ~/.gitconfig naming another core.excludesFile, a first git add -A takes in only the student's folders" "$st"
+rm -f "$HOME/.gitconfig"
+
 # A second workspace, freshly started.
 ws2=/workspaces/ws2
 start "$ws2"
