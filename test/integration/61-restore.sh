@@ -173,10 +173,13 @@ assert_contains "$out" "rtcbook: the workspace is up to date" "and an update goe
 
 # A repository on GitHub: restore uses gh's login and says which account it
 # is. A stand-in gh answers, and git reaches the student's repository through
-# url.<base>.insteadOf.
+# url.<base>.insteadOf for its whole address, in the global config. restore
+# pins the address to itself, a rewrite as long; of two as long, git uses the
+# one it read first, and it reads the global config before .git/config and -c.
 mkdir -p /tmp/fakebin
 printf '#!/bin/sh\n[ "$*" = "api user --jq .login" ] || exit 0\n[ -n "$GH_LOGIN" ] && echo "$GH_LOGIN"\n' > /tmp/fakebin/gh && chmod +x /tmp/fakebin/gh
-github() { PATH=/tmp/fakebin:$PATH GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url./tmp/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/ "$@"; }
+printf '[url "/tmp/student.git"]\n\tinsteadOf = https://github.com/student.git\n' > /tmp/github.gitconfig
+github() { PATH=/tmp/fakebin:$PATH GIT_CONFIG_GLOBAL=/tmp/github.gitconfig GIT_TERMINAL_PROMPT=0 "$@"; }
 ws7=/workspaces/ws7
 start "$ws7"
 out=$(GH_LOGIN=octo-student D1A_WORKSPACE=$ws7 github rtcbook restore https://github.com/student.git 2>&1)
@@ -187,3 +190,26 @@ start "$ws8"
 out=$(GH_LOGIN= D1A_WORKSPACE=$ws8 github rtcbook restore https://github.com/student.git 2>&1)
 assert_not_contains "$out" "GitHub account" "when gh can't say which account, restore says nothing of it"
 assert_contains "$out" "rtcbook: restored your work from https://github.com/student.git" "and restores"
+
+# A ~/.gitconfig that Dev Containers copies in from the computer may rewrite
+# the start of the address the student types to one that doesn't work here, as
+# url."git@github.com:".insteadOf = https://github.com/ does (there's no SSH
+# key in the container). restore uses the address as typed, and pins it in
+# .git/config, so later fetches and pushes use it too. The GitHub stand-in is
+# itself such a rewrite, so this uses a file:// address and rewrites its start.
+typed=file:///tmp/student.git
+printf '[url "file:///nonexistent/"]\n\tinsteadOf = file:///tmp/\n' > "$HOME/.gitconfig"
+ws9=/workspaces/ws9
+start "$ws9"
+out=$(D1A_WORKSPACE=$ws9 rtcbook restore "$typed" 2>&1)
+assert_contains "$out" "rtcbook: restored your work from $typed" "with a ~/.gitconfig that rewrites the address to one that doesn't work, restore restores"
+st=$(git -C "$ws9" status --porcelain 2>&1)
+grep -q mine "$ws9/lab0/main.c" && [ -f "$ws9/my-robot/main.c" ] && [ "$st" = "?? lab1/" ] \
+  && pass "and the student's files are back, and git status lists only lab1, which the course added since" \
+  || fail "and the student's files are back, and git status lists only lab1, which the course added since" "$st"$'\n'"$out"
+pinned=$(git -C "$ws9" config --get "url.$typed.insteadOf" 2>&1)
+[ "$pinned" = "$typed" ] && pass "the repository's .git/config pins the address" \
+  || fail "the repository's .git/config pins the address" "$pinned"
+out=$(git -C "$ws9" fetch origin 2>&1) && pass "and a later git fetch reaches it" \
+  || fail "and a later git fetch reaches it" "$out"
+rm -f "$HOME/.gitconfig"
