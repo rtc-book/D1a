@@ -40,11 +40,11 @@ Set up your computer once, following the section for Windows, macOS or Linux. Af
 6. Get the workspace, the folder with the labs, the T1 library and NI's C support files. Open **PowerShell** from the Start menu and run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else on the computer's own disk, change `~\rtc` in the command.
 
 ```
-mkdir -Force ~\rtc | Out-Null; cd ~\rtc; git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
+mkdir -Force ~\rtc | Out-Null; cd ~\rtc; git clone https://github.com/rtc-book/T1D1-workspace.git
 ```
 
 7. In VS Code, choose **File** > **Open Folder** and open `T1D1-workspace` in the `rtc` folder. Your home folder is `C:\Users\` followed by your user name.
-8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. If VS Code offers to install Docker in WSL, decline. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
+8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. If VS Code offers to install Docker in WSL, decline. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each lab.
 9. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the computer. The status bar at the bottom of the window shows `D1a: needs driver`.
 10. Click `D1a: needs driver`. Windows asks whether to allow Windows PowerShell to make changes. Click **Yes**, or enter an administrator's name and password. Within a few seconds VS Code says "The myRIO's driver is installed", and the status bar shows `D1a:` and the board's name. If the computer has NI's software for the myRIO, the status bar shows `D1a: NI driver` instead, and nothing needs installing.
 11. Check that it works: open `hello-world/main.c` and press Ctrl-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
@@ -63,11 +63,11 @@ The driver in step 10 uses Windows' own WinUSB driver. The extension makes a dri
 6. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In Terminal, run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else, change `~/rtc` in the command.
 
 ```
-mkdir -p ~/rtc && cd ~/rtc && git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
+mkdir -p ~/rtc && cd ~/rtc && git clone https://github.com/rtc-book/T1D1-workspace.git
 ```
 
 7. In VS Code, choose **File** > **Open Folder**, go to your home folder, and open `rtc/T1D1-workspace`.
-8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
+8. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each lab.
 9. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the Mac. The status bar at the bottom of the window shows `D1a:` and the board's name. macOS needs no driver for the myRIO.
 10. Check that it works: open `hello-world/main.c` and press Cmd-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
 
@@ -85,11 +85,11 @@ Keep the workspace out of folders that iCloud Drive or Dropbox sync, such as Des
 5. Get the workspace, the folder with the labs, the T1 library and NI's C support files. In a terminal, run this. It puts the workspace in a folder named `rtc` in your home folder. To put it somewhere else, change `~/rtc` in the command.
 
 ```
-mkdir -p ~/rtc && cd ~/rtc && git clone --branch D1a.2 https://github.com/rtc-book/T1D1-workspace.git
+mkdir -p ~/rtc && cd ~/rtc && git clone https://github.com/rtc-book/T1D1-workspace.git
 ```
 
 6. In VS Code, choose **File** > **Open Folder** and open `~/rtc/T1D1-workspace`.
-7. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied labs/lab0 to lab0, your own copy to work in` for each lab.
+7. VS Code shows "Folder contains a Dev Container configuration file." Click **Reopen in Container**. The first time, Docker downloads the D1a image (about 220 MB), which takes a few minutes. When the workspace is open in its container, the lower-left corner of the window shows **Dev Container: D1a myRIO**, and a terminal shows `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each lab.
 8. Connect the myRIO's power supply and wait 30 seconds for it to start. Connect its USB cable to the computer. The status bar at the bottom of the window shows `D1a: needs permission`.
 9. Click `D1a: needs permission`, and type your password when Linux asks for it. If the status bar doesn't show the board's name within a few seconds, unplug the USB cable and plug it in again.
 10. Check that it works: open `hello-world/main.c` and press Ctrl-Shift-B. The terminal shows `myrio: running hello-world` and then `Here`, the line the program prints.
@@ -125,11 +125,11 @@ Clicking the status bar item shows the link's log. For `D1a: needs driver` and `
 
 ## 6. Your lab folders and updates
 
-The course's programs are in the `labs` folder: `lab0` to `lab8`, the examples `hello-world` and `debug-demo`, and `sandbox`. Don't edit them. Each has a copy of your own at the top of the workspace, such as `lab3`, and you work there. When the container starts, each program in `labs` that you don't have yet is copied to a folder of your own.
+The course's programs are in the `course-originals` folder: `lab0` to `lab8`, the examples `hello-world` and `debug-demo`, and `sandbox`. Don't edit them. Each has a copy of your own at the top of the workspace, such as `lab3`, and you work there. When the container starts, each program in `course-originals` that you don't have yet is copied to a folder of your own.
 
-The course updates `labs`, the T1 library, NI's C support files and the VS Code settings during the term. Each time the container starts, `rtcbook` gets those updates. To get them at another time, run **Terminal** > **Run Task** > **RTC Book: update the workspace**. Your own folders are never changed by an update.
+The course updates `course-originals`, the T1 library, NI's C support files and the VS Code settings during the term. Each time the container starts, `rtcbook` gets those updates. To get them at another time, run **Terminal** > **Run Task** > **RTC Book: update the workspace**. Your own folders are never changed by an update.
 
-When the course changes a lab you already have, the update shows `rtcbook: the course has changed labs/lab3 since it was copied to lab3`. Your `lab3` stays as it was. To start over from the course's version, run **Terminal** > **Run Task** > **RTC Book: start a lab over** and type the lab's name, such as `lab3`. Your copy is moved to `lab3-previous`, so you can copy your work from it.
+When the course changes a lab you already have, the update shows `rtcbook: the course has changed course-originals/lab3 since it was copied to lab3`. Your `lab3` stays as it was. To start over from the course's version, run **Terminal** > **Run Task** > **RTC Book: start a lab over** and type the lab's name, such as `lab3`. Your copy is moved to `lab3-previous`, so you can copy your work from it.
 
 ## 7. Build, run and debug
 
@@ -204,12 +204,9 @@ myrio address usb
 
 | Message | What to do |
 |---|---|
-| `rtcbook: the course has changed labs/… since it was copied to …` | Your copy is unchanged. To start over from the course's version, see [Your lab folders and updates](#6-your-lab-folders-and-updates). |
-| `rtcbook: these are the course's files, which an update replaces, and they were edited:` | Copy what you want to keep from the files it lists into your own folders, such as `lab3` for `labs/lab3`. Then run `rtcbook update --discard` in a terminal in VS Code. It puts back the course's files and keeps your edited copies in the folder `.rtcbook/discarded`. |
+| `rtcbook: the course has changed course-originals/… since it was copied to …` | Your copy is unchanged. To start over from the course's version, see [Your lab folders and updates](#6-your-lab-folders-and-updates). |
+| `rtcbook: these are the course's files, which an update replaces, and they were edited:` | Copy what you want to keep from the files it lists into your own folders, such as `lab3` for `course-originals/lab3`. Then run `rtcbook update --discard` in a terminal in VS Code. It puts back the course's files and keeps your edited copies in the folder `.rtcbook/discarded`. |
 | `rtcbook: can't reach the course's repository, …` | Check the internet connection, then run **Terminal** > **Run Task** > **RTC Book: update the workspace**. |
-| `rtcbook: this workspace wasn't cloned with git …` | Clone the workspace again as the setup for your computer says. Copy your own folders, such as `lab3`, into the new workspace folder. |
-| `rtcbook: this workspace was cloned from …, which doesn't get the course's updates.` | Nothing. `rtcbook` points the workspace at the course's repository. |
-| `rtcbook: the course's changes can't be added, because this workspace has commits of its own.` | Ask your instructor. |
 
 ### Messages from myrio
 

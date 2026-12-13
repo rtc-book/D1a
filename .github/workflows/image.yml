@@ -1,14 +1,14 @@
 # Tests the D1a image against the stand-in board, then publishes it to
-# ghcr.io/rtc-book/d1a: tag "edge" from branch D1a.2, and for a release tag
+# ghcr.io/rtc-book/d1a: tag "edge" from branch main, and for a release tag
 # D1a.2.<minor>, image tags 2.<minor> and 2.
 name: Image
 
 on:
   push:
-    branches: [D1a.2]
+    branches: [main]
     tags: ['D1a.2.*']
   pull_request:
-    branches: [main, D1a.2]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -63,7 +63,7 @@ jobs:
           images: ghcr.io/rtc-book/d1a
           flavor: latest=false
           tags: |
-            type=edge,branch=D1a.2
+            type=edge,branch=main
             type=match,pattern=^D1a\.(\d+\.\d+)$,group=1
             type=match,pattern=^D1a\.(\d+)\.\d+$,group=1
             type=match,pattern=^D1a\.(\d+\.\d+-.+)$,group=1
