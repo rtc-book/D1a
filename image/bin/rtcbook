@@ -26,12 +26,13 @@
 #
 # The course's repository is .rtcbook/course.git, and its work tree is the
 # workspace folder. A .git in the workspace is the student's own; the image's
-# git settings leave the course's files out of it (/opt/d1a/git). The first
-# update makes the course's repository and checks out the course's files; any
-# that were already here and differ are kept in .rtcbook/discarded. A .git
-# that is a plain clone of the course is moved to .rtcbook/course.git instead.
-# Each update fetches only the latest commit of the course's branch and moves
-# to it with git reset --keep, which changes only the course's files.
+# git settings leave the course's files out of it (/opt/d1a/git), and so does
+# its .git/info/exclude, where each update and restore puts the same patterns.
+# The first update makes the course's repository and checks out the course's
+# files; any that were already here and differ are kept in .rtcbook/discarded.
+# A .git that is a plain clone of the course is moved to .rtcbook/course.git
+# instead. Each update fetches only the latest commit of the course's branch
+# and moves to it with git reset --keep, which changes only the course's files.
 #
 # .rtcbook/source names the course's repository and branch, in the lines
 # repository=URL and branch=NAME.
@@ -61,6 +62,23 @@ cg() { git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tr
 
 # git in the workspace's own .git.
 dotgit() { git -c safe.directory='*' --git-dir="$root/.git" --work-tree="$root" "$@"; }
+
+# exclude_course: add the patterns of the image's workspace-excludes that the
+# student's .git/info/exclude doesn't have, under a line of rtcbook's. Git
+# reads that file as well as core.excludesFile, which a ~/.gitconfig that Dev
+# Containers copies in from the computer can name instead of the image's. Only
+# the workspace's own .git; if it can't be written, it's left as it is.
+exclude_course() {
+  local patterns=/opt/d1a/git/workspace-excludes file=$root/.git/info/exclude
+  local marker="# rtcbook: the course's files" add
+  [ -d "$root/.git" ] && [ -f "$patterns" ] || return 0
+  add=$(grep -v -e '^#' -e '^[[:space:]]*$' "$patterns" | grep -vxF -f <(cat "$file" 2>/dev/null))
+  [ -n "$add" ] || return 0
+  grep -qxF -- "$marker" "$file" 2>/dev/null || add=$marker$'\n'$add
+  [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ] && add=$'\n'$add
+  (mkdir -p "$root/.git/info" && printf '%s\n' "$add" >> "$file") 2>/dev/null
+  return 0
+}
 
 # source_get KEY: the repository or branch that .rtcbook/source names, or the
 # default.
@@ -178,6 +196,7 @@ update() {
   stop() { if [ $quiet = 1 ]; then say "$*"; labs; exit 0; else die "$*"; fi; }
 
   ensure_course
+  exclude_course
   url=$(source_get repository) branch=$(source_get branch)
   # .rtcbook/source names the repository, and may have changed since the last update.
   [ "$(cg remote get-url origin 2>/dev/null)" = "$url" ] || cg remote set-url origin "$url" 2>/dev/null || cg remote add origin "$url"
@@ -227,36 +246,65 @@ update() {
 }
 
 # restore URL: make the workspace's .git from the student's repository at URL,
-# with its default branch checked out. The copies of the course's programs
-# whose digest is still the one recorded when they were copied are removed
-# first. If any of the repository's folders is still here, it stops, with the
-# new .git removed so that restore can be run again.
+# with its default branch checked out. A .git with no commit, no branch, tag or
+# stash, and URL or nothing as its origin, as a stopped restore leaves, is
+# removed first. If the repository has any of the course's top-level files or
+# folders, it stops before anything here is changed. Then the copies of the
+# course's programs whose digest is still the one recorded when they were
+# copied are removed. If any of the repository's folders is still here, it
+# stops. Each stop removes the new .git, so that restore can be run again.
 restore() {
-  local url=${1:-} refs branch stamp name here=()
+  local url=${1:-} refs branch stamp name origin login course list here=() theirs=()
   [ -n "$url" ] || die "say which repository to restore from, such as: rtcbook restore https://github.com/YOUR-NAME/YOUR-REPOSITORY"
-  [ -e "$root/.git" ] && die "this workspace already has a Git repository of its own, so there's nothing to restore into."
+  if [ -e "$root/.git" ]; then
+    origin=$(dotgit config --get remote.origin.url 2>/dev/null)
+    dotgit rev-parse -q --git-dir >/dev/null 2>&1 && ! dotgit rev-parse -q --verify HEAD >/dev/null 2>&1 &&
+      [ -z "$(dotgit for-each-ref --count=1 refs/heads refs/tags refs/stash 2>/dev/null)" ] &&
+      { [ -z "$origin" ] || same_repo "$origin" "$url"; } ||
+      die "this workspace already has a Git repository of its own, so there's nothing to restore into."
+    rm -rf "${root:?}/.git"
+  fi
   # A private repository on GitHub needs gh's login, which git then uses.
   if [[ $url == https://github.com/* ]]; then
     gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w ||
       die "can't log in to GitHub. To try again, run: rtcbook restore $url"
     gh auth setup-git
+    # On a computer others use, the login may be someone else's.
+    login=$(gh api user --jq .login 2>/dev/null) && [ -n "$login" ] && say "using the GitHub account $login"
   fi
-  # Its default branch, before anything here is changed.
+  # Its default branch.
   refs=$(git ls-remote --symref "$url" HEAD 2>/dev/null) ||
     die "can't reach $url. Check the URL and the internet connection, then run: rtcbook restore $url"
   branch=$(printf '%s\n' "$refs" | sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
   [ -n "$branch" ] || die "there's nothing in $url to restore."
 
-  for stamp in "$records"/copied/*; do
-    name=${stamp##*/}
-    [ -f "$stamp" ] && [ -d "$root/$name" ] && [ "$(digest "$root/$name")" = "$(cat "$stamp")" ] || continue
-    rm -rf "${root:?}/$name" || die "can't remove $name, an unchanged copy of course-originals/$name. Close any program using it, then run: rtcbook restore $url"
-  done
-
   if ! { git init -q "$root" 2>/dev/null && dotgit remote add origin "$url" && dotgit fetch -q origin "$branch" 2>/dev/null; }; then
     rm -rf "${root:?}/.git"
     die "can't get your repository's files from $url. Check the internet connection, then run: rtcbook restore $url"
   fi
+  # The course's top-level files and folders, such as README.md, stay the
+  # course's: checked out from the student's repository, they'd stop each update.
+  course=$(cg ls-tree --name-only HEAD 2>/dev/null)
+  while IFS= read -r -d '' name; do
+    grep -qxF -- "$name" <<<"$course" && theirs+=("$name")
+  done < <(dotgit ls-tree -z --name-only FETCH_HEAD)
+  if [ ${#theirs[@]} -gt 0 ]; then
+    rm -rf "${root:?}/.git"
+    list=$(printf '%s, ' "${theirs[@]}")
+    list=${list%, }
+    [ ${#theirs[@]} -gt 1 ] &&
+      die "your repository has $list, which are the course's files. Delete them from your repository on GitHub, then run: rtcbook restore $url"
+    die "your repository has $list, which is the course's file. Delete it from your repository on GitHub, then run: rtcbook restore $url"
+  fi
+
+  for stamp in "$records"/copied/*; do
+    name=${stamp##*/}
+    [ -f "$stamp" ] && [ -d "$root/$name" ] && [ "$(digest "$root/$name")" = "$(cat "$stamp")" ] || continue
+    rm -rf "${root:?}/$name" || {
+      rm -rf "${root:?}/.git"
+      die "can't remove $name, an unchanged copy of course-originals/$name. Close any program using it, then run: rtcbook restore $url"
+    }
+  done
   while IFS= read -r -d '' name; do
     [ -e "$root/$name" ] || [ -L "$root/$name" ] && here+=("$name")
   done < <(dotgit ls-tree -z --name-only FETCH_HEAD)
@@ -268,6 +316,7 @@ restore() {
     exit 1
   fi
   dotgit checkout -q -b "$branch" --track "origin/$branch" || die "your repository's files can't be put in the workspace. Ask your instructor."
+  exclude_course
   say "restored your work from $url"
   labs
 }

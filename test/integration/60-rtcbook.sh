@@ -192,3 +192,35 @@ out=$(D1A_WORKSPACE=$vs rtcbook update 2>&1); status=$?
   || fail "in /workspaces/, an update that would replace a file of the student's stops, and exits 1" "exit $status: $out"
 [ "$(cat "$vs/.vscode/launch.json")" = mine ] && pass "and leaves the student's file as it was" \
   || fail "and leaves the student's file as it was" "$(cat "$vs/.vscode/launch.json")"
+
+# A student's repository in a workspace, where a ~/.gitconfig that Dev
+# Containers copies in from the computer names another core.excludesFile: each
+# start puts the course's patterns in the repository's .git/info/exclude, once.
+hw=/workspaces/hw marker="# rtcbook: the course's files"
+sudo mkdir -p "$hw" && sudo chown student "$hw"
+D1A_WORKSPACE=$hw rtcbook update --start >/dev/null 2>&1
+printf '[core]\n\texcludesFile = /tmp/host-excludes\n' > /tmp/host.gitconfig && touch /tmp/host-excludes
+export GIT_CONFIG_GLOBAL=/tmp/host.gitconfig
+mkdir -p "$hw/.myrio" && touch "$hw/.myrio/id_ed25519"
+git -C "$hw" init -q && echo '*.log' >> "$hw/.git/info/exclude"
+git init -q "$hw/my-robot"
+out=$(D1A_WORKSPACE=$hw rtcbook update --start 2>&1)
+st=$(git -C "$hw" status --porcelain 2>&1 | tr '\n' ' ')
+[ "$st" = "?? lab0/ ?? lab1/ ?? my-robot/ ?? sandbox/ " ] \
+  && pass "a start leaves the course's files, .rtcbook/ and .myrio/ out of the student's repository, whatever core.excludesFile is" \
+  || fail "a start leaves the course's files, .rtcbook/ and .myrio/ out of the student's repository, whatever core.excludesFile is" "$st"$'\n'"$out"
+out=$(D1A_WORKSPACE=$hw rtcbook update --start 2>&1)
+[ "$(grep -cxF "$marker" "$hw/.git/info/exclude")" = 1 ] && [ "$(grep -cxF /T1/ "$hw/.git/info/exclude")" = 1 ] \
+  && pass "a second start leaves one copy of the patterns in .git/info/exclude" \
+  || fail "a second start leaves one copy of the patterns in .git/info/exclude" "$(cat "$hw/.git/info/exclude")"
+grep -qxF '*.log' "$hw/.git/info/exclude" && pass "and keeps the student's own lines" \
+  || fail "and keeps the student's own lines" "$(cat "$hw/.git/info/exclude")"
+! grep -qsF "$marker" "$hw/.rtcbook/course.git/info/exclude" "$hw/my-robot/.git/info/exclude" \
+  && pass "the course's repository and a nested one don't get the patterns" \
+  || fail "the course's repository and a nested one don't get the patterns" "$(grep -sF "$marker" "$hw/.rtcbook/course.git/info/exclude" "$hw/my-robot/.git/info/exclude")"
+printf '# mine\n' > "$hw/.git/info/exclude" && chmod a-w "$hw/.git/info/exclude"
+out=$(D1A_WORKSPACE=$hw rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && [ "$out" = "rtcbook: the workspace is up to date" ] \
+  && pass "a start that can't write .git/info/exclude goes on, and says nothing of it" \
+  || fail "a start that can't write .git/info/exclude goes on, and says nothing of it" "exit $status: $out"
+unset GIT_CONFIG_GLOBAL

@@ -1,8 +1,10 @@
 # The course's files, which a repository in a workspace leaves out: rtcbook
 # keeps them up to date from the course's own repository, so the student's
-# repository holds only the student's folders. /etc/gitconfig names this file,
-# through workspace.gitconfig, for a workspace's own repository,
-# /workspaces/NAME/.git.
+# repository holds only the student's folders. Also what the course's
+# .gitignore leaves out: rtcbook's records, the board's SSH key and what the
+# build makes. /etc/gitconfig names this file, through workspace.gitconfig, for
+# a workspace's own repository, /workspaces/NAME/.git, and rtcbook copies its
+# patterns into that repository's .git/info/exclude.
 /.devcontainer/
 /.vscode/
 /C_Support/
@@ -11,3 +13,7 @@
 /README.md
 /.gitattributes
 /.gitignore
+/.rtcbook/
+/.myrio/
+build/
+.DS_Store

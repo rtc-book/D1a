@@ -17,6 +17,11 @@ untracked() (
     mkdir -p course-originals/x lab0 C_Support && touch course-originals/x/main.c lab0/main.c C_Support/a.c &&
     [ "$(git status --porcelain | tr '\n' ' ')" = "$2" ]
 )
+# ignored PATH: in a new repository in the workspace /workspaces/e, git ignores PATH.
+ignored() (
+  sudo mkdir -p /workspaces/e && sudo chown student /workspaces/e && cd /workspaces/e && { [ -d .git ] || git init -q; } &&
+    mkdir -p "$(dirname "$1")" && touch "$1" && git check-ignore -q "$1"
+)
 check "compiler is GCC 12"          bash -c 'arm-linux-gnueabi-gcc --version | grep -q " 12\."'
 check "debugger is GDB 13"          bash -c 'gdb-multiarch --version | grep -q " 13\."'
 check "gdbserver is ARM"            bash -c 'readelf -h /opt/d1a/gdbserver/gdbserver | grep -q "Machine:.*ARM"'
@@ -37,7 +42,12 @@ check "gh is installed"             gh --version
 check "the student's config folder is theirs" bash -c '[ "$(stat -c %U /home/student/.config/gh)" = student ]'
 check "a workspace repository ignores the course's folders" untracked /workspaces/t '?? lab0/ '
 check "a repository elsewhere doesn't" untracked /tmp/t '?? C_Support/ ?? course-originals/ ?? lab0/ '
+check "a workspace repository ignores .rtcbook/" ignored .rtcbook/course.git/HEAD
+check "a workspace repository ignores .myrio/" ignored .myrio/id_ed25519
+check "a workspace repository ignores build/" ignored lab0/build/main.o
+check "a workspace repository ignores .DS_Store" ignored lab0/.DS_Store
 check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
+check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_Support .myrio && touch C_Support/a.c .myrio/id_ed25519 && [ "$(git --git-dir=.rtcbook/course.git --work-tree=. status --porcelain | tr "\n" " ")" = "?? .myrio/ ?? .rtcbook/ ?? C_Support/ " ]'
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
 exit $failed
 CHECKS

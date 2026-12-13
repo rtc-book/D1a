@@ -56,6 +56,12 @@ assert_file "$ws2/my-robot/main.c" "the student's own program is there"
 assert_file "$ws2/sandbox/main.c" "sandbox/ is there"
 st=$(git -C "$ws2" status --porcelain 2>&1)
 [ -z "$st" ] && pass "git status lists nothing" || fail "git status lists nothing" "$st"
+# A ~/.gitconfig that Dev Containers copies in from the computer may name
+# another core.excludesFile; restore puts the course's patterns in .git/info/exclude.
+printf '[core]\n\texcludesFile = /tmp/host-excludes\n' > /tmp/host.gitconfig && touch /tmp/host-excludes
+st=$(GIT_CONFIG_GLOBAL=/tmp/host.gitconfig git -C "$ws2" status --porcelain 2>&1)
+[ -z "$st" ] && pass "and lists nothing when the computer's git settings name another core.excludesFile" \
+  || fail "and lists nothing when the computer's git settings name another core.excludesFile" "$st"
 up=$(git -C "$ws2" rev-parse --abbrev-ref '@{upstream}' 2>&1)
 [ "$up" = "origin/$(git -C "$ws" symbolic-ref --short HEAD)" ] && pass "the branch tracks the student's repository" \
   || fail "the branch tracks the student's repository" "$up"
@@ -86,3 +92,71 @@ out=$(D1A_WORKSPACE=$ws3 rtcbook restore "$mine" 2>&1)
 grep -q mine "$ws3/lab0/main.c" && pass "restore runs again once the folder is moved out" \
   || fail "restore runs again once the folder is moved out" "$out"
 assert_contains "$out" "rtcbook: copied course-originals/lab1 to lab1" "and copies the lab the student's repository doesn't have"
+
+# A restore stopped while it got the repository's files leaves a .git with no
+# commit, and the URL as its origin: restore runs again.
+ws4=/workspaces/ws4
+start "$ws4"
+git init -q "$ws4" && git -C "$ws4" remote add origin "$mine"
+out=$(D1A_WORKSPACE=$ws4 rtcbook restore "$mine" 2>&1)
+assert_contains "$out" "rtcbook: restored your work from /tmp/student.git" "restore runs again over the .git of a restore that was stopped"
+grep -q mine "$ws4/lab0/main.c" && pass "and lab0 is the student's" || fail "and lab0 is the student's" "$out"
+# A .git with no commit and another origin, or with a branch that has a commit,
+# is the student's.
+ws5=/workspaces/ws5
+start "$ws5"
+git init -q "$ws5" && git -C "$ws5" remote add origin /tmp/other.git
+out=$(D1A_WORKSPACE=$ws5 rtcbook restore "$mine" 2>&1); status=$?
+[ $status -eq 1 ] && grep -qF "rtcbook: this workspace already has a Git repository of its own" <<<"$out" && [ -d "$ws5/.git" ] \
+  && pass "a .git with no commit and another origin stops restore, and stays" \
+  || fail "a .git with no commit and another origin stops restore, and stays" "exit $status: $out"
+rm -rf "$ws5/.git" && git init -q "$ws5" && git -C "$ws5" -c user.name=me -c user.email=m@m commit -q --allow-empty -m mine && git -C "$ws5" checkout -q --orphan new
+out=$(D1A_WORKSPACE=$ws5 rtcbook restore "$mine" 2>&1); status=$?
+[ $status -eq 1 ] && grep -qF "rtcbook: this workspace already has a Git repository of its own" <<<"$out" && [ -d "$ws5/.git" ] \
+  && pass "a .git with a commit on a branch stops restore, and stays" \
+  || fail "a .git with a commit on a branch stops restore, and stays" "exit $status: $out"
+
+# The student's repository with a file of the course's, such as the README.md
+# GitHub adds when asked: restore stops before it changes anything.
+s2=/tmp/src2 mine2=/tmp/student2.git
+git init -q -b main "$s2" && mkdir "$s2/lab0"
+printf 'include /opt/d1a/make/lab.mk\n' > "$s2/lab0/Makefile" && printf '/* mine */\n' > "$s2/lab0/main.c"
+printf '# My work\n' > "$s2/README.md"
+git -C "$s2" add -A && git -C "$s2" -c user.name=me -c user.email=m@m commit -qm "README" && git clone -q --bare "$s2" "$mine2"
+git -C "$s2" remote add origin "$mine2"
+snap() { (cd "$1" && find . | LC_ALL=C sort && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum); }
+ws6=/workspaces/ws6
+start "$ws6"
+before=$(snap "$ws6")
+out=$(D1A_WORKSPACE=$ws6 rtcbook restore "$mine2" 2>&1); status=$?
+[ $status -eq 1 ] && [ "$out" = "rtcbook: your repository has README.md, which is the course's file. Delete it from your repository on GitHub, then run: rtcbook restore /tmp/student2.git" ] \
+  && pass "restore stops when the student's repository has a file of the course's, and says which" \
+  || fail "restore stops when the student's repository has a file of the course's, and says which" "exit $status: $out"
+[ "$(snap "$ws6")" = "$before" ] && [ ! -e "$ws6/.git" ] && pass "and leaves the workspace as it was, with no .git" \
+  || fail "and leaves the workspace as it was, with no .git" "$(diff <(printf '%s\n' "$before") <(snap "$ws6"))"
+printf 'build/\n' > "$s2/.gitignore" && git -C "$s2" add -A && git -C "$s2" -c user.name=me -c user.email=m@m commit -qm ignore && git -C "$s2" push -q origin main
+out=$(D1A_WORKSPACE=$ws6 rtcbook restore "$mine2" 2>&1)
+assert_contains "$out" "rtcbook: your repository has .gitignore, README.md, which are the course's files. Delete them from your repository on GitHub, then run: rtcbook restore /tmp/student2.git" "with two, it names both"
+git -C "$s2" rm -q README.md .gitignore && git -C "$s2" -c user.name=me -c user.email=m@m commit -qm "the course's" && git -C "$s2" push -q origin main
+out=$(D1A_WORKSPACE=$ws6 rtcbook restore "$mine2" 2>&1)
+assert_contains "$out" "rtcbook: restored your work from /tmp/student2.git" "once they're deleted from the student's repository, restore runs"
+cmp -s "$ws6/README.md" "$src/README.md" && pass "and README.md is the course's" || fail "and README.md is the course's" "$(cat "$ws6/README.md")"
+out=$(D1A_WORKSPACE=$ws6 rtcbook update 2>&1)
+assert_contains "$out" "rtcbook: the workspace is up to date" "and an update goes on as usual"
+
+# A repository on GitHub: restore uses gh's login and says which account it
+# is. A stand-in gh answers, and git reaches the student's repository through
+# url.<base>.insteadOf.
+mkdir -p /tmp/fakebin
+printf '#!/bin/sh\n[ "$*" = "api user --jq .login" ] || exit 0\n[ -n "$GH_LOGIN" ] && echo "$GH_LOGIN"\n' > /tmp/fakebin/gh && chmod +x /tmp/fakebin/gh
+github() { PATH=/tmp/fakebin:$PATH GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url./tmp/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/ "$@"; }
+ws7=/workspaces/ws7
+start "$ws7"
+out=$(GH_LOGIN=octo-student D1A_WORKSPACE=$ws7 github rtcbook restore https://github.com/student.git 2>&1)
+assert_contains "$out" "rtcbook: using the GitHub account octo-student" "restore from GitHub says which account it uses"
+assert_contains "$out" "rtcbook: restored your work from https://github.com/student.git" "and restores"
+ws8=/workspaces/ws8
+start "$ws8"
+out=$(GH_LOGIN= D1A_WORKSPACE=$ws8 github rtcbook restore https://github.com/student.git 2>&1)
+assert_not_contains "$out" "GitHub account" "when gh can't say which account, restore says nothing of it"
+assert_contains "$out" "rtcbook: restored your work from https://github.com/student.git" "and restores"
