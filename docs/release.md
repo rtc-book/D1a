@@ -19,7 +19,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 ## Names that change at the release
 
 - [x] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [x] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). Version 2.0.5 went to the Marketplace from `main` on 2026-12-13, before the test runs, and the Marketplace never takes a version twice, so the tag's publish job skips it. If the extension changes before the tag, raise the version again.
+- [x] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). `main` has 2.0.6, which the tag's publish job publishes. Version 2.0.5 went to the Marketplace from `main` on 2026-12-13, before the test runs. The Marketplace never takes a version twice, so if the extension changes again before the tag, raise the version again.
 
 ## Release
 

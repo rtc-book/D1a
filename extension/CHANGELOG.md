@@ -1,5 +1,10 @@
 # Changes
 
+## 2.0.6
+
+- The setup page, **Set up RTC Book D1a**, opens after the extension is installed.
+- **Choose another folder…** in **Get the Workspace** works in a window that's connected to a container.
+
 ## 2.0.5
 
 - **Get the Workspace** accepts a folder that holds only `.DS_Store`, `Thumbs.db` or `desktop.ini`.

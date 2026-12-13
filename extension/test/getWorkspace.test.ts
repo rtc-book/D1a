@@ -345,10 +345,10 @@ test('SETUP_WALKTHROUGH names the setup walkthrough in package.json', () => {
   assert.equal(SETUP_WALKTHROUGH, 'rtc-book.d1a-link#rtcbook.setup');
 });
 
-test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.5 and the setup walkthrough', () => {
+test('package.json declares Get the Workspace, the Dev Containers dependency, 2.0.6 and the setup walkthrough', () => {
   const root = path.join(__dirname, '..', '..');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.0.5');
+  assert.equal(pkg.version, '2.0.6');
   assert.deepEqual(pkg.extensionDependencies, ['ms-vscode-remote.remote-containers']);
   const command = pkg.contributes.commands.find((c: { command: string }) => c.command === 'd1aLink.getWorkspace');
   assert.deepEqual(command, { command: 'd1aLink.getWorkspace', title: 'Get the Workspace', category: 'RTC Book' });
