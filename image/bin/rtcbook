@@ -3,33 +3,42 @@
 #
 # usage: rtcbook COMMAND
 #
-#   update            get the course's latest files: labs/, the T1 library,
-#                     NI's C support files and the VS Code settings. Then the
-#                     same as labs. The student's own folders aren't touched.
+#   update            get the course's latest files: course-originals/, the T1
+#                     library, NI's C support files and the VS Code settings.
+#                     Then the same as labs. The student's own folders aren't
+#                     touched.
 #   update --discard  the same, first putting back the course's version of any
 #                     course file that was edited; each edited file is kept in
 #                     .rtcbook/discarded
 #   update --start    the same, run when the container starts: when the course's
 #                     repository can't be reached or the update can't be done,
 #                     it says so and exits 0
-#   labs              copy each program in labs/ that the student doesn't have
-#                     to a folder of the same name, and say which the course
-#                     has changed since they were copied
-#   lab NAME          copy labs/NAME to NAME
+#   labs              copy each program in course-originals/ that the student
+#                     doesn't have to a folder of the same name, and say which
+#                     the course has changed since they were copied
+#   lab NAME          copy course-originals/NAME to NAME
 #   lab NAME --fresh  move the student's NAME to NAME-previous, and copy
-#                     labs/NAME again
+#                     course-originals/NAME again
 #
-# The workspace's .gitignore ignores everything at its top but the course's
-# folders, so the student's copies are never in the way of an update, which
-# only fast-forwards.
+# The course's repository is .rtcbook/course.git, and its work tree is the
+# workspace folder. A .git in the workspace is the student's own. The first
+# update makes the course's repository and checks out the course's files; any
+# that were already here and differ are kept in .rtcbook/discarded. A .git
+# that is a plain clone of the course is moved to .rtcbook/course.git instead.
+# Each update fetches only the latest commit of the course's branch and moves
+# to it with git reset --keep, which changes only the course's files.
+#
+# .rtcbook/source names the course's repository and branch, in the lines
+# repository=URL and branch=NAME.
 #
 # Settings, from the environment:
 #   D1A_WORKSPACE   the workspace folder (set in the container)
-#   RTCBOOK_REPO    the course's repository
-#                   default https://github.com/rtc-book/T1D1-workspace.git
+#   RTCBOOK_REPO    the course's repository, used when .rtcbook/source names
+#                   none; default https://github.com/rtc-book/T1D1-workspace.git
+#   RTCBOOK_BRANCH  its branch, used when .rtcbook/source names none;
+#                   default main
 set -uo pipefail
 
-course=${RTCBOOK_REPO:-https://github.com/rtc-book/T1D1-workspace.git}
 say() { echo "rtcbook: $*"; }
 die() { echo "rtcbook: $*" >&2; exit 1; }
 
@@ -40,10 +49,27 @@ fi
 root=$(cd "$root" 2>/dev/null && pwd) || die "no such folder: $root"
 records=$root/.rtcbook
 
-# The workspace's files may belong to another user, as a Windows or macOS
-# folder does in the container: git then refuses to work in it unless it's
-# marked safe.
-g() { git -c safe.directory="$root" -C "$root" "$@"; }
+# git in the course's repository. The workspace's files may belong to another
+# user, as a Windows or macOS folder does in the container: git then refuses to
+# work in them unless they're marked safe.
+cg() { git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" "$@"; }
+
+# git in the workspace's own .git.
+dotgit() { git -c safe.directory='*' --git-dir="$root/.git" "$@"; }
+
+# source_get KEY: the repository or branch that .rtcbook/source names, or the
+# default.
+source_get() {
+  local value
+  value=$(sed -n "s/^$1=//p" "$records/source" 2>/dev/null | tr -d '\r' | tail -n 1)
+  if [ -z "$value" ]; then
+    case $1 in
+      repository) value=${RTCBOOK_REPO:-https://github.com/rtc-book/T1D1-workspace.git} ;;
+      branch) value=${RTCBOOK_BRANCH:-main} ;;
+    esac
+  fi
+  printf '%s\n' "$value"
+}
 
 # A fingerprint of a folder's files, leaving out what the build makes.
 digest() {
@@ -53,17 +79,17 @@ digest() {
 
 programs() {
   local t
-  for t in "$root"/labs/*/; do
+  for t in "$root"/course-originals/*/; do
     [ -f "$t/Makefile" ] && basename "$t"
   done
 }
 
-# copy_lab NAME: copy labs/NAME into NAME, keeping any file already there.
+# copy_lab NAME: copy course-originals/NAME into NAME, keeping any file already there.
 copy_lab() {
   mkdir -p "$root/$1" "$records/copied" || die "can't make the folder $1"
-  (cd "$root/labs/$1" && tar --exclude=./build -cf - .) | (cd "$root/$1" && tar -xkf - 2>/dev/null)
-  digest "$root/labs/$1" > "$records/copied/$1"
-  say "copied labs/$1 to $1, your own copy to work in"
+  (cd "$root/course-originals/$1" && tar --exclude=./build -cf - .) | (cd "$root/$1" && tar -xkf - 2>/dev/null)
+  digest "$root/course-originals/$1" > "$records/copied/$1"
+  say "copied course-originals/$1 to $1, your own copy to work in"
 }
 
 labs() {
@@ -74,16 +100,16 @@ labs() {
       continue
     fi
     stamp=$records/copied/$name
-    if [ -f "$stamp" ] && [ "$(cat "$stamp")" != "$(digest "$root/labs/$name")" ]; then
-      say "the course has changed labs/$name since it was copied to $name. Your $name is unchanged. To start it over from the course's version, run: rtcbook lab $name --fresh"
+    if [ -f "$stamp" ] && [ "$(cat "$stamp")" != "$(digest "$root/course-originals/$name")" ]; then
+      say "the course has changed course-originals/$name since it was copied to $name. Your $name is unchanged. To start it over from the course's version, run: rtcbook lab $name --fresh"
     fi
   done
 }
 
 lab() {
   local name=${1:-} fresh=${2:-} aside k
-  if [ -z "$name" ] || [ ! -f "$root/labs/$name/Makefile" ]; then
-    die "no lab named '$name' in labs/. The labs are: $(programs | paste -sd, - | sed 's/,/, /g')."
+  if [ -z "$name" ] || [ ! -f "$root/course-originals/$name/Makefile" ]; then
+    die "no lab named '$name' in course-originals/. The labs are: $(programs | paste -sd, - | sed 's/,/, /g')."
   fi
   if [ -e "$root/$name" ]; then
     [ "$fresh" = --fresh ] || die "you already have $name. To start it over from the course's version, run: rtcbook lab $name --fresh"
@@ -103,51 +129,85 @@ same_repo() {
   [ "$a" = "$b" ]
 }
 
+# ensure_course: make the course's repository if there isn't one. A .git that
+# is a plain clone of the course (its origin is the course's, and it has no
+# commits of its own) is moved there; any other .git is the student's, and is
+# left alone. Sets first=1 when the course's files are yet to be checked out.
+ensure_course() {
+  local course url own branch
+  if [ -d "$records/course.git" ]; then
+    # A first start that couldn't reach the course made it, with no commit yet.
+    cg rev-parse -q --verify HEAD >/dev/null || first=1
+    return
+  fi
+  mkdir -p "$records" || stop "can't make the folder .rtcbook"
+  course=$(source_get repository)
+  if [ -d "$root/.git" ]; then
+    url=$(dotgit remote get-url origin 2>/dev/null)
+    if [ -n "$url" ] && same_repo "$url" "$course" &&
+      own=$(dotgit rev-list HEAD --not --remotes=origin 2>/dev/null) && [ -z "$own" ]; then
+      branch=$(dotgit symbolic-ref --short -q HEAD) || branch=$(source_get branch)
+      mv "$root/.git" "$records/course.git" || stop "can't move .git to .rtcbook/course.git. Close any program using it and try again."
+      [ -f "$records/source" ] || printf 'repository=%s\nbranch=%s\n' "$url" "$branch" > "$records/source"
+      return
+    fi
+  fi
+  cg init -q || stop "can't make the course's repository, .rtcbook/course.git"
+  cg remote add origin "$course"
+  first=1
+}
+
 update() {
-  local mode=${1:-} quiet=0 edited url branch before after kept f
+  local mode=${1:-} quiet=0 first=0 others=0 url branch kept edited f before after
   [ "$mode" = --start ] && quiet=1
   # On --start, a failure is reported, and the container goes on starting.
   stop() { if [ $quiet = 1 ]; then say "$*"; labs; exit 0; else die "$*"; fi; }
 
-  [ "$(g rev-parse --show-toplevel 2>/dev/null)" = "$root" ] ||
-    stop "this workspace wasn't cloned with git (it may be from a ZIP file), so it can't be updated. Clone it again as the setup guide says, then move your lab folders into the new one."
+  ensure_course
+  url=$(source_get repository) branch=$(source_get branch)
+  # .rtcbook/source names the repository, and may have changed since the last update.
+  [ "$(cg remote get-url origin 2>/dev/null)" = "$url" ] || cg remote set-url origin "$url" 2>/dev/null || cg remote add origin "$url"
+  [ $first = 1 ] && say "getting the course's files from $url"
+  GIT_TERMINAL_PROMPT=0 timeout 60 git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" \
+    fetch -q --depth 1 origin "$branch" 2>/dev/null ||
+    stop "can't reach the course's repository, $url. Check the internet connection, then run: rtcbook update"
+  kept=$records/discarded/$(date +%Y-%m-%d-%H%M%S)
 
-  g update-index -q --refresh >/dev/null 2>&1
-  edited=$(g diff --name-only HEAD --)
-  if [ -n "$edited" ]; then
-    if [ "$mode" != --discard ]; then
-      say "these are the course's files, which an update replaces, and they were edited:"
-      printf '%s\n' "$edited" | sed 's/^/    /'
-      stop "copy what you want to keep from them into your own folders, such as lab0 for labs/lab0. Then run: rtcbook update --discard"
-    fi
-    kept=$records/discarded/$(date +%Y-%m-%d-%H%M%S)
-    while IFS= read -r f; do
-      [ -f "$root/$f" ] || continue
-      mkdir -p "$kept/$(dirname "$f")" && cp -p "$root/$f" "$kept/$f"
-    done <<< "$edited"
-    g reset -q --hard HEAD || die "can't put back the course's files"
-    say "put back the course's version of the edited files. Your edited copies are in ${kept#"$root"/}"
-  fi
-
-  url=$(g remote get-url origin 2>/dev/null)
-  if [ -z "$url" ]; then
-    g remote add origin "$course"
-  elif ! same_repo "$url" "$course"; then
-    say "this workspace was cloned from $url, which doesn't get the course's updates. Pointing it at $course."
-    g remote set-url origin "$course"
-  fi
-
-  branch=$(g symbolic-ref --short -q HEAD) || stop "the workspace isn't on a branch, so it can't be updated."
-  before=$(g rev-parse HEAD)
-  GIT_TERMINAL_PROMPT=0 timeout 60 git -c safe.directory="$root" -C "$root" fetch -q origin "$branch" 2>/dev/null ||
-    stop "can't reach the course's repository, $course. Check the internet connection, then run: rtcbook update"
-  g merge -q --ff-only FETCH_HEAD >/dev/null 2>&1 ||
-    stop "the course's changes can't be added, because this workspace has commits of its own. Ask your instructor."
-  after=$(g rev-parse HEAD)
-  if [ "$before" = "$after" ]; then
-    say "the workspace is up to date"
+  if [ $first = 1 ]; then
+    # Course files may be here already: the bootstrap's devcontainer.json, or
+    # the files of a ZIP file. Those that differ from the course's are kept.
+    while IFS= read -r -d '' f; do
+      [ -e "$root/$f" ] || continue
+      cg cat-file blob "FETCH_HEAD:$f" 2>/dev/null | cmp -s - "$root/$f" && continue
+      mkdir -p "$kept/$(dirname "$f")" && cp -pR "$root/$f" "$kept/$f"
+      [ "$f" = .devcontainer/devcontainer.json ] || others=1
+    done < <(cg ls-tree -r -z --full-tree --name-only FETCH_HEAD)
+    cg checkout -q -f -B "$branch" FETCH_HEAD || stop "the course's files can't be put in the workspace. Ask your instructor."
+    [ $others = 1 ] && say "some of the course's files here were different from the course's, so they were replaced. The ones that were here are in .rtcbook/discarded/"
   else
-    say "updated the workspace with the course's changes"
+    cg update-index -q --refresh >/dev/null 2>&1
+    edited=$(cg diff --name-only HEAD --)
+    if [ -n "$edited" ]; then
+      if [ "$mode" != --discard ]; then
+        say "these are the course's files, which an update replaces, and they were edited:"
+        printf '%s\n' "$edited" | sed 's/^/    /'
+        stop "copy what you want to keep from them into your own folders, such as lab0 for course-originals/lab0. Then run: rtcbook update --discard"
+      fi
+      while IFS= read -r f; do
+        [ -f "$root/$f" ] || continue
+        mkdir -p "$kept/$(dirname "$f")" && cp -p "$root/$f" "$kept/$f"
+      done <<< "$edited"
+      cg reset -q --hard HEAD || die "can't put back the course's files"
+      say "put back the course's version of the edited files. Your edited copies are in ${kept#"$root"/}"
+    fi
+    before=$(cg rev-parse HEAD)
+    cg reset -q --keep FETCH_HEAD >/dev/null 2>&1 || stop "the course's changes can't be added to the workspace. Ask your instructor."
+    after=$(cg rev-parse HEAD)
+    if [ "$before" = "$after" ]; then
+      say "the workspace is up to date"
+    else
+      say "updated the workspace with the course's changes"
+    fi
   fi
   labs
 }

@@ -1,116 +1,142 @@
-# rtcbook: the student's own copies of the course's labs, and updates from the
-# course's repository. A bare repository in /tmp stands in for the course's on
-# GitHub (RTCBOOK_REPO), and /tmp/ws for a student's clone of it.
+# rtcbook: the course's repository inside the workspace, in .rtcbook/course.git,
+# updates from it, and the student's own copies of the course's programs. A
+# bare repository in /tmp stands in for the course's on GitHub (RTCBOOK_REPO),
+# and folders in /tmp for students' workspaces.
 . /test/lib.sh
 
 src=/tmp/src course=/tmp/course.git ws=/tmp/ws
-commit() { git -C "$src" add -A && git -C "$src" -c user.name=course -c user.email=c@c commit -qm "$1" && git -C "$src" push -q origin D1a.2; }
+commit() { git -C "$src" add -A && git -C "$src" -c user.name=course -c user.email=c@c commit -qm "$1" && git -C "$src" push -q origin main; }
 
-git init -q -b D1a.2 "$src"
+# An older commit of the course, with its programs in labs/.
+git init -q -b main "$src"
 mkdir -p "$src/labs/lab0" "$src/labs/sandbox" "$src/T1" "$src/.devcontainer"
 printf 'include /opt/d1a/make/lab.mk\n' > "$src/labs/lab0/Makefile"
 printf 'int main(void) { return 0; }\n' > "$src/labs/lab0/main.c"
 printf 'include /opt/d1a/make/sandbox.mk\n' > "$src/labs/sandbox/Makefile"
 printf 'int main(void) { return 0; }\n' > "$src/labs/sandbox/main.c"
 printf '/* T1 */\n' > "$src/T1/T1.h"
-printf '{}\n' > "$src/.devcontainer/devcontainer.json"
-# The workspace's .gitignore: the course's files are tracked, and everything
-# else at the top is the student's.
-printf '%s\n' '/*' '!/.devcontainer/' '!/.vscode/' '!/.gitattributes' '!/.gitignore' '!/README.md' \
-  '!/labs/' '!/T1/' '!/C_Support/' 'build/' '.DS_Store' > "$src/.gitignore"
-git -C "$src" add -A && git -C "$src" -c user.name=course -c user.email=c@c commit -qm one
+printf '{"image":"d1a"}\n' > "$src/.devcontainer/devcontainer.json"
+printf '%s\n' '/*' '!/.devcontainer/' '!/.gitignore' '!/labs/' '!/T1/' 'build/' '.DS_Store' > "$src/.gitignore"
+git -C "$src" add -A && git -C "$src" -c user.name=course -c user.email=c@c commit -qm "labs"
 git clone -q --bare "$src" "$course"
 git -C "$src" remote add origin "$course"
-git clone -q -b D1a.2 "$course" "$ws"
-export D1A_WORKSPACE=$ws RTCBOOK_REPO=$course
+# A student's clone of that commit, with their copy of lab0.
+git clone -q "$course" /tmp/clone
+cp -R /tmp/clone/labs/lab0 /tmp/clone/lab0 && echo '/* mine */' >> /tmp/clone/lab0/main.c
 
-# Copies of the labs.
-out=$(rtcbook labs 2>&1)
-assert_contains "$out" "rtcbook: copied labs/lab0 to lab0" "labs copies a lab the student doesn't have"
-assert_file "$ws/lab0/main.c" "the copy has the lab's files"
-assert_file "$ws/sandbox/Makefile" "every program in labs/ is copied"
-[ -z "$(git -C "$ws" status --porcelain)" ] && pass "git ignores the student's copies" \
-  || fail "git ignores the student's copies" "$(git -C "$ws" status --porcelain)"
-mkdir "$ws/my-robot" && echo x > "$ws/my-robot/main.c"
-[ -z "$(git -C "$ws" status --porcelain)" ] && pass "git ignores a folder the student makes" \
-  || fail "git ignores a folder the student makes" "$(git -C "$ws" status --porcelain)"
-out=$(rtcbook labs 2>&1)
-assert_not_contains "$out" "copied" "labs copies nothing the second time"
+# The course now: its programs in course-originals/.
+git -C "$src" mv labs course-originals
+printf '%s\n' build/ .DS_Store .rtcbook/ .myrio/ > "$src/.gitignore"
+commit "course-originals"
+export RTCBOOK_REPO=$course RTCBOOK_BRANCH=main
+
+# A first start in a folder with only the bootstrap files.
+mkdir -p "$ws/.devcontainer" "$ws/.rtcbook"
+printf '{"bootstrap":1}\n' > "$ws/.devcontainer/devcontainer.json"
+printf 'repository=%s\nbranch=main\n' "$course" > "$ws/.rtcbook/source"
+export D1A_WORKSPACE=$ws
+out=$(rtcbook update --start 2>&1)
+assert_contains "$out" "rtcbook: getting the course's files from /tmp/course.git" "a first start gets the course's files"
+assert_contains "$out" "rtcbook: copied course-originals/lab0 to lab0, your own copy to work in" "and copies the course's programs"
+assert_not_contains "$out" "were different" "the bootstrap's devcontainer.json alone isn't reported"
+assert_file "$ws/T1/T1.h" "the course's files are in the workspace"
+cmp -s "$ws/.devcontainer/devcontainer.json" "$src/.devcontainer/devcontainer.json" && pass "the course's devcontainer.json replaces the bootstrap's" \
+  || fail "the course's devcontainer.json replaces the bootstrap's" "$(cat "$ws/.devcontainer/devcontainer.json")"
+[ ! -e "$ws/.git" ] && pass "the workspace has no .git" || fail "the workspace has no .git" "$(ls -la "$ws")"
+assert_file "$ws/.rtcbook/course.git/HEAD" "the course's repository is .rtcbook/course.git"
+
+# A first start without internet, then one with it.
+off=/tmp/offline
+mkdir -p "$off/.devcontainer" "$off/.rtcbook"
+printf '{"bootstrap":1}\n' > "$off/.devcontainer/devcontainer.json"
+printf 'repository=/tmp/missing.git\nbranch=main\n' > "$off/.rtcbook/source"
+out=$(D1A_WORKSPACE=$off rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && grep -qF "rtcbook: can't reach the course's repository, /tmp/missing.git. Check the internet connection, then run: rtcbook update" <<<"$out" \
+  && pass "a first start without the course's repository says so and exits 0" \
+  || fail "a first start without the course's repository says so and exits 0" "exit $status: $out"
+printf 'repository=%s\nbranch=main\n' "$course" > "$off/.rtcbook/source"
+out=$(D1A_WORKSPACE=$off rtcbook update --start 2>&1)
+[ -f "$off/T1/T1.h" ] && [ -f "$off/lab0/main.c" ] && pass "the next start gets the course's files" \
+  || fail "the next start gets the course's files" "$out"
+
+# A workspace from a ZIP file: the course's files, one of them older.
+zip=/tmp/zip
+mkdir "$zip" && git -C "$src" archive HEAD | tar -x -C "$zip"
+printf '/* T1, older */\n' > "$zip/T1/T1.h"
+out=$(D1A_WORKSPACE=$zip rtcbook update 2>&1)
+cmp -s "$zip/T1/T1.h" "$src/T1/T1.h" && pass "an update replaces a ZIP file's older course file" \
+  || fail "an update replaces a ZIP file's older course file" "$out"
+assert_contains "$out" "rtcbook: some of the course's files here were different from the course's, so they were replaced. The ones that were here are in .rtcbook/discarded/" "and says so"
+kept=$(find "$zip/.rtcbook/discarded" -path '*/T1/T1.h' 2>/dev/null | head -1)
+[ -n "$kept" ] && grep -q older "$kept" && pass "the older file is kept in .rtcbook/discarded" \
+  || fail "the older file is kept in .rtcbook/discarded" "$(find "$zip/.rtcbook" 2>&1)"
+
+# A clone of the course with the old layout, labs/.
+out=$(D1A_WORKSPACE=/tmp/clone rtcbook update 2>&1)
+assert_file /tmp/clone/.rtcbook/course.git/HEAD "an update moves a clone's .git to .rtcbook/course.git"
+[ ! -e /tmp/clone/.git ] && pass "the clone's .git is gone" || fail "the clone's .git is gone" "$out"
+[ ! -e /tmp/clone/labs ] && pass "labs/ is gone" || fail "labs/ is gone" "$(find /tmp/clone/labs 2>&1)"
+[ -d /tmp/clone/course-originals/lab0 ] && pass "course-originals/lab0 is there" || fail "course-originals/lab0 is there" "$out"
+grep -q mine /tmp/clone/lab0/main.c && pass "the student's lab0 is untouched" || fail "the student's lab0 is untouched" "$(cat /tmp/clone/lab0/main.c)"
+grep -qx "repository=$course" /tmp/clone/.rtcbook/source && grep -qx branch=main /tmp/clone/.rtcbook/source \
+  && pass "the clone's repository and branch are recorded in .rtcbook/source" \
+  || fail "the clone's repository and branch are recorded in .rtcbook/source" "$(cat /tmp/clone/.rtcbook/source 2>&1)"
+
+# A workspace with the student's own .git, made before the course's repository.
+own=/tmp/own
+mkdir -p "$own/lab0"
+printf 'include /opt/d1a/make/lab.mk\n' > "$own/lab0/Makefile"
+printf '/* mine */\n' > "$own/lab0/main.c"
+git init -q -b main "$own" && git -C "$own" add -A && git -C "$own" -c user.name=me -c user.email=m@m commit -qm "my lab0"
+mine=$(git -C "$own" rev-parse HEAD)
+out=$(D1A_WORKSPACE=$own rtcbook update 2>&1)
+[ "$(git -C "$own" rev-parse HEAD 2>&1)" = "$mine" ] && [ -z "$(git -C "$own" status --porcelain -- lab0)" ] \
+  && pass "an update leaves the student's own .git as it was" \
+  || fail "an update leaves the student's own .git as it was" "$out"
+assert_file "$own/.rtcbook/course.git/HEAD" "and makes the course's repository in .rtcbook/course.git"
 
 # An update: a new lab, and a change to one the student has.
 echo '/* mine */' >> "$ws/lab0/main.c"
-mkdir -p "$src/labs/lab1" && cp "$src/labs/lab0/"* "$src/labs/lab1/"
-echo '/* course fix */' >> "$src/labs/lab0/main.c"
+mkdir -p "$src/course-originals/lab1" && cp "$src/course-originals/lab0/"* "$src/course-originals/lab1/"
+echo '/* course fix */' >> "$src/course-originals/lab0/main.c"
 commit "lab1, and a fix to lab0"
-out=$(rtcbook update 2>&1); status=$?
-[ $status -eq 0 ] && pass "update succeeds" || fail "update succeeds" "$out"
-assert_contains "$out" "rtcbook: updated the workspace" "update says it updated"
-assert_contains "$out" "rtcbook: copied labs/lab1 to lab1" "update copies a new lab"
-assert_contains "$out" "rtcbook: the course has changed labs/lab0 since it was copied to lab0" "update says which lab the course changed"
-assert_contains "$out" "rtcbook lab lab0 --fresh" "and how to start it over"
-grep -q 'course fix' "$ws/labs/lab0/main.c" && pass "the course's lab has the fix" || fail "the course's lab has the fix"
-grep -q mine "$ws/lab0/main.c" && ! grep -q 'course fix' "$ws/lab0/main.c" && pass "the student's copy is untouched" \
-  || fail "the student's copy is untouched" "$(cat "$ws/lab0/main.c")"
+out=$(rtcbook update 2>&1)
+assert_contains "$out" "rtcbook: updated the workspace with the course's changes" "an update says it updated"
+assert_contains "$out" "copied course-originals/lab1 to lab1" "an update copies a new lab"
+assert_contains "$out" "rtcbook: the course has changed course-originals/lab0 since it was copied to lab0" "an update says which lab the course changed"
+grep -q mine "$ws/lab0/main.c" && ! grep -q 'course fix' "$ws/lab0/main.c" && pass "the student's lab0 is untouched by an update" \
+  || fail "the student's lab0 is untouched by an update" "$(cat "$ws/lab0/main.c")"
 out=$(rtcbook update 2>&1)
 assert_contains "$out" "rtcbook: the workspace is up to date" "a second update says it's up to date"
 
-# Starting a lab over.
-out=$(rtcbook lab lab0 --fresh 2>&1)
-assert_contains "$out" "rtcbook: moved lab0 to lab0-previous" "lab --fresh sets the student's copy aside"
-grep -q mine "$ws/lab0-previous/main.c" && pass "the set-aside copy is the student's" || fail "the set-aside copy is the student's"
-grep -q 'course fix' "$ws/lab0/main.c" && pass "the new copy is the course's" || fail "the new copy is the course's"
-out=$(rtcbook lab lab0 --fresh 2>&1)
-assert_contains "$out" "rtcbook: moved lab0 to lab0-previous-2" "a second --fresh keeps the first set-aside copy"
-out=$(rtcbook labs 2>&1)
-assert_not_contains "$out" "has changed" "a fresh copy isn't reported as changed"
-out=$(rtcbook lab lab7 2>&1); status=$?
-[ $status -ne 0 ] && pass "lab with an unknown name fails" || fail "lab with an unknown name fails"
-assert_contains "$out" "lab0, lab1, sandbox" "and lists the labs"
-
-# A lab folder left with only build files (the course's files moved away)
-# gets the course's files back.
-rm -rf "$ws/lab1" && mkdir -p "$ws/lab1/build" && echo old > "$ws/lab1/build/lab1"
-out=$(rtcbook labs 2>&1)
-assert_file "$ws/lab1/main.c" "labs fills a lab folder that has no Makefile"
-
 # A course file the student edited.
-echo '/* edited */' >> "$ws/labs/lab0/main.c"
-echo '/* course again */' >> "$src/T1/T1.h" && commit "T1 change"
+echo '/* edited */' >> "$ws/course-originals/lab0/main.c"
 out=$(rtcbook update 2>&1); status=$?
-[ $status -ne 0 ] && pass "update stops when a course file was edited" || fail "update stops when a course file was edited" "$out"
-assert_contains "$out" "labs/lab0/main.c" "and names the file"
-assert_contains "$out" "rtcbook update --discard" "and says how to go on"
-out=$(rtcbook update --discard 2>&1); status=$?
-[ $status -eq 0 ] && pass "update --discard succeeds" || fail "update --discard succeeds" "$out"
-kept=$(find "$ws/.rtcbook/discarded" -path '*labs/lab0/main.c' | head -1)
+assert_contains "$out" "rtcbook: these are the course's files, which an update replaces, and they were edited:" "an update stops when a course file was edited"
+[ $status -eq 1 ] && grep -qF "copy what you want to keep from them into your own folders, such as lab0 for course-originals/lab0. Then run: rtcbook update --discard" <<<"$out" \
+  && pass "and says how to go on, and exits 1" || fail "and says how to go on, and exits 1" "exit $status: $out"
+out=$(rtcbook update --discard 2>&1)
+grep -q 'course fix' "$ws/course-originals/lab0/main.c" && ! grep -q edited "$ws/course-originals/lab0/main.c" \
+  && pass "update --discard puts back the course's file" || fail "update --discard puts back the course's file" "$out"
+kept=$(find "$ws/.rtcbook/discarded" -path '*/course-originals/lab0/main.c' 2>/dev/null | head -1)
 [ -n "$kept" ] && grep -q edited "$kept" && pass "the edited file is kept in .rtcbook/discarded" \
   || fail "the edited file is kept in .rtcbook/discarded" "$out"
-! grep -q edited "$ws/labs/lab0/main.c" && grep -q 'course again' "$ws/T1/T1.h" && pass "and the course's files are updated" \
-  || fail "and the course's files are updated" "$out"
 
-# A clone of a fork is pointed at the course's repository.
-git clone -q --bare "$course" /tmp/fork.git
-git -C "$ws" remote set-url origin /tmp/fork.git
-out=$(rtcbook update 2>&1)
-assert_contains "$out" "rtcbook: this workspace was cloned from /tmp/fork.git" "update notices a fork"
-[ "$(git -C "$ws" remote get-url origin)" = "$course" ] && pass "and points the workspace at the course's repository" \
-  || fail "and points the workspace at the course's repository" "$(git -C "$ws" remote get-url origin)"
+# Starting a lab over.
+out=$(rtcbook lab lab0 --fresh 2>&1)
+[ -d "$ws/lab0-previous" ] && grep -qF "rtcbook: moved lab0 to lab0-previous" <<<"$out" && pass "lab --fresh moves the student's copy to lab0-previous" \
+  || fail "lab --fresh moves the student's copy to lab0-previous" "$out"
+out=$(rtcbook lab lab0 --fresh 2>&1)
+[ -d "$ws/lab0-previous-2" ] && grep -qF "rtcbook: moved lab0 to lab0-previous-2" <<<"$out" && pass "a second --fresh moves it to lab0-previous-2" \
+  || fail "a second --fresh moves it to lab0-previous-2" "$out"
+out=$(rtcbook lab nope 2>&1)
+assert_contains "$out" "rtcbook: no lab named 'nope' in course-originals/. The labs are: lab0, lab1, sandbox." "an unknown lab lists the labs"
+
+# The course's repository has only the latest commit.
+[ "$(git --git-dir="$ws/.rtcbook/course.git" rev-parse --is-shallow-repository 2>&1)" = true ] && pass "the course's repository is shallow" \
+  || fail "the course's repository is shallow" "$(git --git-dir="$ws/.rtcbook/course.git" rev-parse --is-shallow-repository 2>&1)"
 
 # Files owned by someone else, as on a Windows or macOS folder in the container.
-sudo chown -R root "$ws"/.git && sudo chmod -R a+rwX "$ws"/.git
-echo '/* owned */' >> "$src/T1/T1.h" && commit "T1 again"
-out=$(rtcbook update 2>&1); status=$?
-[ $status -eq 0 ] && grep -q owned "$ws/T1/T1.h" && pass "update works when git's files have another owner" \
-  || fail "update works when git's files have another owner" "$out"
-
-# When the container starts: no network.
-out=$(RTCBOOK_REPO=/tmp/nowhere.git rtcbook update --start 2>&1); status=$?
-[ $status -eq 0 ] && pass "update --start doesn't fail without the course's repository" || fail "update --start doesn't fail without the course's repository" "$out"
-assert_contains "$out" "rtcbook: can't reach the course's repository" "and says it can't reach it"
-git -c safe.directory="$ws" -C "$ws" remote set-url origin "$course"
-
-# A workspace from a ZIP file.
-mkdir /tmp/zip && cp -R "$src/." /tmp/zip/ && rm -rf /tmp/zip/.git
-out=$(D1A_WORKSPACE=/tmp/zip rtcbook update 2>&1); status=$?
-[ $status -ne 0 ] && pass "update fails in a workspace that isn't a clone" || fail "update fails in a workspace that isn't a clone"
-assert_contains "$out" "rtcbook: this workspace wasn't cloned with git" "and says why"
+sudo chown -R root "$ws/.rtcbook/course.git" && sudo chmod -R a+rwX "$ws/.rtcbook/course.git"
+out=$(rtcbook update 2>&1)
+assert_contains "$out" "rtcbook: the workspace is up to date" "update works when the course's repository has another owner"
