@@ -19,7 +19,7 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 ## Names that change at the release
 
 - [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`) and higher than the version on the Marketplace, which never takes a version twice.
+- [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). Version 2.0.3 went to the Marketplace from `main` on 2026-12-13, for the test runs, and the Marketplace never takes a version twice. If the extension changed after that, raise the version (2.0.4) before the tag. If it didn't, the tag's publish job skips 2.0.3.
 
 ## Release
 
@@ -38,7 +38,7 @@ git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
 docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
-3. Publish the extension (needs Rico's OK). The Extension workflow's publish job publishes version 2.0.3 for the tag. Check that the job ran, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux.
+3. Publish the extension (needs Rico's OK). For the tag, the Extension workflow's publish job publishes the version in `extension/package.json`, or skips it if the Marketplace already has it. Check that the job ran, and that the Marketplace page for **RTC Book D1a Link** lists that version for macOS, Windows and Linux.
 4. Push the book and deploy the site (needs Rico's OK). The book's D1a.2 sections have been on rtcbook.org since 2026-12-06 (release `v0.1.44` of `real-time-computing-parody`). Push the book's `D1a.2` branch, merge it, and tag `v*`. Check the three items listed under "Before the release" against what was released.
 5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `lab0` on the board.
 6. Update the "not yet tested" notes at the top of `docs/setup.md` and at the top of A.3 in the book (`chapters/target-system-hardware-setup/d1a-setup.md`) to what step 5 and the runs of the test plans in `test/hardware` tested. Push both (needs Rico's OK); the book's change reaches rtcbook.org with its next `v*` tag.
