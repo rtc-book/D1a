@@ -1,8 +1,8 @@
 # rtcbook restore: the student's own repository, brought back into a new
 # workspace. A bare repository in /tmp stands in for the course's on GitHub
-# (RTCBOOK_REPO), another for the student's, and folders in /workspaces/w for
-# the student's workspaces, where the image's git settings leave out the
-# course's files.
+# (RTCBOOK_REPO), another for the student's, and folders /workspaces/NAME for
+# the student's workspaces, where the image's git settings leave the course's
+# files out of the student's repository.
 . /test/lib.sh
 
 src=/tmp/src course=/tmp/course.git mine=/tmp/student.git
@@ -29,13 +29,14 @@ export RTCBOOK_REPO=$course RTCBOOK_BRANCH=main
 
 # start DIR: a new workspace in DIR, after its container's first start.
 start() {
+  sudo mkdir -p "$1" && sudo chown student "$1"
   mkdir -p "$1/.devcontainer"
   printf '{"bootstrap":1}\n' > "$1/.devcontainer/devcontainer.json"
   D1A_WORKSPACE=$1 rtcbook update --start >/dev/null 2>&1
 }
 
 # The student's repository: their lab0, edited, and a program of their own.
-ws=/workspaces/w/ws
+ws=/workspaces/ws1
 start "$ws"
 echo '/* mine */' >> "$ws/lab0/main.c"
 mkdir "$ws/my-robot" && printf 'int main(void) { return 0; }\n' > "$ws/my-robot/main.c"
@@ -46,7 +47,7 @@ files=$(git -C "$ws" ls-files | cut -d/ -f1 | sort -u | paste -sd' ' -)
   || fail "the student's repository has only their own folders" "$files"
 
 # A second workspace, freshly started.
-ws2=/workspaces/w/ws2
+ws2=/workspaces/ws2
 start "$ws2"
 out=$(D1A_WORKSPACE=$ws2 rtcbook restore "$mine" 2>&1)
 assert_contains "$out" "rtcbook: restored your work from /tmp/student.git" "restore says it restored the student's work"
@@ -68,7 +69,7 @@ out=$(D1A_WORKSPACE=$ws2 rtcbook restore "$mine" 2>&1); status=$?
 # A third workspace, started after the course added lab1. Its lab0 was edited.
 mkdir -p "$src/course-originals/lab1" && cp "$src/course-originals/lab0/"* "$src/course-originals/lab1/"
 commit "lab1"
-ws3=/workspaces/w/ws3
+ws3=/workspaces/ws3
 start "$ws3"
 echo '/* edited here */' >> "$ws3/lab0/main.c"
 out=$(D1A_WORKSPACE=$ws3 rtcbook restore "$mine" 2>&1); status=$?

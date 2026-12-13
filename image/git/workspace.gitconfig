@@ -1,4 +1,4 @@
-# Git settings for repositories in /workspaces/, the workspace folders.
-# /etc/gitconfig includes this file for them.
+# Git settings for a workspace's own repository, /workspaces/NAME/.git.
+# /etc/gitconfig includes this file for it.
 [core]
 	excludesFile = /opt/d1a/git/workspace-excludes

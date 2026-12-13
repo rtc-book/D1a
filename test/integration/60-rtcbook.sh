@@ -1,7 +1,7 @@
 # rtcbook: the course's repository inside the workspace, in .rtcbook/course.git,
 # updates from it, and the student's own copies of the course's programs. A
 # bare repository in /tmp stands in for the course's on GitHub (RTCBOOK_REPO),
-# and folders in /tmp for students' workspaces.
+# and folders in /tmp for students' workspaces, with one in /workspaces.
 . /test/lib.sh
 
 src=/tmp/src course=/tmp/course.git ws=/tmp/ws
@@ -176,3 +176,19 @@ assert_contains "$out" "rtcbook: no lab named 'nope' in course-originals/. The l
 sudo chown -R root "$ws/.rtcbook/course.git" && sudo chmod -R a+rwX "$ws/.rtcbook/course.git"
 out=$(rtcbook update 2>&1)
 assert_contains "$out" "rtcbook: the workspace is up to date" "update works when the course's repository has another owner"
+
+# A workspace in /workspaces/, where the image's git settings apply to the
+# student's own repository: a file of the student's where the course's next
+# commit adds one stops the update, and is left as it was.
+vs=/workspaces/vs
+sudo mkdir -p "$vs" && sudo chown student "$vs"
+D1A_WORKSPACE=$vs rtcbook update >/dev/null 2>&1
+mkdir -p "$vs/.vscode" && echo mine > "$vs/.vscode/launch.json"
+mkdir -p "$src/.vscode" && echo course > "$src/.vscode/launch.json"
+commit "launch.json"
+out=$(D1A_WORKSPACE=$vs rtcbook update 2>&1); status=$?
+[ $status -eq 1 ] && grep -qF "rtcbook: the course's changes can't be added to the workspace. Ask your instructor." <<<"$out" \
+  && pass "in /workspaces/, an update that would replace a file of the student's stops, and exits 1" \
+  || fail "in /workspaces/, an update that would replace a file of the student's stops, and exits 1" "exit $status: $out"
+[ "$(cat "$vs/.vscode/launch.json")" = mine ] && pass "and leaves the student's file as it was" \
+  || fail "and leaves the student's file as it was" "$(cat "$vs/.vscode/launch.json")"

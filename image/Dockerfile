@@ -75,6 +75,10 @@ RUN useradd -m -s /bin/bash -u 1000 student \
  && install -d -o 1000 -g 1000 /home/student/.config /home/student/.config/gh /home/student/.config/git \
  && touch /home/student/.config/git/config \
  && chown 1000:1000 /home/student/.config/git/config
-# Repositories in the workspace folders leave out the course's files (git/).
-RUN printf '[includeIf "gitdir:/workspaces/"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n' >> /etc/gitconfig
+# A workspace's own repository, /workspaces/NAME/.git, leaves out the course's
+# files (git/). The pattern's * doesn't match a /, so this leaves out the
+# course's repository, .rtcbook/course.git, which must see the student's files
+# so that an update doesn't replace them, and repositories in the student's
+# folders.
+RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n' >> /etc/gitconfig
 USER student

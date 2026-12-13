@@ -37,5 +37,7 @@ check "gh is installed"             gh --version
 check "the student's config folder is theirs" bash -c '[ "$(stat -c %U /home/student/.config/gh)" = student ]'
 check "a workspace repository ignores the course's folders" untracked /workspaces/t '?? lab0/ '
 check "a repository elsewhere doesn't" untracked /tmp/t '?? C_Support/ ?? course-originals/ ?? lab0/ '
+check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
+check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
 exit $failed
 CHECKS
