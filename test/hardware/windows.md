@@ -67,8 +67,8 @@ On a computer with NI's software for the myRIO, do these instead of steps 16 to 
 ## The course's files
 
 27. Open `course-originals/lab0/main.c` in the editor and try to type in it. Expected: the editor is read-only and says so. Do the same in `T1` and `C_Support`. Then edit `lab0/main.c`. Expected: the edit is kept.
-28. In a terminal in VS Code (in the container), run `git config --show-origin core.excludesFile` and write down the whole output. Expected: `file:/opt/d1a/git/workspace.gitconfig core.excludesFile=/opt/d1a/git/workspace-excludes` (the image's setting). If another file is listed (such as a `.gitconfig` in the home folder that Dev Containers copied in from the host), note which one and its value.
-29. Follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)) in that terminal: run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/` or `.devcontainer/`.
+28. Follow the book's Git appendix ([rtcbook.org/qa](https://rtcbook.org/qa), [rtcbook.org/5i](https://rtcbook.org/5i)) in that terminal: run `git init`, `git add -A`, and `git status`. Expected: the files to be committed are in the student's folders (`lab0`, and any others they have) and not in `course-originals/`, `C_Support/`, `T1/`, `.vscode/` or `.devcontainer/`.
+29. In the same terminal, run `git config --show-origin core.excludesFile` and write down the whole output. Expected: one line, `file:/opt/d1a/git/workspace.gitconfig`, a tab, then `/opt/d1a/git/workspace-excludes`. If another line is printed (for example from `.gitconfig` in the home folder, which Dev Containers copies in from the computer), record it. The last line printed is the one in effect; a different file or value there means the course's folders aren't ignored.
 30. Open VS Code's Source Control view. Expected: it lists the same files, and shows no "dubious ownership" message. Run `git commit -m "First commit"` in the terminal. Expected: it commits (if Git asks who you are, set `user.name` and `user.email` with `git config --global`, and note that it asked).
 31. Run `gh auth login` and follow its prompts (GitHub.com, HTTPS, log in with a web browser). Expected: `gh auth status` shows you logged in.
 32. Run `gh repo create workspace --private --source . --push` (a scratch repository; delete it at the end). Expected: the repository is created and the commit is pushed. Note its URL.
@@ -90,9 +90,15 @@ Not tested in this plan unless the course has changed since the workspace was ma
 
 ## Removing the setup
 
-38. Follow the "Removing the setup" section of `docs/setup.md` for this computer, delete the scratch repository (`gh repo delete workspace --yes`, or on github.com), and delete the second workspace folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+38. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the "Removing the setup" section of `docs/setup.md` for this computer, and delete the second workspace folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
 
 Note any security or firewall prompt, the text of any error, and how long the first image download took.
+
+If the status bar shows `D1a: link failed`, copy the link's log and the output of this PowerShell command, which lists the UDP ports Windows reserves (the link uses 3922):
+
+```
+netsh int ipv4 show excludedportrange protocol=udp
+```
 
 ## Runs
 
