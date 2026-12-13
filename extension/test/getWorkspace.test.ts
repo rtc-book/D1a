@@ -312,7 +312,7 @@ test('folderState calls a file or an unreadable path other, not absent or an err
   }
 });
 
-test('folderDialogOptions starts the folder dialog at the home folder, as a file: URI', () => {
+test('folderDialogOptions makes the start folder from the home folder, with the URI maker it is given', () => {
   const made: string[] = [];
   const fileUri = (p: string) => (made.push(p), { scheme: 'file', fsPath: p });
   const options = folderDialogOptions('/Users/ana', fileUri);

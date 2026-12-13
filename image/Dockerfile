@@ -78,7 +78,7 @@ RUN useradd -m -s /bin/bash -u 1000 student \
  && touch /home/student/.config/git/config \
  && chown 1000:1000 /home/student/.config/git/config
 # A workspace's own repository, /workspaces/NAME/.git, leaves out the course's
-# files, and keeps an https address on GitHub https (git/). The pattern's *
+# files, and keeps a GitHub https address as https (git/). The pattern's *
 # doesn't match a /, so this leaves out the course's repository,
 # .rtcbook/course.git, which must see the student's files so that an update
 # doesn't replace them, and repositories in the student's folders. A new
