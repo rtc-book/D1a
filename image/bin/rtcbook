@@ -57,8 +57,13 @@ records=$root/.rtcbook
 
 # git in the course's repository. The workspace's files may belong to another
 # user, as a Windows or macOS folder does in the container: git then refuses to
-# work in them unless they're marked safe.
-cg() { git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" "$@"; }
+# work in them unless they're marked safe. GIT_CONFIG_GLOBAL=/dev/null: the
+# course's git operations ignore the student's ~/.gitconfig, which Dev
+# Containers copies in from the computer. Its insteadOf rewrite of the course's
+# URL to SSH (there's no key here), a required LFS filter that isn't installed,
+# a credential helper at the computer's path, core.autocrlf or core.excludesFile
+# would break them or change the course's files. /etc/gitconfig still applies.
+cg() { GIT_CONFIG_GLOBAL=/dev/null git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" "$@"; }
 
 # git in the workspace's own .git.
 dotgit() { git -c safe.directory='*' --git-dir="$root/.git" --work-tree="$root" "$@"; }

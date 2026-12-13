@@ -233,6 +233,9 @@ unset GIT_CONFIG_GLOBAL
 gc=$HOME/.gitconfig gc_saved=/tmp/gitconfig.saved
 [ -f "$gc" ] && cp "$gc" "$gc_saved"
 printf '[url "file:///nonexistent/"]\n\tinsteadOf = %s\n[filter "lfs"]\n\trequired = true\n\tprocess = /nonexistent/git-lfs filter-process\n\tclean = /nonexistent/git-lfs clean -- %%f\n\tsmudge = /nonexistent/git-lfs smudge -- %%f\n' "$course" > "$gc"
+# Also a Git for Windows setting, and an excludesFile naming something the course adds.
+printf '[core]\n\tautocrlf = true\n\texcludesFile = /tmp/host-excludes2\n' >> "$gc"
+echo 'host-ignored.txt' > /tmp/host-excludes2
 hc=/tmp/hostcfg
 mkdir -p "$hc/.rtcbook"
 printf 'repository=%s\nbranch=main\n' "$course" > "$hc/.rtcbook/source"
@@ -246,5 +249,16 @@ GIT_CONFIG_GLOBAL=/dev/null commit "T1, for the host config"
 out=$(D1A_WORKSPACE=$hc rtcbook update 2>&1)
 assert_contains "$out" "rtcbook: updated the workspace with the course's changes" "a later update gets the course's changes"
 grep -q 'host config' "$hc/T1/T1.h" && pass "and the file is the course's newer one" || fail "and the file is the course's newer one" "$out"
+! grep -q $'\r' "$hc/course-originals/lab0/main.c" "$hc/lab0/main.c" "$hc/T1/T1.h" \
+  && pass "a host core.autocrlf doesn't put CRLF in the course's files or the student's copies" \
+  || fail "a host core.autocrlf doesn't put CRLF in the course's files or the student's copies" "$(od -c "$hc/lab0/main.c" | head -3)"
+# A host core.excludesFile doesn't make the course's repository ignore a student's file where the course adds one.
+echo mine > "$hc/host-ignored.txt"
+echo course > "$src/host-ignored.txt"
+GIT_CONFIG_GLOBAL=/dev/null commit "host-ignored.txt"
+out=$(D1A_WORKSPACE=$hc rtcbook update 2>&1); status=$?
+[ $status -eq 1 ] && [ "$(cat "$hc/host-ignored.txt")" = mine ] \
+  && pass "a host core.excludesFile doesn't let an update overwrite a student's file" \
+  || fail "a host core.excludesFile doesn't let an update overwrite a student's file" "exit $status: $out"
 rm -f "$gc"
 if [ -f "$gc_saved" ]; then mv "$gc_saved" "$gc"; fi
