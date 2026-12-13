@@ -59,9 +59,17 @@ export function imageOf(devcontainerJson: string): string | undefined {
 export type FolderState = 'absent' | 'empty' | 'workspace' | 'other';
 
 export function folderState(dir: string): FolderState {
-  if (!fs.existsSync(dir)) return 'absent';
-  if (fs.existsSync(path.join(dir, '.devcontainer', 'devcontainer.json'))) return 'workspace';
-  return fs.readdirSync(dir).length === 0 ? 'empty' : 'other';
+  try {
+    if (!fs.statSync(dir).isDirectory()) return 'other';
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'other';
+  }
+  try {
+    if (fs.existsSync(path.join(dir, '.devcontainer', 'devcontainer.json'))) return 'workspace';
+    return fs.readdirSync(dir).length === 0 ? 'empty' : 'other';
+  } catch {
+    return 'other';
+  }
 }
 
 export interface FolderContext {

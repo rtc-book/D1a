@@ -152,3 +152,25 @@ test('dockerExecutable picks the first known location that exists', () => {
   assert.equal(dockerExecutable('darwin', '/Users/ana', (p) => p === '/opt/homebrew/bin/docker'), '/opt/homebrew/bin/docker');
   assert.equal(dockerExecutable('darwin', '/Users/ana', () => false), 'docker');
 });
+
+test('folderState calls a file or an unreadable path other, not absent or an error', (t) => {
+  const root = tmp();
+  const locked = path.join(root, 'locked');
+  try {
+    const file = path.join(root, 'file.txt');
+    fs.writeFileSync(file, 'x');
+    assert.equal(folderState(file), 'other');
+    if (process.platform === 'win32' || (process.getuid && process.getuid() === 0)) {
+      t.diagnostic('permissions do not apply here; skipping the mode 000 cases');
+      return;
+    }
+    fs.mkdirSync(path.join(locked, 'inner'), { recursive: true });
+    fs.chmodSync(locked, 0o000);
+    assert.equal(folderState(locked), 'other');
+    assert.equal(folderState(path.join(locked, 'inner')), 'other');
+    assert.equal(folderState(path.join(locked, 'nope')), 'other');
+  } finally {
+    try { fs.chmodSync(locked, 0o700); } catch { /* not created */ }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
