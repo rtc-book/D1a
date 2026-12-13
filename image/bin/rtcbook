@@ -201,7 +201,8 @@ update() {
   # .rtcbook/source names the repository, and may have changed since the last update.
   [ "$(cg remote get-url origin 2>/dev/null)" = "$url" ] || cg remote set-url origin "$url" 2>/dev/null || cg remote add origin "$url"
   [ $first = 1 ] && say "getting the course's files from $url"
-  GIT_TERMINAL_PROMPT=0 timeout 60 git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" \
+  # Not cg, which timeout can't run; the same, and ignoring ~/.gitconfig likewise.
+  GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 timeout 60 git -c safe.directory='*' --git-dir="$root/.rtcbook/course.git" --work-tree="$root" \
     fetch -q --depth 1 origin "$branch" 2>/dev/null ||
     stop "can't reach the course's repository, $url. Check the internet connection, then run: rtcbook update"
   kept=$records/discarded/$(date +%Y-%m-%d-%H%M%S)

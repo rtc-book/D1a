@@ -224,3 +224,27 @@ out=$(D1A_WORKSPACE=$hw rtcbook update --start 2>&1); status=$?
   && pass "a start that can't write .git/info/exclude goes on, and says nothing of it" \
   || fail "a start that can't write .git/info/exclude goes on, and says nothing of it" "exit $status: $out"
 unset GIT_CONFIG_GLOBAL
+
+# A ~/.gitconfig that Dev Containers copies in from the computer, which would
+# break the course's git operations: insteadOf rewrites the course's URL to
+# somewhere unreachable (as the computer's rewrite of https://github.com/ to
+# SSH does in the container, with no key), and the LFS filter is required but
+# isn't there. A first start and a later update still get the course's files.
+gc=$HOME/.gitconfig gc_saved=/tmp/gitconfig.saved
+[ -f "$gc" ] && cp "$gc" "$gc_saved"
+printf '[url "file:///nonexistent/"]\n\tinsteadOf = %s\n[filter "lfs"]\n\trequired = true\n\tprocess = /nonexistent/git-lfs filter-process\n\tclean = /nonexistent/git-lfs clean -- %%f\n\tsmudge = /nonexistent/git-lfs smudge -- %%f\n' "$course" > "$gc"
+hc=/tmp/hostcfg
+mkdir -p "$hc/.rtcbook"
+printf 'repository=%s\nbranch=main\n' "$course" > "$hc/.rtcbook/source"
+out=$(D1A_WORKSPACE=$hc rtcbook update --start 2>&1)
+assert_contains "$out" "rtcbook: getting the course's files from $course" "with a host ~/.gitconfig that rewrites the course's URL, a first start gets the course's files"
+assert_contains "$out" "rtcbook: copied course-originals/lab0 to lab0, your own copy to work in" "and copies the course's programs"
+assert_not_contains "$out" "can't reach" "and doesn't say the course's repository can't be reached"
+assert_file "$hc/T1/T1.h" "the course's files are in the workspace"
+echo '/* host config */' >> "$src/T1/T1.h"
+GIT_CONFIG_GLOBAL=/dev/null commit "T1, for the host config"
+out=$(D1A_WORKSPACE=$hc rtcbook update 2>&1)
+assert_contains "$out" "rtcbook: updated the workspace with the course's changes" "a later update gets the course's changes"
+grep -q 'host config' "$hc/T1/T1.h" && pass "and the file is the course's newer one" || fail "and the file is the course's newer one" "$out"
+rm -f "$gc"
+if [ -f "$gc_saved" ]; then mv "$gc_saved" "$gc"; fi
