@@ -116,12 +116,35 @@ export function folderProblem(dir: string, ctx: FolderContext): string | undefin
   return undefined;
 }
 
-/** Writes the folder the container opens: the course's devcontainer.json, and where `rtcbook` gets the rest. */
+/**
+ * Writes the folder the container opens: .rtcbook/source, where `rtcbook` gets
+ * the rest, then the course's devcontainer.json, last because it makes the
+ * folder a workspace (folderState). Call it on an absent or empty folder. If a
+ * step fails, it removes the folders it made, so the folder is absent or empty
+ * again, and throws the error.
+ */
 export function writeBootstrap(dir: string, devcontainerJson: string, repository: string, branch: string): void {
-  fs.mkdirSync(path.join(dir, '.devcontainer'), { recursive: true });
-  fs.mkdirSync(path.join(dir, '.rtcbook'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.devcontainer', 'devcontainer.json'), devcontainerJson);
-  fs.writeFileSync(path.join(dir, '.rtcbook', 'source'), `repository=${repository}\nbranch=${branch}\n`);
+  const made: string[] = [];
+  const mkdir = (d: string) => {
+    const first = fs.mkdirSync(d, { recursive: true });
+    if (first) made.push(first);
+  };
+  try {
+    mkdir(dir);
+    mkdir(path.join(dir, '.rtcbook'));
+    fs.writeFileSync(path.join(dir, '.rtcbook', 'source'), `repository=${repository}\nbranch=${branch}\n`);
+    mkdir(path.join(dir, '.devcontainer'));
+    fs.writeFileSync(path.join(dir, '.devcontainer', 'devcontainer.json'), devcontainerJson);
+  } catch (e) {
+    for (const d of made.reverse()) {
+      try {
+        fs.rmSync(d, { recursive: true, force: true });
+      } catch {
+        // The error to report is the write's.
+      }
+    }
+    throw e;
+  }
 }
 
 /** Runs a command; code is -1 when it can't be started. */

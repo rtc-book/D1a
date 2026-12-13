@@ -425,7 +425,8 @@ async function writeWorkspace(
     writeBootstrap(dir, json, repository, branch);
   } catch (e) {
     log(`get the workspace: can't write ${dir}: ${(e as Error).message}`);
-    void vscode.window.showErrorMessage(`Can't write the workspace in ${dir}: ${(e as Error).message}`, 'Show Log').then(showLog);
+    void vscode.window.showErrorMessage(
+      `Can't write to ${dir}. Check that you can save files there, or choose another folder, and try again.`, 'Show Log').then(showLog);
     return false;
   }
   log(`get the workspace: wrote ${path.join(dir, '.devcontainer', 'devcontainer.json')} and ${path.join(dir, '.rtcbook', 'source')}`);

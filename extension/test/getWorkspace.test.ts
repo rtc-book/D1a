@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -90,6 +90,82 @@ test('writeBootstrap works in a folder with spaces and an accent', () => {
       'repository=https://github.com/rtc-book/T1D1-workspace.git\nbranch=main\n',
     );
     assert.equal(folderState(dir), 'workspace');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const REPO = 'https://github.com/rtc-book/T1D1-workspace.git';
+
+/** Makes fs.writeFileSync fail, as a full disk would, for a file of this name, and records every write. */
+function failWrites(name: string | undefined, writes: string[] = []) {
+  const write = fs.writeFileSync;
+  return mock.method(fs, 'writeFileSync', (file: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView, options?: fs.WriteFileOptions) => {
+    writes.push(String(file));
+    if (name !== undefined && path.basename(String(file)) === name) {
+      throw Object.assign(new Error(`ENOSPC: no space left on device, open '${String(file)}'`), { code: 'ENOSPC' });
+    }
+    return write(file, data, options);
+  });
+}
+
+test('writeBootstrap writes source before devcontainer.json, and a failed write removes only what it made', () => {
+  const root = tmp();
+  const dir = path.join(root, 'ws');
+  // The test's own: a folder where devcontainer.json goes, so writing it fails (EISDIR).
+  fs.mkdirSync(path.join(dir, '.devcontainer', 'devcontainer.json'), { recursive: true });
+  const writes: string[] = [];
+  const spy = failWrites(undefined, writes);
+  try {
+    assert.throws(() => writeBootstrap(dir, '{}', REPO, 'lab1'), { code: 'EISDIR' });
+    assert.deepEqual(writes.map((w) => path.relative(dir, w)), [
+      path.join('.rtcbook', 'source'),
+      path.join('.devcontainer', 'devcontainer.json'),
+    ]);
+    // .rtcbook, which this write made, is gone; the test's folder stays.
+    assert.deepEqual(fs.readdirSync(dir), ['.devcontainer']);
+    assert.deepEqual(fs.readdirSync(path.join(dir, '.devcontainer')), ['devcontainer.json']);
+    assert.ok(fs.statSync(path.join(dir, '.devcontainer', 'devcontainer.json')).isDirectory());
+  } finally {
+    spy.mock.restore();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a failed writeBootstrap into an absent folder removes the folders it made', () => {
+  const root = tmp();
+  const dir = path.join(root, 'rtc', 'T1D1-workspace');
+  try {
+    for (const name of ['source', 'devcontainer.json']) {
+      const spy = failWrites(name);
+      try {
+        assert.throws(() => writeBootstrap(dir, '{}', REPO, 'main'), { code: 'ENOSPC' }, name);
+      } finally {
+        spy.mock.restore();
+      }
+      assert.deepEqual(fs.readdirSync(root), [], name);
+      assert.equal(folderState(dir), 'absent', name);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a failed writeBootstrap into an empty folder leaves it empty', () => {
+  const root = tmp();
+  const dir = path.join(root, 'T1D1-workspace');
+  fs.mkdirSync(dir);
+  try {
+    for (const name of ['source', 'devcontainer.json']) {
+      const spy = failWrites(name);
+      try {
+        assert.throws(() => writeBootstrap(dir, '{}', REPO, 'main'), { code: 'ENOSPC' }, name);
+      } finally {
+        spy.mock.restore();
+      }
+      assert.deepEqual(fs.readdirSync(dir), [], name);
+      assert.equal(folderState(dir), 'empty', name);
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
