@@ -115,6 +115,20 @@ out=$(D1A_WORKSPACE=$ws5 rtcbook restore "$mine" 2>&1); status=$?
 [ $status -eq 1 ] && grep -qF "rtcbook: this workspace already has a Git repository of its own" <<<"$out" && [ -d "$ws5/.git" ] \
   && pass "a .git with a commit on a branch stops restore, and stays" \
   || fail "a .git with a commit on a branch stops restore, and stays" "exit $status: $out"
+# A .git with a commit whose branch ref is broken, emptied or filled with NULs,
+# and the URL as its origin: git skips the ref with a warning, but the commit
+# is there, so it's the student's.
+for broken in empty nul; do
+  rm -rf "$ws5/.git" && git init -q -b main "$ws5" && git -C "$ws5" remote add origin "$mine"
+  git -C "$ws5" -c user.name=me -c user.email=m@m commit -q --allow-empty -m mine
+  commit=$(git -C "$ws5" rev-parse HEAD)
+  if [ $broken = empty ]; then : > "$ws5/.git/refs/heads/main"; else head -c 40 /dev/zero > "$ws5/.git/refs/heads/main"; fi
+  out=$(D1A_WORKSPACE=$ws5 rtcbook restore "$mine" 2>&1); status=$?
+  [ $status -eq 1 ] && grep -qF "rtcbook: this workspace already has a Git repository of its own" <<<"$out" \
+    && git -C "$ws5" cat-file -e "$commit" 2>/dev/null \
+    && pass "a .git whose branch ref is broken ($broken) stops restore, and stays with its commit" \
+    || fail "a .git whose branch ref is broken ($broken) stops restore, and stays with its commit" "exit $status: $out"
+done
 
 # The student's repository with a file of the course's, such as the README.md
 # GitHub adds when asked: restore stops before it changes anything.

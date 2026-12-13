@@ -258,8 +258,9 @@ restore() {
   [ -n "$url" ] || die "say which repository to restore from, such as: rtcbook restore https://github.com/YOUR-NAME/YOUR-REPOSITORY"
   if [ -e "$root/.git" ]; then
     origin=$(dotgit config --get remote.origin.url 2>/dev/null)
+    # for-each-ref skips a broken ref with a warning; the warning counts as a ref.
     dotgit rev-parse -q --git-dir >/dev/null 2>&1 && ! dotgit rev-parse -q --verify HEAD >/dev/null 2>&1 &&
-      [ -z "$(dotgit for-each-ref --count=1 refs/heads refs/tags refs/stash 2>/dev/null)" ] &&
+      [ -z "$(dotgit for-each-ref --count=1 refs/heads refs/tags refs/stash 2>&1)" ] &&
       { [ -z "$origin" ] || same_repo "$origin" "$url"; } ||
       die "this workspace already has a Git repository of its own, so there's nothing to restore into."
     rm -rf "${root:?}/.git"
