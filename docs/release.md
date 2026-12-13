@@ -19,14 +19,13 @@ Steps for the instructor, in order. Commands run in a terminal on a computer wit
 ## Names that change at the release
 
 - [ ] In T1D1-workspace's `.devcontainer/devcontainer.json`, change the image from `ghcr.io/rtc-book/d1a:edge` to `ghcr.io/rtc-book/d1a:2`.
-- [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). Version 2.0.4 went to the Marketplace from `main` on 2026-12-13, for the test runs, and the Marketplace never takes a version twice. If the extension changed after that, raise the version (2.0.5) before the tag. If it didn't, the tag's publish job skips 2.0.4.
+- [ ] In `extension/package.json`, the version is `2.0.x` (the publish job requires it for the tag `D1a.2.0`). Version 2.0.4 went to the Marketplace from `main` on 2026-12-13, for the test runs, and the Marketplace never takes a version twice. `main` now has version 2.0.5 (Get the Workspace accepts a folder that holds only `.DS_Store`, `Thumbs.db` or `desktop.ini`), and the tag's publish job publishes it. If the extension changes again before the tag, raise the version again.
 
 ## Release
 
 Steps 1 to 4, 6 and 7 push, publish or deploy, so each needs Rico's OK first.
 
-1. Point the workspace at the release image. Make the changes listed under "Names that change at the release": in the workspace, `.devcontainer/devcontainer.json` names `ghcr.io/rtc-book/d1a:2`. Run the workspace check (`test/workspace-check.sh`) on it, then push the workspace's `main` branch (needs Rico's OK).
-2. Tag `main` in this repository (needs Rico's OK). The tag starts the image and extension workflows and publishes the image tags `2.0` and `2`:
+1. Tag `main` in this repository (needs Rico's OK). The tag starts the image and extension workflows and publishes the image tags `2.0` and `2`:
 
 ```
 git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
@@ -38,8 +37,9 @@ git tag -a D1a.2.0 -m "D1a.2.0" && git push origin D1a.2.0
 docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 ```
 
+2. Point the workspace at the release image, after step 1 has published it, so that Get the Workspace never names an image that doesn't exist yet. Make the changes listed under "Names that change at the release": in the workspace, `.devcontainer/devcontainer.json` names `ghcr.io/rtc-book/d1a:2`. Run the workspace check (`test/workspace-check.sh`) on it, then push the workspace's `main` branch (needs Rico's OK).
 3. Publish the extension (needs Rico's OK). For the tag, the Extension workflow's publish job publishes the version in `extension/package.json`, or skips it if the Marketplace already has it. Check that the job ran, and that the Marketplace page for **RTC Book D1a Link** lists that version for macOS, Windows and Linux.
-4. Push the book and deploy the site (needs Rico's OK). The book's D1a.2 sections have been on rtcbook.org since 2026-12-06 (release `v0.1.44` of `real-time-computing-parody`). Push the book's `D1a.2` branch, merge it, and tag `v*`. Check the three items listed under "Before the release" against what was released.
+4. Push the book and deploy the site (needs Rico's OK). Done on 2026-12-13: release `v0.1.50` of `real-time-computing-parody` is on rtcbook.org. Check the three items listed under "Before the release" against what was released.
 5. Open the workspace on a computer that has never used it, following the setup for its operating system in `docs/setup.md`, and run `lab0` on the board.
 6. Update the "not yet tested" notes at the top of `docs/setup.md` and at the top of A.3 in the book (`chapters/target-system-hardware-setup/d1a-setup.md`) to what step 5 and the runs of the test plans in `test/hardware` tested. Push both (needs Rico's OK); the book's change reaches rtcbook.org with its next `v*` tag.
 7. When the site is live, shrink `docs/setup.md` to a short page that points to `https://rtcbook.org/d1a-setup`, plus maintainers' notes: tests, release, and the Windows and macOS test plans. Update the extension's README and the workspace's README links. Commit with `[skip ci]` and push (needs Rico's OK).
