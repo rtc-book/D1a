@@ -5,7 +5,7 @@ D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a
 Set up your computer once, following the section for Windows, macOS or Linux. After that, follow [Each time you work](#5-each-time-you-work).
 
 > [!IMPORTANT]
-> These steps are tested on Windows and on macOS on Apple Silicon, except **RTC Book: Get the Workspace**, **myRIO: check the board** and **RTC Book: get my work from GitHub**, which are not yet tested. Nothing is yet tested on macOS on Intel or on Linux.
+> These steps are tested on Windows and on macOS on Apple Silicon, except **RTC Book: Get the Workspace**, **myRIO: check the board**, **RTC Book: get my work from GitHub** and, on Windows, step 2 of [Removing the setup](#10-removing-the-setup), which are not yet tested. Nothing is yet tested on macOS on Intel or on Linux.
 
 1. [What you need](#1-what-you-need)
 2. [Set up a Windows computer (once)](#2-set-up-a-windows-computer-once)
@@ -96,7 +96,7 @@ echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="3923", TAG+="uaccess"' | sudo tee /etc/
 Some lab computers delete your files when you sign out. On one of those, keep your work in your repository on GitHub. Make the repository once, as the book's [Git appendix](https://rtcbook.org/qa) describes. The lab computer needs Docker Desktop, VS Code and the RTC Book D1a Link extension. Each time you work there:
 
 1. Start Docker Desktop and open VS Code. Run **RTC Book: Get the Workspace** from the Command Palette and click **Put it in …**. If the computer didn't keep the development container, getting it again takes a few minutes.
-2. When the workspace is open in its container, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type your repository's URL, such as `https://github.com/you/workspace`. If the repository is private, log in to GitHub as the terminal says. The terminal shows `rtcbook: restored your work from …`.
+2. When the workspace is open in its container, run **Terminal** > **Run Task** > **RTC Book: get my work from GitHub**, and type your repository's URL, such as `https://github.com/you/workspace`. Log in to GitHub as the terminal says. The terminal shows `rtcbook: restored your work from …`.
 3. Connect the myRIO and work as in [Each time you work](#5-each-time-you-work).
 4. When you finish, commit your work and push it to GitHub. Then close VS Code.
 
@@ -219,13 +219,13 @@ These are the messages **RTC Book: Get the Workspace** shows.
 
 | Message | What to do |
 |---|---|
-| `rtcbook: can't reach the course's repository, …` | Check the internet connection, then run **Terminal** > **Run Task** > **RTC Book: update the workspace**. |
+| `rtcbook: can't reach the course's repository, …` | Check the internet connection. Then choose **Terminal** > **New Terminal** and run `rtcbook update`. Once the workspace has the course's files, **Terminal** > **Run Task** > **RTC Book: update the workspace** does the same. |
 | `rtcbook: the course has changed course-originals/… since it was copied to …` | Your copy is unchanged. To start over from the course's version, see [Your lab folders and updates](#6-your-lab-folders-and-updates). |
 | `rtcbook: these are the course's files, which an update replaces, and they were edited:` | Copy what you want to keep from the files it lists into your own folders, such as `lab3` for `course-originals/lab3`. Then run `rtcbook update --discard` in a terminal in VS Code. It puts back the course's files and keeps your edited copies in the folder `.rtcbook/discarded`. |
 | `rtcbook: put back the course's version of the edited files. Your edited copies are in …` | Nothing. Copy what you want to keep from the folder it names into your own folders. |
 | `rtcbook: some of the course's files here were different from the course's, so they were replaced. The ones that were here are in .rtcbook/discarded/` | Nothing. If you had changed any of those files, copy what you want to keep from `.rtcbook/discarded` into your own folders. |
-| `rtcbook: can't keep a copy of … in .rtcbook/discarded/, so nothing was replaced.` | Check that the computer's disk has free space, then run **Terminal** > **Run Task** > **RTC Book: update the workspace**. |
-| `rtcbook: can't make the folder .rtcbook` or `rtcbook: can't make the course's repository, .rtcbook/course.git` | Check that the computer's disk has free space and that you can save files in the workspace folder. Then run **RTC Book: update the workspace**. |
+| `rtcbook: can't keep a copy of … in .rtcbook/discarded/, so nothing was replaced.` | Check that the computer's disk has free space. Then choose **Terminal** > **New Terminal** and run `rtcbook update`. |
+| `rtcbook: can't make the folder .rtcbook` or `rtcbook: can't make the course's repository, .rtcbook/course.git` | Check that the computer's disk has free space and that you can save files in the workspace folder. Then choose **Terminal** > **New Terminal** and run `rtcbook update`. |
 | `rtcbook: can't move … to …. Close any program using it and try again.` | Close any program that has a file in the workspace open, then try again. |
 | `rtcbook: no lab named '…' in course-originals/. The labs are: …` | Run **RTC Book: start a lab over** again and type one of the names it lists. |
 | `rtcbook: the course's changes can't be added to the workspace. Ask your instructor.` or `rtcbook: the course's files can't be put in the workspace. Ask your instructor.` | Ask your instructor, and show them the message. |
