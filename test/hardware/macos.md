@@ -87,3 +87,13 @@ Not tested in this plan unless the course has changed since the workspace was ma
 Note any security or firewall prompt, the text of any error, and how long the first image download took.
 
 ## Runs
+
+2026-12-13, a MacBook with macOS 26.5 and an Apple M5 Pro, release D1a.2.0 (extension 2.0.5), then D1a.2.1 (extension 2.1.0) from step 31:
+
+- Step 5: the setup page didn't open after the install from the Marketplace. It opened from VS Code's Welcome page. Extension 2.1.0 opens it after the install.
+- Step 10: the corner's text was **Dev Container: D1a myRIO @ desktop-linux**. Dev Containers adds the Docker context's name. The guide now says the text starts with **Dev Container: D1a myRIO**.
+- Step 20: the link log showed `board disconnected: transferIn error: Unknown(3758097133)` when the cable was unplugged, then `connected to SMU1` and the DHCP lines 15 seconds later.
+- Step 26: `gh auth login` didn't ask whether to authenticate Git, because the `~/.gitconfig` that Dev Containers copied in already names gh as Git's credential helper. The book now says to enter `Y` if it asks.
+- Step 27: `gh repo create` made the repository, and the push failed with `git@github.com: Permission denied (publickey)`. The copied `~/.gitconfig` rewrites `https://github.com/` to SSH. Image 2.1 keeps GitHub's https addresses in the workspace's repository. That was checked in a container with the same rewrite, and the push wasn't run again on this Mac.
+- Steps 31, 32 and 35 with extension 2.0.5: **Choose another folder…** in the workspace's window gave "Please enter a path that exists". With 2.1.0 they passed.
+- Every other step passed.
