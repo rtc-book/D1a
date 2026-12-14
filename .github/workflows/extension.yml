@@ -1,7 +1,9 @@
 # Tests the RTC Book D1a Link extension and packages it for six platforms. On
 # a release tag D1a.2.<minor>, or when started by hand with "publish" on,
 # publishes the packages to the VS Code Marketplace with Trusted Publishing: the Marketplace publisher rtc-book has
-# a policy trusting this workflow in rtc-book/D1a, so no token is stored.
+# a policy trusting this workflow in rtc-book/D1a, so no token is stored. A
+# release whose extension didn't change (its version is older than the tag's)
+# skips the publish.
 name: Extension
 
 on:
@@ -88,23 +90,33 @@ jobs:
           cache: npm
           cache-dependency-path: extension/package-lock.json
       - run: npm ci
+      # For the tag D1a.2.N: version 2.N.x is published; an older 2.x means the
+      # extension didn't change in this release, and the Marketplace already
+      # has it, so the publish steps are skipped; anything else fails
+      # (test/extension-release.js). Started by hand, there's no check.
       - name: Check that the extension's version matches the tag
+        id: release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           TAG: ${{ github.ref_name }}
         run: |
           version=$(node -p 'require("./package.json").version')
-          release=${TAG#D1a.}
-          case $version in
-            "$release".*) echo "extension $version for $TAG" ;;
-            *) echo "::error::extension version $version doesn't match tag $TAG (expected $release.x)"; exit 1 ;;
-          esac
+          action=$(node ../test/extension-release.js "$TAG" "$version") ||
+            { echo "::error::extension version $version doesn't match tag $TAG"; exit 1; }
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          if [ "$action" = skip ]; then
+            echo "::notice::extension $version is older than the release $TAG: it didn't change, so it isn't published again"
+          else
+            echo "extension $version for $TAG"
+          fi
       - uses: actions/download-artifact@v8
+        if: steps.release.outputs.action != 'skip'
         with:
           pattern: d1a-link-*
           merge-multiple: true
           path: vsix
       - name: Publish to the Marketplace
+        if: steps.release.outputs.action != 'skip'
         # --skip-duplicate: a platform that already has this version is
         # skipped, so a publish that stopped partway can be run again. (The
         # first publish of 2.0.0 kept only its first platform: the others went

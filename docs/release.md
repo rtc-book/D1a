@@ -46,25 +46,25 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 
 ## Patch releases (D1a.2.1 and later)
 
-A patch release D1a.2.N, such as D1a.2.1, publishes the image tags `2.N` and `2`, and the extension. The workspace keeps naming `ghcr.io/rtc-book/d1a:2`, so it needs no change. Steps 2 and 3 push or publish, so each needs Rico's OK first.
+A patch release D1a.2.N, such as D1a.2.1, publishes the image tags `2.N` and `2`, and the extension if it changed. The workspace keeps naming `ghcr.io/rtc-book/d1a:2`, so it needs no change. Steps 2 and 3 push or publish, so each needs Rico's OK first.
 
-1. If the extension changed since the last release, raise its version to 2.N.0: in `extension/`, run `npm version 2.N.0 --no-git-tag-version`, change the version in the version test (`extension/test/getWorkspace.test.ts`), and add the changes to `extension/CHANGELOG.md`. The tag's publish job requires 2.N.x for the tag D1a.2.N, and skips a version the Marketplace already has. If the extension didn't change, leave its version: the tag's publish job then fails at its version check, and publishes nothing. Before tagging, check the version:
+1. If the extension changed since the last release, raise its version to 2.N.0: in `extension/`, run `npm version 2.N.0 --no-git-tag-version`, change the version in the version test (`extension/test/getWorkspace.test.ts`), and add the changes to `extension/CHANGELOG.md`. The tag's publish job publishes 2.N.x for the tag D1a.2.N, and skips a version the Marketplace already has. If the extension didn't change, leave its version: the tag's publish job skips it, as its version is older than 2.N. The image is published either way. A newer version, or another major, fails the job (`test/extension-release.js` decides). Before tagging, check the version:
 
 ```
 node -p 'require("./extension/package.json").version'
 ```
 
 2. Push `main` and wait until its Image and Extension workflows pass (needs Rico's OK).
-3. Tag `main` and push the tag (needs Rico's OK). The tag publishes the image tags `2.N` and `2`, and the extension. For D1a.2.1:
+3. Tag `main` and push the tag (needs Rico's OK). The tag publishes the image tags `2.N` and `2`, and the extension if its version is 2.N.x. For D1a.2.1:
 
 ```
 git tag -a D1a.2.1 -m "D1a.2.1" && git push origin D1a.2.1
 ```
 
-   Check that the image has both platforms under the tag `2.N`, and that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux. For D1a.2.1:
+   Check that the image has both platforms under the tag `2.N`. If the extension changed, check that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux. For D1a.2.1:
 
 ```
 docker manifest inspect ghcr.io/rtc-book/d1a:2.1 | grep architecture
 ```
 
-4. Update the extension's expected version in step 6 of the test plans, `test/hardware/macos.md` and `test/hardware/windows.md`.
+4. If the extension changed, update its expected version in step 6 of the test plans, `test/hardware/macos.md` and `test/hardware/windows.md`.
