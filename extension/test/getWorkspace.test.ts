@@ -52,7 +52,10 @@ test('rawDevcontainerUrl handles GitHub HTTPS and SSH, and nothing else', () => 
 });
 
 test('imageOf reads the image from the real devcontainer.json, comments and all', () => {
-  assert.equal(imageOf(REAL_DEVCONTAINER), 'ghcr.io/rtc-book/d1a:edge');
+  // The workspace names a release's own tag, such as 2.3.
+  assert.equal(imageOf(REAL_DEVCONTAINER), 'ghcr.io/rtc-book/d1a:2.3');
+  // The same with Windows line endings.
+  assert.equal(imageOf(REAL_DEVCONTAINER.replace(/\n/g, '\r\n')), 'ghcr.io/rtc-book/d1a:2.3');
   assert.equal(imageOf('{ "name": "x" }'), undefined);
   assert.equal(imageOf('not json'), undefined);
 });
