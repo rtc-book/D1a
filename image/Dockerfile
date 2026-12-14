@@ -78,19 +78,20 @@ RUN useradd -m -s /bin/bash -u 1000 student \
  && touch /home/student/.config/git/config \
  && chown 1000:1000 /home/student/.config/git/config
 # A workspace's own repository, /workspaces/NAME/.git, leaves out the course's
-# files, and keeps a GitHub https address as https (git/). The pattern's *
-# doesn't match a /, so this leaves out the course's repository,
-# .rtcbook/course.git, which must see the student's files so that an update
-# doesn't replace them, and repositories in the student's folders. A new
-# repository's branch is main, as on GitHub, and git init gives no hint about
-# it.
+# files, keeps a GitHub https address as https, and uses the container's gh as
+# GitHub's only credential helper (git/). The pattern's * doesn't match a /, so
+# this leaves out the course's repository, .rtcbook/course.git, which must see
+# the student's files so that an update doesn't replace them, and repositories
+# in the student's folders. A new repository's branch is main, as on GitHub,
+# and git init gives no hint about it.
 RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n[init]\n\tdefaultBranch = main\n' >> /etc/gitconfig
 # The same include in git's environment config, which git reads after
 # ~/.gitconfig and after the repository's .git/config. Dev Containers copies
 # ~/.gitconfig in from the computer, and a core.excludesFile there (SourceTree
 # sets one, as do many .DS_Store how-tos) would override /etc/gitconfig's, so a
 # student's first git add -A would take in the course's files. It also
-# overrides a core.excludesFile set in the workspace's own repository.
+# overrides a core.excludesFile set in the workspace's own repository. The
+# credential helper's reset works only from here, as git reads it last.
 # /etc/gitconfig keeps the include for a program that sets GIT_CONFIG_COUNT
 # itself, which replaces these, and for the https rewrite, which works only
 # from a config git reads before ~/.gitconfig.

@@ -18,3 +18,16 @@
 [url "https://github.com/"]
 	insteadOf = https://github.com/
 	pushInsteadOf = https://github.com/
+# The container's gh is the only credential helper for GitHub. A ~/.gitconfig
+# from the computer may name the computer's gh, at a path that isn't here, so
+# each push printed "gh: not found"; then Dev Containers' helper, which
+# borrows the computer's login, answered. Git reads the environment's include
+# of this file (GIT_CONFIG_COUNT, command scope) last, and the empty value
+# drops the helpers read before it: /etc/gitconfig's, ~/.gitconfig's and the
+# repository's own. So pushes use the account logged in with gh auth login in
+# the container (the one rtcbook restore names), never the computer's own
+# login. These are the lines gh auth setup-git writes. Outside a workspace's
+# own repository, nothing changes.
+[credential "https://github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential

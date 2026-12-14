@@ -78,5 +78,22 @@ check "with a ~/.gitconfig that rewrites https://github.com/ to SSH, a workspace
 check "and pushes to it" bash -c '[ "$(git -C /workspaces/g remote get-url --push origin)" = https://github.com/u/r.git ]'
 check "a repository elsewhere keeps the ~/.gitconfig's rewrite" bash -c '[ "$(git -C /tmp/g remote get-url origin)" = git@github.com:u/r.git ] && [ "$(git -C /tmp/g remote get-url --push origin)" = git@github.com:u/r.git ]'
 rm -f ~/.gitconfig
+# A ~/.gitconfig that Dev Containers copies in from the computer may name the
+# computer's gh as GitHub's credential helper, at a path that isn't here, and
+# Dev Containers adds its own helper after it, which borrows the computer's
+# login. /workspaces/k: a workspace repository; /tmp/k: a repository elsewhere.
+# helpers REPO WANT: in REPO, git credential fill for github.com runs the
+# helpers WANT, separated by ";". gh with no login answers nothing, and git
+# prompts for nothing, so it fails, after the helpers.
+helpers() {
+  [ "$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TRACE=1 GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$1" credential fill 2>&1 |
+    sed -n "s/.*trace: run_command: '\(.*\)'\$/\1/p" | paste -sd';' -)" = "$2" ]
+}
+printf '[credential "https://github.com"]\n\thelper =\n\thelper = !/opt/homebrew/bin/gh auth git-credential\n[credential]\n\thelper = !echo forwarded\n' > ~/.gitconfig
+sudo mkdir -p /workspaces/k && sudo chown student /workspaces/k && git init -q /workspaces/k && git init -q /tmp/k
+check "with a ~/.gitconfig naming the computer's gh and another credential helper, a workspace repository uses only the container's gh for GitHub" helpers /workspaces/k '/usr/bin/gh auth git-credential get'
+check "and its last GitHub helper is the container's gh" bash -c '[ "$(git -C /workspaces/k config --get-all credential.https://github.com.helper | tail -1)" = "!/usr/bin/gh auth git-credential" ]'
+check "a repository elsewhere keeps the ~/.gitconfig's helpers" helpers /tmp/k '/opt/homebrew/bin/gh auth git-credential get;echo forwarded get'
+rm -f ~/.gitconfig
 exit $failed
 CHECKS
