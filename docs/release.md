@@ -67,7 +67,7 @@ git tag -a D1a.2.3 -m "D1a.2.3" && git push origin D1a.2.3
 docker manifest inspect ghcr.io/rtc-book/d1a:2.3 | grep architecture
 ```
 
-4. Point the workspace at the new image, after step 3 shows it under the tag `2.N`, so that Get the Workspace never names an image that doesn't exist yet. In T1D1-workspace's `.devcontainer/devcontainer.json`, name `ghcr.io/rtc-book/d1a:2.N`. Run the workspace check on it with that image, from this repository, giving the path of the T1D1-workspace checkout. It prints `workspace check: PASS`. For D1a.2.3, with T1D1-workspace next to this repository:
+4. Point the workspace at the new image, after step 3 shows it under the tag `2.N` and the tag's run of the Image workflow has passed. That run's publish job smoke-tests the published image on both platforms after pushing it. Get the Workspace then never names an image that doesn't exist yet or that failed its checks. In T1D1-workspace's `.devcontainer/devcontainer.json`, name `ghcr.io/rtc-book/d1a:2.N`. Run the workspace check on it with that image, from this repository, giving the path of the T1D1-workspace checkout. It prints `workspace check: PASS`, and fails if the file names an image other than `D1A_IMAGE`. For D1a.2.3, with T1D1-workspace next to this repository:
 
 ```
 D1A_IMAGE=ghcr.io/rtc-book/d1a:2.3 test/workspace-check.sh ../T1D1-workspace
