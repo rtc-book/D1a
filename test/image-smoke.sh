@@ -95,5 +95,22 @@ check "with a ~/.gitconfig naming the computer's gh and another credential helpe
 check "and its last GitHub helper is the container's gh" bash -c '[ "$(git -C /workspaces/k config --get-all credential.https://github.com.helper | tail -1)" = "!/usr/bin/gh auth git-credential" ]'
 check "a repository elsewhere keeps the ~/.gitconfig's helpers" helpers /tmp/k '/opt/homebrew/bin/gh auth git-credential get;echo forwarded get'
 rm -f ~/.gitconfig
+# rtcbook's reminder to rebuild compares the release the workspace's
+# devcontainer.json names with the image's own, D1A_VERSION in its environment:
+# 2.N in a release's image, which gets the reminder, and edge, test or dev
+# otherwise, which don't. /tmp/rb: a workspace naming the release 0.1, whose
+# course can't be reached.
+reminder() {
+  mkdir -p /tmp/rb/.devcontainer /tmp/rb/.rtcbook &&
+    printf '{\n  "image": "ghcr.io/rtc-book/d1a:0.1",\n}\n' > /tmp/rb/.devcontainer/devcontainer.json &&
+    printf 'repository=/tmp/missing.git\nbranch=main\n' > /tmp/rb/.rtcbook/source &&
+    out=$(D1A_WORKSPACE=/tmp/rb rtcbook update --start 2>&1) || return 1
+  if [[ ${D1A_VERSION:-} =~ ^[0-9]+\.[0-9]+$ ]]; then
+    grep -qxF "rtcbook: the course uses the development container 0.1, and this one is $D1A_VERSION. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette." <<<"$out"
+  else
+    [ -n "${D1A_VERSION:-}" ] && ! grep -qF "the course uses the development container" <<<"$out"
+  fi
+}
+check "rtcbook's reminder to rebuild uses the image's D1A_VERSION, ${D1A_VERSION:-unset}" reminder
 exit $failed
 CHECKS

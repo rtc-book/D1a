@@ -34,6 +34,11 @@
 # instead. Each update fetches only the latest commit of the course's branch
 # and moves to it with git reset --keep, which changes only the course's files.
 #
+# The course's .devcontainer/devcontainer.json names a release of the image,
+# such as ghcr.io/rtc-book/d1a:2.3. When it names a release other than this
+# container's, each update ends by saying to rebuild the container, also when
+# it stops.
+#
 # .rtcbook/source names the course's repository and branch, in the lines
 # repository=URL and branch=NAME.
 #
@@ -43,6 +48,8 @@
 #                   none; default https://github.com/rtc-book/T1D1-workspace.git
 #   RTCBOOK_BRANCH  its branch, used when .rtcbook/source names none;
 #                   default main
+#   D1A_VERSION     this container's release of the image, such as 2.3 (set
+#                   in the image)
 set -uo pipefail
 
 say() { echo "rtcbook: $*"; }
@@ -194,11 +201,33 @@ keep() {
     stop "can't keep a copy of $1 in .rtcbook/discarded/, so nothing was replaced."
 }
 
+# remind_rebuild: say to rebuild the container when the workspace's
+# devcontainer.json names a release of the image, such as
+# ghcr.io/rtc-book/d1a:2.3, and this container is another release
+# (D1A_VERSION). The course names each release there, and Dev Containers
+# changes to it only when the container is rebuilt; VS Code's offer to rebuild
+# may have been dismissed. The file is JSON with comments, with the image on a
+# line of its own; without exactly one such line, or with a D1A_VERSION that
+# isn't a release (edge, dev), it says nothing.
+remind_rebuild() {
+  local image want have=${D1A_VERSION:-} release='^[0-9]+\.[0-9]+$'
+  image=$(sed -n 's|^[[:space:]]*"image"[[:space:]]*:[[:space:]]*"\([^"\\]*\)"[[:space:]]*,\{0,1\}[[:space:]]*\(//.*\)\{0,1\}$|\1|p' \
+    "$root/.devcontainer/devcontainer.json" 2>/dev/null)
+  want=${image#ghcr.io/rtc-book/d1a:}
+  [ "$want" != "$image" ] && [[ $want =~ $release && $have =~ $release ]] && [ "$want" != "$have" ] || return 0
+  say "the course uses the development container $want, and this one is $have. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette."
+}
+
 update() {
   local mode=${1:-} quiet=0 first=0 others=0 url branch kept edited f before after
   [ "$mode" = --start ] && quiet=1
   # On --start, a failure is reported, and the container goes on starting.
-  stop() { if [ $quiet = 1 ]; then say "$*"; labs; exit 0; else die "$*"; fi; }
+  # Either way the reminder to rebuild follows, from the workspace's
+  # devcontainer.json as it is.
+  stop() {
+    if [ $quiet = 1 ]; then say "$*"; labs; remind_rebuild; exit 0; fi
+    echo "rtcbook: $*" >&2; remind_rebuild; exit 1
+  }
 
   ensure_course
   exclude_course
@@ -249,6 +278,7 @@ update() {
     fi
   fi
   labs
+  remind_rebuild
 }
 
 # restore URL: make the workspace's .git from the student's repository at URL,

@@ -124,6 +124,8 @@ The course's programs are in the `course-originals` folder: `lab0` to `lab8`, th
 
 The course updates `course-originals`, the T1 library, NI's C support files and the VS Code settings during the term. Each time the container starts, `rtcbook` gets those updates. To get them at another time, run **Terminal** > **Run Task** > **RTC Book: update the workspace**. Your own folders are never changed by an update. If one of the course's files was edited, the update stops and lists it ([Messages from rtcbook](#messages-from-rtcbook)).
 
+An update can also name a new development container. VS Code may then show "Configuration file(s) changed: devcontainer.json." Choose **Rebuild**. Getting the new container takes a few minutes, and your files stay. Until the container is rebuilt, each update shows `rtcbook: the course uses the development container …, and this one is …. Rebuild it: …`.
+
 When the course changes a lab you already have, the update shows `rtcbook: the course has changed course-originals/lab3 since it was copied to lab3`. Your `lab3` stays as it was. To start over from the course's version, run **Terminal** > **Run Task** > **RTC Book: start a lab over** and type the lab's name, such as `lab3`, or run `rtcbook lab lab3 --fresh` in a terminal in VS Code. Your copy is moved to `lab3-previous`, so you can copy your work from it.
 
 ### Your own Git repository
@@ -225,6 +227,7 @@ These are the messages **RTC Book: Get the Workspace** shows.
 |---|---|
 | `rtcbook: can't reach the course's repository, …` | Check the internet connection. Then choose **Terminal** > **New Terminal** and run `rtcbook update`. Once the workspace has the course's files, **Terminal** > **Run Task** > **RTC Book: update the workspace** does the same. |
 | `rtcbook: the course has changed course-originals/… since it was copied to …` | Your copy is unchanged. To start over from the course's version, see [Your lab folders and updates](#6-your-lab-folders-and-updates). |
+| `rtcbook: the course uses the development container …, and this one is …. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette.` | After the course's update, VS Code may show "Configuration file(s) changed: devcontainer.json." Choose **Rebuild** if VS Code offers it, or run **Dev Containers: Rebuild Container** from the Command Palette (**View** > **Command Palette**). Your files stay. |
 | `rtcbook: these are the course's files, which an update replaces, and they were edited:` | Copy what you want to keep from the files it lists into your own folders, such as `lab3` for `course-originals/lab3`. Then run `rtcbook update --discard` in a terminal in VS Code. It puts back the course's files and keeps your edited copies in the folder `.rtcbook/discarded`. |
 | `rtcbook: put back the course's version of the edited files. Your edited copies are in …` | Nothing. Copy what you want to keep from the folder it names into your own folders. |
 | `rtcbook: some of the course's files here were different from the course's, so they were replaced. The ones that were here are in .rtcbook/discarded/` | Nothing. If you had changed any of those files, copy what you want to keep from `.rtcbook/discarded` into your own folders. |

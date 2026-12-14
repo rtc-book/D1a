@@ -262,3 +262,79 @@ out=$(D1A_WORKSPACE=$hc rtcbook update 2>&1); status=$?
   || fail "a host core.excludesFile doesn't let an update overwrite a student's file" "exit $status: $out"
 rm -f "$gc"
 if [ -f "$gc_saved" ]; then mv "$gc_saved" "$gc"; fi
+
+# The reminder to rebuild the container. The course's devcontainer.json names
+# a release of the image, such as ghcr.io/rtc-book/d1a:2.3, and Dev Containers
+# changes to it only when the container is rebuilt. The container's own
+# release is D1A_VERSION, in the image's environment.
+[ -n "${D1A_VERSION:-}" ] && pass "the image's environment has D1A_VERSION, which rtcbook reads" \
+  || fail "the image's environment has D1A_VERSION, which rtcbook reads" "$(env | sort)"
+rb=/tmp/rebuild
+mkdir -p "$rb/.rtcbook"
+printf 'repository=%s\nbranch=main\n' "$course" > "$rb/.rtcbook/source"
+# course_image NAME: the course's devcontainer.json names the image NAME.
+course_image() {
+  printf '{\n  // The D1a.2 development container.\n  "name": "D1a myRIO",\n  "image": "%s",\n  "remoteUser": "student"\n}\n' "$1" > "$src/.devcontainer/devcontainer.json"
+  commit "image $1"
+}
+# reminder WANT HAVE: the line that says to rebuild.
+reminder() { echo "rtcbook: the course uses the development container $1, and this one is $2. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette."; }
+said="the course uses the development container"
+course_image ghcr.io/rtc-book/d1a:2
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1)
+assert_contains "$out" "rtcbook: copied course-originals/lab0 to lab0" "a first start in a workspace whose course names the image :2"
+assert_not_contains "$out" "$said" "gives no reminder to rebuild"
+course_image ghcr.io/rtc-book/d1a:2.2
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update 2>&1)
+assert_contains "$out" "rtcbook: updated the workspace with the course's changes" "an update to a course that names the container's own release, 2.2"
+assert_not_contains "$out" "$said" "gives no reminder to rebuild"
+course_image ghcr.io/rtc-book/d1a:2.3
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update 2>&1); status=$?
+[ $status -eq 0 ] && grep -qF "rtcbook: updated the workspace with the course's changes" <<<"$out" && grep -qxF "$(reminder 2.3 2.2)" <<<"$out" \
+  && pass "an update to a course that names the release 2.3, in the container 2.2, says to rebuild it on one line, and exits 0" \
+  || fail "an update to a course that names the release 2.3, in the container 2.2, says to rebuild it on one line, and exits 0" "exit $status: $out"
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && grep -qxF "rtcbook: the workspace is up to date" <<<"$out" && grep -qxF "$(reminder 2.3 2.2)" <<<"$out" \
+  && pass "so does a start that finds the workspace up to date, and exits 0" \
+  || fail "so does a start that finds the workspace up to date, and exits 0" "exit $status: $out"
+for v in edge dev; do
+  out=$(D1A_WORKSPACE=$rb D1A_VERSION=$v rtcbook update --start 2>&1)
+  assert_not_contains "$out" "$said" "in a container whose D1A_VERSION is $v, no reminder to rebuild"
+done
+out=$(env -u D1A_VERSION D1A_WORKSPACE=$rb rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && ! grep -qF "$said" <<<"$out" && pass "with no D1A_VERSION, no reminder to rebuild" \
+  || fail "with no D1A_VERSION, no reminder to rebuild" "exit $status: $out"
+# Without the course's repository: the workspace's devcontainer.json as it is.
+printf 'repository=/tmp/missing.git\nbranch=main\n' > "$rb/.rtcbook/source"
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && grep -qF "rtcbook: can't reach the course's repository, /tmp/missing.git." <<<"$out" && grep -qxF "$(reminder 2.3 2.2)" <<<"$out" \
+  && pass "a start that can't reach the course's repository says so, says to rebuild, and exits 0" \
+  || fail "a start that can't reach the course's repository says so, says to rebuild, and exits 0" "exit $status: $out"
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update 2>&1); status=$?
+[ $status -eq 1 ] && grep -qF "rtcbook: can't reach the course's repository, /tmp/missing.git." <<<"$out" && grep -qxF "$(reminder 2.3 2.2)" <<<"$out" \
+  && pass "an update that can't reach it says so, says to rebuild, and exits 1 as before" \
+  || fail "an update that can't reach it says so, says to rebuild, and exits 1 as before" "exit $status: $out"
+# The workspace's devcontainer.json in other forms, D1A_VERSION 2.2.
+dcj=$rb/.devcontainer/devcontainer.json
+# names DESCRIPTION WANT LINE...: with devcontainer.json made of the lines LINE,
+# a start says to rebuild to WANT, or with WANT "-" says nothing of it.
+names() {
+  local what=$1 want=$2; shift 2
+  printf '%s\n' "$@" > "$dcj"
+  out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1); status=$?
+  if [ "$want" = - ]; then
+    [ $status -eq 0 ] && ! grep -qF "$said" <<<"$out" && pass "$what: no reminder to rebuild" || fail "$what: no reminder to rebuild" "exit $status: $out"
+  else
+    [ $status -eq 0 ] && grep -qxF "$(reminder "$want" 2.2)" <<<"$out" && pass "$what: the reminder to rebuild" || fail "$what: the reminder to rebuild" "exit $status: $out"
+  fi
+}
+names "a devcontainer.json with CRLF line endings that names 2.3" 2.3 '{'$'\r' '  "image": "ghcr.io/rtc-book/d1a:2.3",'$'\r' '  "remoteUser": "student"'$'\r' '}'$'\r'
+names "the release 2.3 in a comment, and 2.2" - '{' '  // "image": "ghcr.io/rtc-book/d1a:2.3",' '  "image": "ghcr.io/rtc-book/d1a:2.2",' '}'
+names "the tag edge" - '{' '  "image": "ghcr.io/rtc-book/d1a:edge"' '}'
+names "another image with the tag 2.3" - '{' '  "image": "ghcr.io/someone/d1a:2.3"' '}'
+names "a devcontainer.json whose image line is broken" - '{' '  "image": "ghcr.io/rtc-book/d1a:2.3' '}'
+rm -f "$dcj"
+out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1); status=$?
+[ $status -eq 0 ] && ! grep -qF "$said" <<<"$out" && ! grep -qi "no such file" <<<"$out" \
+  && pass "no devcontainer.json: no reminder to rebuild, and no error" \
+  || fail "no devcontainer.json: no reminder to rebuild, and no error" "exit $status: $out"
