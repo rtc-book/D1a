@@ -46,7 +46,7 @@ docker manifest inspect ghcr.io/rtc-book/d1a:2 | grep architecture
 
 ## Patch releases (D1a.2.1 and later)
 
-A patch release D1a.2.N, such as D1a.2.1, publishes the image tags `2.N` and `2`, and the extension if it changed. The workspace keeps naming `ghcr.io/rtc-book/d1a:2`, so it needs no change. Steps 2 and 3 push or publish, so each needs Rico's OK first.
+A patch release D1a.2.N, such as D1a.2.3, publishes the image tags `2.N` and `2`, and the extension if it changed. The book names `2`, so each release keeps publishing it. The workspace names the release's own tag, `ghcr.io/rtc-book/d1a:2.N`, and each release points it at the new one: Dev Containers keeps using a tag the computer already has, and a rebuild gets a tag the computer doesn't have. Steps 2 to 4 push or publish, so each needs Rico's OK first.
 
 1. If the extension changed since the last release, raise its version to 2.N.0: in `extension/`, run `npm version 2.N.0 --no-git-tag-version`, change the version in the version test (`extension/test/getWorkspace.test.ts`), and add the changes to `extension/CHANGELOG.md`. The tag's publish job publishes 2.N.x for the tag D1a.2.N, and skips a version the Marketplace already has. If the extension didn't change, leave its version: the tag's publish job skips it, as its version is older than 2.N. The image is published either way. A newer version, or another major, fails the job (`test/extension-release.js` decides). Before tagging, check the version:
 
@@ -55,16 +55,26 @@ node -p 'require("./extension/package.json").version'
 ```
 
 2. Push `main` and wait until its Image and Extension workflows pass (needs Rico's OK).
-3. Tag `main` and push the tag (needs Rico's OK). The tag publishes the image tags `2.N` and `2`, and the extension if its version is 2.N.x. For D1a.2.1:
+3. Tag `main` and push the tag (needs Rico's OK). The tag publishes the image tags `2.N` and `2`, and the extension if its version is 2.N.x. For D1a.2.3:
 
 ```
-git tag -a D1a.2.1 -m "D1a.2.1" && git push origin D1a.2.1
+git tag -a D1a.2.3 -m "D1a.2.3" && git push origin D1a.2.3
 ```
 
-   Check that the image has both platforms under the tag `2.N`. If the extension changed, check that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux. For D1a.2.1:
+   Check that the image has both platforms under the tag `2.N`. If the extension changed, check that the Marketplace page for **RTC Book D1a Link** lists the new version for macOS, Windows and Linux. For D1a.2.3:
 
 ```
-docker manifest inspect ghcr.io/rtc-book/d1a:2.1 | grep architecture
+docker manifest inspect ghcr.io/rtc-book/d1a:2.3 | grep architecture
 ```
 
-4. If the extension changed, update its expected version in step 6 of the test plans, `test/hardware/macos.md` and `test/hardware/windows.md`.
+4. Point the workspace at the new image, after step 3 shows it under the tag `2.N`, so that Get the Workspace never names an image that doesn't exist yet. In T1D1-workspace's `.devcontainer/devcontainer.json`, name `ghcr.io/rtc-book/d1a:2.N`. Run the workspace check on it with that image, from this repository, giving the path of the T1D1-workspace checkout. It prints `workspace check: PASS`. For D1a.2.3, with T1D1-workspace next to this repository:
+
+```
+D1A_IMAGE=ghcr.io/rtc-book/d1a:2.3 test/workspace-check.sh ../T1D1-workspace
+```
+
+   Then commit the change and push the workspace's `main` branch (needs Rico's OK).
+
+   Students see the change at their next container start. The course's update brings the new `devcontainer.json`, and VS Code may offer to rebuild the container ("Configuration file(s) changed: devcontainer.json."). Until the container is rebuilt, each start and update prints `rtcbook: the course uses the development container …, and this one is …`, with the new release and the container's own. The rebuild gets the new image. Images before 2.3 don't have that message: students in a container from one of those see only VS Code's offer.
+
+5. If the extension changed, update its expected version in step 6 of the test plans, `test/hardware/macos.md` and `test/hardware/windows.md`.
