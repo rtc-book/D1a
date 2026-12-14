@@ -6,10 +6,10 @@ Follow `docs/setup.md` and this plan together. Write down the result of each num
 
 ## Before the run
 
-The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.1` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
+The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.2` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
 
 ```
-docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c pushInsteadOf /opt/d1a/git/workspace.gitconfig
+docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c "gh auth git-credential" /opt/d1a/git/workspace.gitconfig
 ```
 
 Testers who used the old setup remove it first. These commands are untested. Run them in PowerShell.
@@ -143,6 +143,6 @@ The second computer, with Windows 10 (x64), had NI's software for the myRIO:
 - Every step passed, with WinUSB installed by Zadig (steps 8z–10z).
 - Zadig's driver was then removed, which needed **Attempt to remove the driver for this device** in Device Manager. With extension 2.0.2, clicking `D1a: needs driver` installed WinUSB, and the board connected (step 8).
 
-2026-12-13, release D1a.2.1 (image `2.1`, extension 2.1.0), D1a.2 setup guide (Get the Workspace, `course-originals`):
+2026-12-13, release D1a.2.2 (image `2.2`, extension 2.1.0), D1a.2 setup guide (Get the Workspace, `course-originals`):
 
 - Not run yet.

@@ -6,10 +6,10 @@ Follow `docs/setup.md` and this plan together. Write down the result of each num
 
 ## Before the run
 
-The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.1` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
+The run needs the image `ghcr.io/rtc-book/d1a:2` that the release `D1a.2.2` published, with the changes this plan checks. Check it before step 1, on any computer with Docker, with the command below. Expected: a number, 1 or more. If it prints `0`, or Docker can't find the image, the release isn't published yet; wait for it before you start the run. On the computer to be tested, step 2 removes the image again.
 
 ```
-docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c pushInsteadOf /opt/d1a/git/workspace.gitconfig
+docker run --rm --pull always ghcr.io/rtc-book/d1a:2 grep -c "gh auth git-credential" /opt/d1a/git/workspace.gitconfig
 ```
 
 Testers who used the old setup remove it first. These commands are untested. Run them in Terminal.
