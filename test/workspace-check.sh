@@ -10,6 +10,8 @@
 # The workspace's files (tracked, and new ones git doesn't ignore) are copied
 # into the container's own file system, which is case-sensitive like a Linux
 # computer's. D1A_IMAGE names the image (default d1a:test, built from image/).
+# When D1A_IMAGE is a published image, ghcr.io/rtc-book/d1a:TAG, as at a
+# release, the workspace's devcontainer.json must name it.
 set -uo pipefail
 ws=$(cd "${1:?usage: test/workspace-check.sh WORKSPACE}" && pwd) || exit 2
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -59,7 +61,7 @@ for p in course-originals/lab0/main.c T1/T1.h .vscode/tasks.json .rtcbook/source
 done
 
 # Dev container and VS Code files, then the image paths they name.
-config=$(python3 "$here/test/workspace-check/config.py" "$ws") || failed=1
+config=$(python3 "$here/test/workspace-check/config.py" "$ws" "$image") || failed=1
 echo "$config" | grep -v '^image-path ' | grep .
 paths=$(echo "$config" | sed -n 's/^image-path //p')
 if [ -n "$paths" ]; then

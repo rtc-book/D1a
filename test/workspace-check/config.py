@@ -1,6 +1,10 @@
 """Checks a workspace's dev container and VS Code files (JSON with comments).
 
-usage: python3 config.py WORKSPACE
+usage: python3 config.py WORKSPACE [IMAGE]
+
+IMAGE is the image the workspace is checked with (workspace-check.sh's
+D1A_IMAGE). When it is a published image, ghcr.io/rtc-book/d1a:TAG, as at a
+release, devcontainer.json must name it.
 
 Prints "ok ..." or "FAIL ..." per check, and "image-path PATH" for each path
 that must exist in the image (workspace-check.sh checks those in a container).
@@ -12,6 +16,7 @@ import re
 import sys
 
 ws = sys.argv[1]
+image = sys.argv[2] if len(sys.argv) > 2 else ""
 failed = False
 
 # The myrio subcommands, from image/bin/myrio's usage.
@@ -64,6 +69,10 @@ def load(path):
 dc = load(".devcontainer/devcontainer.json")
 if dc is not None:
     check(str(dc.get("image", "")).startswith("ghcr.io/rtc-book/d1a:"), "devcontainer.json uses ghcr.io/rtc-book/d1a")
+    if image.startswith("ghcr.io/rtc-book/d1a:"):
+        named = dc.get("image")
+        check(named == image, f"devcontainer.json names D1A_IMAGE, {image}" if named == image
+              else f"devcontainer.json names {named if isinstance(named, str) else 'no image'}, and D1A_IMAGE is {image}")
     check(all(a in dc.get("runArgs", []) for a in RUN_ARGS), "devcontainer.json has the link's run arguments")
     check(dc.get("remoteUser") == "student", "devcontainer.json's user is student")
     check(dc.get("containerEnv", {}).get("D1A_WORKSPACE") == "${containerWorkspaceFolder}", "devcontainer.json sets D1A_WORKSPACE")
