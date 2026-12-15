@@ -5,7 +5,7 @@ D1a.2 is the development system for the myRIO-1900 with the T1 board (target T1a
 Set up your computer once, following the section for Windows, macOS or Linux. After that, follow [Each time you work](#5-each-time-you-work).
 
 > [!IMPORTANT]
-> These steps are tested on Windows and on macOS on Apple Silicon, except **RTC Book: Get the Workspace**, **myRIO: check the board**, **RTC Book: get my work from GitHub** and step 2 of [Removing the setup](#10-removing-the-setup), which are not yet tested. Nothing is yet tested on macOS on Intel or on Linux.
+> These steps are tested on Windows and on macOS on Apple Silicon. Nothing is yet tested on macOS on Intel or on Linux.
 
 1. [What you need](#1-what-you-need)
 2. [Set up a Windows computer (once)](#2-set-up-a-windows-computer-once)
