@@ -143,6 +143,14 @@ The second computer, with Windows 10 (x64), had NI's software for the myRIO:
 - Every step passed, with WinUSB installed by Zadig (steps 8z–10z).
 - Zadig's driver was then removed, which needed **Attempt to remove the driver for this device** in Device Manager. With extension 2.0.2, clicking `D1a: needs driver` installed WinUSB, and the board connected (step 8).
 
-2026-12-14, release D1a.2.3 (image `2.3`, extension 2.1.0), D1a.2 setup guide (Get the Workspace, `course-originals`):
+2026-12-14, a lab computer with an Intel Core i5-10400 (x64), release D1a.2.3 (image `2.3`, extension 2.1.0), D1a.2 setup guide (Get the Workspace, `course-originals`):
 
-- Not run yet.
+- Step 8: OneDrive isn't set up on this computer, so the step wasn't run.
+- Step 9: the warning for a network drive appeared, and **Choose Another Folder** worked.
+- Step 10: the suggested folder was in `C:\Users\TEMP.…`, a temporary Windows profile, which Windows deletes when the user signs out.
+- The link connected to the board at first. While the workspace was being set up, it lost the board three times with `transferIn error: Stall` and connected again. After the third time it reported that Windows has no driver for the myRIO.
+- Step 16: the driver was installed (`pnputil` added the package and installed it on the myRIO), and the link connected.
+- When the link started, its log had about 150 lines `DHCP offer: board smu4 is 172.22.11.2` within 2 seconds, then one `DHCP ack`.
+- Step 30: `git status` gave `fatal: detected dubious ownership in repository at '/workspaces/T1D1-workspace'`. After `git config --global --add safe.directory /workspaces/T1D1-workspace` it worked. In the container, the workspace's files on Windows belong to another user. Dev Containers adds the folder to `safe.directory` only when the folder has a `.git` when the container is set up, and when the folder's owner in Windows is the signed-in user.
+- `gh auth login` didn't ask whether to authenticate Git, and `gh repo create … --push` pushed over https.
+- Every other step passed.
