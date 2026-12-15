@@ -83,8 +83,13 @@ RUN useradd -m -s /bin/bash -u 1000 student \
 # this leaves out the course's repository, .rtcbook/course.git, which must see
 # the student's files so that an update doesn't replace them, and repositories
 # in the student's folders. A new repository's branch is main, as on GitHub,
-# and git init gives no hint about it.
-RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n[init]\n\tdefaultBranch = main\n' >> /etc/gitconfig
+# and git init gives no hint about it. Git works in a repository whose files
+# belong to another user (safe.directory = *): the container has one user, and
+# every repository in it is the student's. On Windows the workspace's files
+# belong to another user in the container, and Git 2.39 can't match a folder
+# prefix such as /workspaces/*. Set here, it also covers VS Code's Source
+# Control, whatever environment it runs git with.
+RUN printf '[includeIf "gitdir:/workspaces/*/.git"]\n\tpath = /opt/d1a/git/workspace.gitconfig\n[init]\n\tdefaultBranch = main\n[safe]\n\tdirectory = *\n' >> /etc/gitconfig
 # The same include in git's environment config, which git reads after
 # ~/.gitconfig and after the repository's .git/config. Dev Containers copies
 # ~/.gitconfig in from the computer, and a core.excludesFile there (SourceTree

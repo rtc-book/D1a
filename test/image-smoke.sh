@@ -52,6 +52,13 @@ check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_S
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
 check "git init gives no hint about the branch name" bash -c 'out=$(git init /tmp/scratch 2>&1) && ! grep -q "^hint:" <<<"$out"'
 check "and its branch is main"      bash -c '[ "$(git -C /tmp/scratch symbolic-ref --short HEAD)" = main ]'
+# On Windows the workspace's files belong to another user in the container
+# (root). Git refuses such a repository unless safe.directory allows it.
+# /workspaces/o: a workspace repository that root made.
+sudo mkdir -p /workspaces/o && sudo git init -q /workspaces/o && sudo touch /workspaces/o/main.c
+check "the system's git config allows any repository's owner" bash -c '[ "$(git config --system --get-all safe.directory)" = "*" ]'
+check "git status works in a workspace repository whose files belong to root" git -C /workspaces/o status
+check "and the workspace's git settings apply there" bash -c '[ "$(git -C /workspaces/o config core.excludesFile)" = /opt/d1a/git/workspace-excludes ]'
 # A ~/.gitconfig that Dev Containers copies in from the computer may name
 # another core.excludesFile, as SourceTree's does. /workspaces/h: a new
 # repository with the course's files and folders and a student's lab0, and the
