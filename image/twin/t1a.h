@@ -156,6 +156,10 @@ void t1a_close(T1a *s, int64_t t);
 /* Queue an input for board time t (now, if that has passed). -1: queue full. */
 int t1a_post(T1a *s, int64_t t, int op, int a, double x, double y, double z);
 
+/* Forget the inputs still to come. Done when a program starts and when it ends,
+ * so a script's inputs don't outlive its program. */
+void t1a_forget_inputs(T1a *s);
+
 /* "key 5", "gen sine 5 8", ... as an input for board time t. -1: not one. */
 int t1a_command(T1a *s, int64_t t, const char *line);
 

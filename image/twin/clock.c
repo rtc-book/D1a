@@ -80,7 +80,11 @@ typedef struct {
 #define IN_ORDER 1                    /*   waiting for its turn */
 #define IN_WAIT 2                     /*   waiting for what it asked for */
   int64_t num; uint64_t arg1, arg2, arg3;   /* that call */
-  int interrupted;                    /* a signal handler cut that sleep short */
+  struct { int64_t num; uint64_t arg1, arg2; } cut;   /* a call that a signal handler ran in */
+  int tid;                            /* Linux's number for the thread */
+  int signaled;                       /* 1: sent a signal while it waited; 2: gone back to QEMU for it */
+  ps_t until;                         /* when that wait would have ended */
+  int to;                             /* the thread it's sending a signal to */
   int passing;                        /* 1: in a system call that Linux does */
   int64_t passing_since;
   pthread_cond_t turn;
@@ -207,6 +211,7 @@ static int in_order(int i) {
     pump();
     int m = next_thread(i);
     if (m >= 0 && (earliest(m) < T[i].t || (earliest(m) == T[i].t && m < i))) leave(i, READY);
+    else if (T[i].signaled) { T[i].signaled = 0; return 0; }   /* its handler comes before this call */
     else if (hw->front == T[i].t) return 1;
     else if (hw->front > T[i].t) {               /* must not happen: the tests check the count */
       hw->violations++;
@@ -229,15 +234,57 @@ static void check_again(int i) {      /* before the next block runs */
   T[i].bias = SLICE;
 }
 
+/* ---- signals ----
+ * QEMU runs a signal's handler when the thread is back from the plugin. A
+ * thread that's waiting goes back as soon as another thread sends it a signal,
+ * at the sender's board time. (For one from outside, such as Ctrl-C, it goes
+ * back when its nap ends.) Then either a handler runs, or, if the signal has
+ * none, the same system call comes again and goes on waiting. */
+
+static void signal_to(int from, int tid) {
+  for (int i = 0; i < nthreads; i++)
+    if (i != from && T[i].st != FREE && T[i].tid == tid && !T[i].signaled) {
+      T[i].signaled = 1;
+      if (T[i].st != WAITING) continue;
+      T[i].until = T[i].wake;
+      uint32_t irqs = T[i].irqs;
+      wake(i, T[from].t + COST_WAKE);
+      T[i].irqs = irqs;
+    }
+}
+
 /* A signal handler is running in thread i, which was in a system call that
  * blocks. Let it run now. The call starts over after it, or a sleep ends. */
 static void handler_runs(int i) {
-  if (T[i].st == WAITING) {
-    T[i].futex = 0;
-    wake(i, hw->front);
-    if (T[i].num == 162 || T[i].num == 265 || T[i].num == 407) T[i].interrupted = 1;
+  if (T[i].in == IN_WAIT) {
+    if (T[i].st == WAITING) { T[i].until = T[i].wake; wake(i, hw->front); }
+    T[i].cut.num = T[i].num; T[i].cut.arg1 = T[i].arg1; T[i].cut.arg2 = T[i].arg2;
   }
+  T[i].futex = T[i].irqs = 0;
+  T[i].signaled = 0;
   T[i].in = 0;
+}
+
+/* Whether this is that call again, after the handler. */
+static int was_cut(int i, int64_t num, const uint64_t *a) {
+  if (!T[i].cut.num || T[i].cut.num != num || T[i].cut.arg1 != a[0] || T[i].cut.arg2 != a[1]) return 0;
+  T[i].cut.num = 0;
+  return 1;
+}
+
+/* Wait for what thread i asked for in its system call. Returns 1 when that's
+ * over, 0 to come back later. */
+static int wait_over(int i) {
+  if (T[i].signaled == 2) {                      /* no handler ran */
+    T[i].signaled = 0;
+    T[i].irqs_hit = hw->irq & T[i].irqs;
+    /* A futex may have been woken meanwhile. Its callers check again. */
+    if (!T[i].futex && !T[i].irqs_hit) { T[i].wake = T[i].until; leave(i, WAITING); }
+  }
+  if (!take_turn(i, NAP_CALL)) return 0;
+  if (T[i].signaled) { T[i].signaled = 2; return 0; }
+  T[i].in = 0;
+  return 1;
 }
 
 /* Runs before a block of instructions when the thread has computed for SLICE. */
@@ -253,6 +300,7 @@ static void check_in(unsigned i, void *block) {
     if (m >= 0 && earliest(m) + QUANTUM < T[i].t) leave(i, READY);
   }
   int ok = take_turn(i, NAP_BLOCK) || closing;
+  if (ok && T[i].signaled && !closing) { T[i].signaled = 0; ok = 0; }
   if (!ok) check_again(i);
   pthread_mutex_unlock(&L);
   if (ok) return;
@@ -388,16 +436,14 @@ static int twin_call(int i, uint64_t op, uint64_t a, uint64_t b, uint64_t c, uin
         start_waiting(i, (uint32_t)b == 0xFFFFFFFF ? T1A_NEVER : T[i].t + (ps_t)b * PS_MS);
       }
     }
-    if (T[i].in == IN_WAIT) {
-      if (!take_turn(i, NAP_CALL)) return 0;
-      T[i].in = 0;
-    }
+    if (T[i].in == IN_WAIT && !wait_over(i)) return 0;
     uint32_t hit = T[i].irqs_hit;
     log_access(i, "irq", 0, hit);
     put(c, &hit, 4);
     return 1;
   }
   if (op == TWIN_UART) {                         /* the characters arrive one by one */
+    if (T[i].in != IN_WAIT && was_cut(i, TWIN_SYSCALL, (uint64_t[]){op, a})) return 1;   /* they're on their way */
     if (T[i].in != IN_WAIT) {
       if (!in_order(i)) return 0;
       uint8_t text[TWIN_UART_MAX];
@@ -412,9 +458,7 @@ static int twin_call(int i, uint64_t op, uint64_t a, uint64_t b, uint64_t c, uin
       T[i].t += COST_SYSCALL;
       start_waiting(i, uart_free > T[i].t ? uart_free : T[i].t);
     }
-    if (!take_turn(i, NAP_CALL)) return 0;
-    T[i].in = 0;
-    return 1;
+    return wait_over(i);
   }
 
   if (op == TWIN_HELLO) { *ret = TWIN_CALLS_VERSION; return 1; }
@@ -466,14 +510,13 @@ static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint
       T[i].futex = a;
       start_waiting(i, until < T[i].t ? T[i].t : until);
     }
-    if (!take_turn(i, NAP_CALL)) {
+    if (!wait_over(i)) {
       /* Linux itself can change the value, not only another thread. */
       get(a, &now, 4);
       if (T[i].st == WAITING && now != (uint32_t)v) { T[i].futex = 0; wake(i, hw->front); }
       return 0;
     }
-    T[i].in = 0;
-    if (T[i].futex) *ret = (uint64_t)-ETIMEDOUT;
+    if (T[i].futex && T[i].t >= T[i].wake) *ret = (uint64_t)-ETIMEDOUT;
     T[i].futex = 0;
     return 1;
   }
@@ -501,7 +544,13 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       return twin_call(i, a[0], a[1], a[2], a[3], a[4], a[5], ret);
 
     case 162: case 265: case 407: {              /* nanosleep, clock_nanosleep */
-      if (T[i].interrupted) { T[i].interrupted = 0; *ret = (uint64_t)-EINTR; return 1; }
+      if (T[i].in != IN_WAIT && was_cut(i, num, a)) {       /* by a signal: say how long was left */
+        uint64_t left_at = num == 162 ? a[1] : a[1] & 1 ? 0 : a[3];
+        ps_t left = T[i].until - T[i].t;
+        if (left_at) put_time(left_at, num == 407, left > 0 ? left / 1000 : 0, 1000000000);
+        *ret = (uint64_t)-EINTR;
+        return 1;
+      }
       if (T[i].in != IN_WAIT) {
         if (!in_order(i)) return 0;
         int64_t ns = get_ns(num == 162 ? a[0] : a[2], num == 407, 1000000000);
@@ -512,9 +561,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
         T[i].t += COST_SYSCALL;
         start_waiting(i, until < T[i].t ? T[i].t : until);
       }
-      if (!take_turn(i, NAP_CALL)) return 0;
-      T[i].in = 0;
-      return 1;
+      return wait_over(i);
     }
     case 142: case 335: case 413:                /* select and poll on nothing: a sleep */
     case 168: case 336: case 414: {
@@ -528,9 +575,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
         T[i].t += COST_SYSCALL;
         start_waiting(i, T[i].t + d);
       }
-      if (!take_turn(i, NAP_CALL)) return 0;
-      T[i].in = 0;
-      return 1;
+      return wait_over(i);
     }
     case 78: case 263: case 403: {               /* gettimeofday, clock_gettime */
       if (!in_order(i)) return 0;
@@ -566,23 +611,18 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       }
       *done = false;
       return 1;
-    case 1:                                      /* the thread ends */
+    case 1:                                      /* the thread ends: see thread_ends() */
       if (!in_order(i)) return 0;
-      if (T[i].ctid) {
-        uint32_t zero = 0;
-        put(T[i].ctid, &zero, 4);
-        wake_futex(T[i].ctid, INT32_MAX, T[i].t);
-      }
-      T[i].in = 0;
-      leave(i, FREE);
-      pump();
-      *done = false;
-      return 1;
+      for (int k = 0; k < nthreads; k++)
+        if (k != i && T[k].st != FREE) { *done = false; return 1; }
+      /* it was the last one */
+      /* fall through */
     case 248:                                    /* the program ends */
       if (!in_order(i)) return 0;
       closing = 1;
       t1a_lock(hw);
       t1a_close(hw, T[i].t);
+      t1a_forget_inputs(hw);
       hw->pid = 0;
       t1a_unlock(hw);
       for (int k = 0; k < nthreads; k++) pthread_cond_broadcast(&T[k].turn);
@@ -623,7 +663,7 @@ static bool before_call(qemu_plugin_id_t id, unsigned i, int64_t num, uint64_t a
   pthread_mutex_lock(&L);
   if (T[i].in && (num != T[i].num || a1 != T[i].arg1 || a2 != T[i].arg2 || a3 != T[i].arg3)) handler_runs(i);
   if (T[i].in) { qemu_plugin_u64_set(cycles, i, 0); T[i].bias = 0; }
-  else count(i);
+  else { count(i); T[i].signaled = 0; }
   last_check = host_ns();
   if (!closing && !answer(i, num, a, ret, &done)) {
     if (!T[i].in) T[i].in = IN_ORDER;
@@ -636,11 +676,13 @@ static bool before_call(qemu_plugin_id_t id, unsigned i, int64_t num, uint64_t a
       T[i].t += COST_SYSCALL;
       T[i].passing = 1;
       T[i].passing_since = host_ns();
+      T[i].to = num == 37 && (pid_t)a1 == getpid() && a2 ? (int)a1 : num == 238 && a2 ? (int)a1
+              : num == 268 && a3 ? (int)a2 : 0;              /* kill, tkill, tgkill */
       if (waits_outside(num, a)) { leave(i, OUTSIDE_WORLD); pump(); }
     }
   }
   /* The program is ending in another thread: this one does nothing more. */
-  while (closing && num != 248) { pthread_mutex_unlock(&L); usleep(20000); pthread_mutex_lock(&L); }
+  while (closing && num != 248 && num != 1) { pthread_mutex_unlock(&L); usleep(20000); pthread_mutex_lock(&L); }
   pthread_mutex_unlock(&L);
   return done;
 }
@@ -657,6 +699,8 @@ static void after_call(qemu_plugin_id_t id, unsigned i, int64_t num, int64_t r) 
     clone_.pending = 0;
   }
   T[i].passing = 0;
+  if (T[i].to && r == 0) signal_to(i, T[i].to);
+  T[i].to = 0;
   if (T[i].st == OUTSIDE_WORLD) {                /* back, at the time it is now */
     pump();
     wake(i, hw->front);
@@ -685,16 +729,28 @@ static void load_script(const char *path) {
   fclose(f);
 }
 
+/* Whether a lab program is running on this T1a. One that was killed leaves its
+ * process ID behind, which can be another program's by now. */
+static int occupied(void) {
+  char path[40], comm[20] = "";
+  if (!hw->pid || hw->pid == getpid() || kill(hw->pid, 0)) return 0;
+  snprintf(path, sizeof path, "/proc/%d/comm", hw->pid);
+  FILE *f = fopen(path, "r");
+  if (f) { if (!fgets(comm, sizeof comm, f)) *comm = 0; fclose(f); }
+  return !strncmp(comm, "qemu-arm", 8);
+}
+
 static void start(void) {
   const char *name = getenv("T1A_NAME"), *script = getenv("T1A_SCRIPT"), *date = getenv("T1A_EPOCH");
   t1a_lock(hw);
-  if (hw->pid && hw->pid != getpid() && kill(hw->pid, 0) == 0) {
+  if (occupied()) {
     fprintf(stderr, "twin: the T1a twin is already running %s\n", hw->name);
     t1a_unlock(hw);
     exit(1);
   }
   t1a_advance(hw, hw->grid * T1A_GRID);          /* programs start on the hardware's grid */
   t1a_close(hw, hw->front);
+  t1a_forget_inputs(hw);
   begin = hw->started = hw->front;
   hw->pid = getpid();
   hw->runs++;
@@ -732,6 +788,7 @@ static void thread_starts(qemu_plugin_id_t id, unsigned i) {
   T[i].t = clone_.pending ? clone_.t : hw->front;
   T[i].ctid = clone_.pending ? clone_.ctid : 0;
   T[i].st = READY;
+  T[i].tid = gettid();
   clone_.pending = 0;
   check_again(i);
   pump();
@@ -744,6 +801,19 @@ static void thread_starts(qemu_plugin_id_t id, unsigned i) {
     }
     if (regs) g_array_free(regs, TRUE);
   }
+}
+
+/* QEMU is done with a thread that ended. It keeps the turn until now, and only
+ * now wakes a thread that joins it: QEMU has just cleared the thread's ID, in
+ * memory that the program uses again for its next thread. */
+static void thread_ends(qemu_plugin_id_t id, unsigned i) {
+  (void)id;
+  if (detached || closing) return;
+  pthread_mutex_lock(&L);
+  if (T[i].ctid) wake_futex(T[i].ctid, INT32_MAX, T[i].t);
+  leave(i, FREE);
+  pump();
+  pthread_mutex_unlock(&L);
 }
 
 /* Keeps the hardware going while no thread checks in. */
@@ -789,6 +859,7 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
   board = qemu_plugin_scoreboard_new(sizeof(uint64_t));
   cycles = qemu_plugin_scoreboard_u64(board);
   qemu_plugin_register_vcpu_init_cb(id, thread_starts);
+  qemu_plugin_register_vcpu_exit_cb(id, thread_ends);
   qemu_plugin_register_vcpu_tb_trans_cb(id, translate);
   qemu_plugin_register_vcpu_syscall_filter_cb(id, before_call);
   qemu_plugin_register_vcpu_syscall_ret_cb(id, after_call);

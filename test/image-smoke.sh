@@ -39,6 +39,19 @@ check "sandbox rules are installed" test -f /opt/d1a/make/sandbox.mk
 check "native compiler builds a program that runs" bash -c 'echo "int main(void){return 7;}" > /tmp/n.c && gcc -o /tmp/n /tmp/n.c; /tmp/n; [ $? = 7 ]'
 check "gdbserver for sandboxes is installed" gdbserver --version
 check "gh is installed"             gh --version
+check "the twin's panel is installed" bash -c 'cd /opt/d1a/twin/panel && [ -s index.html ] && [ -s panel.js ] && [ -s panel.css ]'
+check "and its server starts"       bash -c '/opt/d1a/twin/twin-server & sleep 2; curl -sf http://127.0.0.1:4770/state | grep -q "\"running\":false"; s=$?; kill $!; exit $s'
+# A sleep of 1.5 ms on the twin ends on time by the board's clock, whatever this computer does.
+cat > /tmp/s.c <<'C'
+#include <time.h>
+int main(void) {
+  struct timespec a, b, d = {0, 1500000};
+  clock_gettime(CLOCK_MONOTONIC, &a); nanosleep(&d, 0); clock_gettime(CLOCK_MONOTONIC, &b);
+  long ns = (b.tv_sec - a.tv_sec) * 1000000000L + b.tv_nsec - a.tv_nsec;
+  return ns >= 1500000 && ns < 1510000 ? 9 : 1;
+}
+C
+check "a program for the board runs on the twin, in the board's time" bash -c 'arm-linux-gnueabi-gcc --sysroot=/opt/nilrt-sysroot -o /tmp/s /tmp/s.c && { timeout 60 /opt/d1a/twin/qemu-arm -cpu cortex-a9 -L /opt/nilrt-sysroot -plugin /opt/d1a/twin/clock.so /tmp/s; [ $? = 9 ]; }'
 check "the student's config folder is theirs" bash -c '[ "$(stat -c %U /home/student/.config/gh)" = student ]'
 check "a workspace repository ignores the course's folders" untracked /workspaces/t '?? lab0/ '
 check "a repository elsewhere doesn't" untracked /tmp/t '?? C_Support/ ?? course-originals/ ?? lab0/ '

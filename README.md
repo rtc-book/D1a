@@ -9,6 +9,7 @@ D1a.1, the Windows virtual machine, is release `D1a.1.6`.
 | Path | Contents |
 |---|---|
 | `image/` | The container image `ghcr.io/rtc-book/d1a`: compiler, debugger, the board's C library, gdbserver, `myrio`, `rtcbook` and the build rules |
+| `image/twin/` | The T1a twin, a simulated target system that runs the labs without the board |
 | `extension/` | The RTC Book D1a Link extension for VS Code |
 | `test/` | Image tests, a stand-in board, and integration tests |
 | `docs/` | Design, plans and setup guide |
@@ -16,3 +17,5 @@ D1a.1, the Windows virtual machine, is release `D1a.1.6`.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The image also contains QEMU, under the GNU General Public License, version 2: its license is in the image at `/opt/d1a/twin/COPYING.qemu`. [`image/Dockerfile`](image/Dockerfile) has the address of its source and the changes made to it.

@@ -273,6 +273,15 @@ int t1a_post(T1a *s, int64_t t, int op, int a, double x, double y, double z) {
   return 0;
 }
 
+void t1a_forget_inputs(T1a *s) {
+  uint32_t n = 0;
+  for (uint32_t i = 0; i < s->n_events; i++) {   /* but let contacts settle and characters arrive */
+    int op = s->events[i].op;
+    if (op == EV_EDGE || op == EV_KEYNEXT || op == EV_LCD) s->events[n++] = s->events[i];
+  }
+  s->n_events = n;
+}
+
 static int key_index(int code) {
   for (int r = 0; r < 4; r++)
     for (int c = 0; c < 4; c++)

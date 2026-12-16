@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build a lab program and copy, run or debug it on the myRIO.
+# Build a lab program and copy, run or debug it on the myRIO, or run or debug it
+# here on the T1a twin, a simulated target system.
 #
 # usage: myrio COMMAND [PATH]
 #
@@ -20,10 +21,18 @@
 #   address [ADDRESS]  show or set the board's address, for a board on Wi-Fi;
 #                 kept in the workspace's .myrio/address
 #   address usb   use the USB address, 172.22.11.2, again
+#   target [twin|board]  show or choose where labs run and debug: on the T1a
+#                 twin, or on the myRIO (the default); kept in the workspace's
+#                 .myrio/target
 #
 # PATH is any file or folder inside a lab folder (default: current folder).
 # A sandbox, a folder whose Makefile includes sandbox.mk, runs and debugs on
 # this computer instead, without the board.
+#
+# On the twin, a lab's program is the same one the board runs. It runs in its
+# lab folder under QEMU, with stand-ins for NI's libraries that reach a simulated
+# T1a (twin/ in the D1a repository). Its panel, with the display, keypad, motor
+# and oscilloscope, is at http://localhost:4770.
 #
 # Settings, from the environment (VS Code's tasks set them from settings.json):
 #   MYRIO_HOST      board address        default: myrio address, or 172.22.11.2 (USB)
@@ -32,6 +41,10 @@
 #   MYRIO_USER      login                default admin
 #   MYRIO_DIR       folder on the board  default /home/admin/labs
 #   MYRIO_LINK      USB link endpoint    default host.docker.internal:3922
+#   MYRIO_TARGET    twin or board        default: myrio target, or board
+# The twin also reads T1A_SCRIPT, a file of inputs at set times, such as
+# "500 key ENT" (milliseconds, then a command; see twin/t1a.c), and T1A_UNPACED=1,
+# which runs the program as fast as this computer can instead of in real time.
 set -euo pipefail
 
 host=${MYRIO_HOST:-172.22.11.2}
@@ -44,7 +57,8 @@ dir=${MYRIO_DIR:-/home/admin/labs}
 bitfiles=/var/local/natinst/bitfiles
 bitfile=NiFpga_MyRio1900Fpga60.lvbitx
 link=${MYRIO_LINK:-host.docker.internal:3922}
-
+twin=/opt/d1a/twin
+panel_port=4770
 
 # Every board answers at the same USB address, so host keys aren't checked.
 # ServerAlive: if the board restarts or is unplugged, ssh gives up within about
@@ -79,6 +93,12 @@ use_root() {
   if [ -z "${MYRIO_HOST:-}" ] && [ -s "$root/.myrio/address" ]; then
     host=$(tr -d '[:space:]' < "$root/.myrio/address")
   fi
+  # Where labs run: twin or board (myrio target).
+  target=${MYRIO_TARGET:-$(tr -d '[:space:]' 2>/dev/null < "$root/.myrio/target" || true)}
+  case ${target:=board} in
+    twin|board) ;;
+    *) die "the target is \"$target\", which isn't twin or board. Choose one with: myrio target twin, or: myrio target board" ;;
+  esac
 }
 
 # Log in with this computer's key if it has one (myrio setup), otherwise
@@ -130,13 +150,13 @@ check_login() {
       die "the myRIO at $host asks for a password. Run the task \"myRIO: set up board (once per computer)\" and type the board's password." ;;
   esac
   [ "$host" = 172.22.11.2 ] ||
-    die "can't log in to the myRIO at $host. Check that it's powered on and connected to the network, and that $host is its address (myrio address sets it)."
+    die "can't log in to the myRIO at $host. Check that it's powered on and connected to the network, and that $host is its address (myrio address sets it).$or_twin"
   if ip link show myrio0 >/dev/null 2>&1; then
     # The link is up: ask the extension what's wrong.
     [ "$host" != 172.22.11.2 ] || link_trouble "$(link_state)"
-    die "can't log in to the myRIO at $host. If it was just plugged in, wait 30 seconds for it to take its USB address and try again."
+    die "can't log in to the myRIO at $host. If it was just plugged in, wait 30 seconds for it to take its USB address and try again.$or_twin"
   fi
-  die "can't log in to the myRIO at $host. Check the USB cable. Without NI's driver, the RTC Book D1a Link extension connects the board: it shows \"D1a\" in VS Code's status bar."
+  die "can't log in to the myRIO at $host. Check the USB cable. Without NI's driver, the RTC Book D1a Link extension connects the board: it shows \"D1a\" in VS Code's status bar.$or_twin"
 }
 
 # Folder names go into make's command lines and the board's shell commands,
@@ -203,12 +223,49 @@ record_current() {
   echo "$2" > "$current.where"
 }
 
-# Where the lab's program runs: myrio (lab.mk) or computer (sandbox.mk).
+# Where the lab's program runs: computer, for a sandbox (sandbox.mk); for a lab
+# (lab.mk), myrio, or twin if that's the target.
 where_runs() {
-  make -s --no-print-directory -C "$lab" d1a-target 2>/dev/null || echo myrio
+  local where
+  where=$(make -s --no-print-directory -C "$lab" d1a-target 2>/dev/null) || where=myrio
+  if [ "$where" = myrio ] && [ "$target" = twin ]; then where=twin; fi
+  echo "$where"
 }
 
-# A sandbox's program, or gdbserver for it, runs here as a child of myrio,
+# use_twin [QEMU-OPTION...]: set on_twin, the command that runs ./build/NAME on
+# the twin, and start the panel's server if it isn't running. The program gets
+# the same few environment variables each time, so a run's timing, which counts
+# the program's instructions, doesn't depend on this computer's environment.
+# T1A_* variables are for the clock plugin; -U keeps them from the program.
+use_twin() {
+  local v names=T1A_NAME
+  on_twin=(env -i PATH=/usr/bin:/bin HOME=/home/admin USER=admin TERM=xterm "T1A_NAME=$name")
+  for v in $(compgen -e T1A_); do
+    [ "$v" != T1A_NAME ] || continue
+    on_twin+=("$v=${!v}"); names+=,$v
+  done
+  # A fast run has a T1a of its own, at rest, so each gives the same results.
+  if [ -n "${T1A_UNPACED:-}" ] && [ -z "${T1A_SHM:-}" ]; then
+    own_t1a=/dev/shm/t1a-twin-$$
+    on_twin+=("T1A_SHM=$own_t1a"); names+=,T1A_SHM
+  fi
+  # A script's path is from the folder myrio was started in.
+  [ -z "${T1A_SCRIPT:-}" ] || on_twin+=("T1A_SCRIPT=$(realpath "$T1A_SCRIPT")")
+  on_twin+=("$twin/qemu-arm" -U "$names" -E "LD_LIBRARY_PATH=$twin/arm" -cpu cortex-a9 -L "${MYRIO_SYSROOT:-/opt/nilrt-sysroot}"
+            -plugin "$twin/clock.so" "$@" "./build/$name")
+  ulimit -c 0
+  [ -z "${T1A_UNPACED:-}" ] || return 0   # over too soon to watch
+  if ! panel_answers; then
+    setsid -f "$twin/twin-server" --port "$panel_port" </dev/null >/tmp/twin-server.log 2>&1 || true
+    for _ in $(seq 40); do panel_answers && break; sleep 0.05; done
+  fi
+  if panel_answers; then echo "myrio: the twin's panel is at http://localhost:$panel_port"
+  else echo "myrio: the twin's panel couldn't start, so the program runs without it: $(tail -n 1 /tmp/twin-server.log 2>/dev/null)" >&2; fi
+}
+panel_answers() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 "http://127.0.0.1:$panel_port/state" 2>/dev/null)" = 200 ]; }
+
+# A sandbox's program, or gdbserver for it, or a lab's program on the twin, runs
+# here as a child of myrio,
 # whose process ID is in build/current.pid while it runs. Ctrl-C reaches the
 # program; myrio waits for it (trap :) and says how it ended.
 # here COMMAND...: run COMMAND in the lab folder; sets status. Bash's own
@@ -250,13 +307,13 @@ stop_forward() {
   [ "$(cat "$current.forward" 2>/dev/null)" != "$pid" ] || rm -f "$current.forward"
 }
 
-# stop_here: stop the sandbox session that's running, if any: SIGTERM, then
+# stop_here: stop the session that's running here, if any: SIGTERM, then
 # SIGKILL after 2.5 seconds, as on the board. gdbserver ends the program it
 # started when it exits.
 stop_here() {
   local pid i
   pid=$(cat "$current.pid" 2>/dev/null) || return 0
-  # Only a sandbox program (./build/NAME) or its gdbserver: the file is stale
+  # Only a program (./build/NAME), its gdbserver or its QEMU: the file is stale
   # if VS Code closed the terminal, and the ID may be another process's now.
   if [ -n "$pid" ] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q '\./build/' &&
      kill -TERM "$pid" 2>/dev/null; then
@@ -330,7 +387,7 @@ use_link() {
 link_trouble() {
   case $1 in
     "") die "the RTC Book D1a Link extension isn't answering at $link. Check that it's installed: it shows \"D1a\" in VS Code's status bar." ;;
-    none) die "no myRIO is on USB. Check that it's powered on and its USB cable is plugged in. If it just started, wait 30 seconds." ;;
+    none) die "no myRIO is on USB. Check that it's powered on and its USB cable is plugged in. If it just started, wait 30 seconds.$or_twin" ;;
     driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
     busy) die "another program on this computer has the myRIO's USB connection open. Close it, then run \"D1a: Restart USB Link\" from VS Code's Command Palette." ;;
     version:*) die "the RTC Book D1a Link extension uses link version ${1#version:}, and this container uses version 1. Update the RTC Book D1a Link extension in VS Code's Extensions view, then rebuild the container (Dev Containers: Rebuild Container)." ;;
@@ -456,10 +513,13 @@ lost_board() {
 libc_older() { [ "$(printf '%s\n' "$1" 2.23 | sort -V | sed -n 1p)" != 2.23 ]; }
 
 cmd=${1:-}; shift || true
+# What to add when there's no board to run a lab on.
+or_twin=
+case $cmd in run|debug) or_twin=" To run labs without the board, on the T1a twin, run: myrio target twin" ;; esac
 case $cmd in
   build|run|debug) use_root "${1:-.}" ;;
   fetch) use_root "${2:-.}" ;;
-  stop|setup|ssh|address|check) use_root . ;;
+  stop|setup|ssh|address|check|target) use_root . ;;
 esac
 case $cmd in
   build) build "${1:-.}" ;;
@@ -474,6 +534,15 @@ case $cmd in
       stop_here; record_current run computer
       echo "myrio: running $name on this computer (Ctrl-C stops it)"
       here "./build/$name"
+      say_ended "$name" $status
+      exit $status
+    fi
+    if [ "$(where_runs)" = twin ]; then
+      stop_here; record_current run twin
+      use_twin
+      echo "myrio: running $name on the T1a twin (Ctrl-C stops it)"
+      here "${on_twin[@]}"
+      [ -z "${own_t1a:-}" ] || rm -f "$own_t1a"
       say_ended "$name" $status
       exit $status
     fi
@@ -513,6 +582,22 @@ case $cmd in
       esac
       exit $status
     fi
+    if [ "$(where_runs)" = twin ]; then
+      stop_here; stop_forward; record_current debug twin
+      use_twin -g "$gdb_port"
+      echo "myrio: starting $name on the T1a twin for the debugger"
+      # QEMU doesn't say when it's listening, and VS Code waits for gdbserver's words.
+      (for _ in $(seq 200); do
+         if [ -n "$(ss -Hltn "sport = :$gdb_port" 2>/dev/null)" ]; then echo "Listening on port $gdb_port"; break; fi
+         sleep 0.05
+       done) &
+      here "${on_twin[@]}"
+      case $status in
+        130|137|143) echo "myrio: debugging stopped"; exit 0 ;;
+      esac
+      say_ended "$name" $status
+      exit $status
+    fi
     copy debug; stop_on_board $previous $name; stop_here
     gdbserver=$(board_gdbserver)
     start_forward
@@ -531,7 +616,7 @@ case $cmd in
       exit 0   # the last session is a run, which handles its own ending
     fi
     stop_forward
-    if [ "$(cat "$current.where" 2>/dev/null)" = computer ]; then stop_here; exit 0; fi
+    case $(cat "$current.where" 2>/dev/null) in computer|twin) stop_here; exit 0 ;; esac
     check_login
     name=$(current_name)
     stop_on_board "$name"
@@ -547,7 +632,10 @@ case $cmd in
       lab=$(current_lab)
     fi
     name=$(basename "$lab")
-    [ "$(where_runs)" != computer ] || die "$name runs on this computer, so the files it writes are already in its folder."
+    case $(where_runs) in
+      computer) die "$name runs on this computer, so the files it writes are already in its folder." ;;
+      twin) die "$name runs on the T1a twin, so the files it writes are already in its folder. To copy a file from the board, first run: myrio target board" ;;
+    esac
     check_login
     remote=$dir/$name/$file
     on_board "test -f $(printf %q "$remote")" || die "$file isn't on the board in $dir/$name."
@@ -631,6 +719,19 @@ case $cmd in
     else
       echo "myrio: the board's address is $host. To use USB again, run: myrio address usb"
     fi
+    ;;
+  target)
+    case ${1:-} in
+      "") ;;
+      twin|board)
+        mkdir -p "$root/.myrio" && echo "$1" > "$root/.myrio/target" || die "can't write $root/.myrio/target"
+        target=$1 ;;
+      *) die "'$1' isn't a target. Use: myrio target twin, or: myrio target board" ;;
+    esac
+    case $target in
+      twin) echo "myrio: labs run on the T1a twin, a simulated target system. To use the myRIO, run: myrio target board" ;;
+      board) echo "myrio: labs run on the myRIO. To use the T1a twin, run: myrio target twin" ;;
+    esac
     ;;
   *) sed -n '2,/^set -euo/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

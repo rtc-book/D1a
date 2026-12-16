@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../image/twin/t1a.h"
+#include "t1a.h"
 
 static int failed, checks;
 #define CHECK(ok, ...) do { checks++; if (!(ok)) { failed++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
@@ -248,6 +248,23 @@ static void grid(void) {
   printf("scenario hash %016llx\n", (unsigned long long)a);
 }
 
+/* A script's inputs end with its program; what's under way doesn't. */
+static void forgetting(void) {
+  fresh();
+  run(MS(300));
+  cmd(400, "key 7");
+  cmd(400, "gen sine 3 50");
+  cmd(301, "switch on");
+  run(MS(301.01));                               /* the contact has only just been made */
+  t1a_post(s, MS(302), EV_LCD, 'x', 1, 0, 0);
+  t1a_forget_inputs(s);
+  run(MS(500));
+  CHECK(s->key < 0 && s->keys_in == 0, "the key arrived");
+  CHECK(s->gen == GEN_OFF, "the generator changed");
+  CHECK(s->lcd[0][0] == 'x', "the character didn't arrive");
+  CHECK(s->sw_edges > 1 && s->sw_level == 0, "%u edges, level %d", s->sw_edges, s->sw_level);
+}
+
 static void bad_register(void) {
   fresh();
   uint32_t v;
@@ -260,7 +277,7 @@ static void bad_register(void) {
 }
 
 int main(void) {
-  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); bad_register();
+  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register();
   printf("model: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

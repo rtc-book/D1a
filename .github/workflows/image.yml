@@ -32,6 +32,8 @@ jobs:
         run: docker build -t d1a:test --build-arg D1A_VERSION=test image
       - name: Check the image's contents
         run: test/image-smoke.sh d1a:test
+      - name: The T1a twin's model and clock
+        run: test/twin/run.sh
       - name: Integration tests against the stand-in board
         run: test/run.sh
       - run: node test/ci-tags.js

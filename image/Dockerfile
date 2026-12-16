@@ -52,6 +52,11 @@ ARG QEMU_SHA256=38a1a09f349660cb0e20b8fe5f224d6a53ec4235eb36f2e33a31e21bb6138147
 RUN curl -fsSL -o /tmp/qemu.tar.xz https://download.qemu.org/qemu-$QEMU_VERSION.tar.xz \
  && echo "$QEMU_SHA256  /tmp/qemu.tar.xz" | sha256sum -c - \
  && mkdir /src && tar -xJf /tmp/qemu.tar.xz -C /src --strip-components=1
+# Two messages of its own are left out, as myrio says how a program ended: that
+# a program which crashed "dumped core", which isn't so here, and that the
+# debugger ended it.
+RUN cd /src && sed -i 's/^    if (core_dumped) {$/    if (0) {/' linux-user/signal.c && grep -q '^    if (0) {$' linux-user/signal.c \
+ && sed -i '/error_report("QEMU: Terminated via GDBstub");/d' gdbstub/gdbstub.c && ! grep -q 'Terminated via GDBstub' gdbstub/gdbstub.c
 COPY twin/cross.sh /cross.sh
 RUN . /cross.sh && cd /src \
  && ./configure --cross-prefix="$CROSS" --target-list=arm-linux-user --enable-plugins \
