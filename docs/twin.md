@@ -1,0 +1,52 @@
+# The T1a twin: running labs automatically, and its tests
+
+The T1a twin is the simulated target system in the image. The book tells students how to use it: <https://rtcbook.org/t1a-twin>. The design, with how its clock works, is in [`superpowers/specs/2026-12-16-t1a-twin-design.md`](superpowers/specs/2026-12-16-t1a-twin-design.md).
+
+## Run a lab with inputs from a file
+
+Write the inputs in a text file, one on each line: a board time in milliseconds, then a command. This one is for lab exercise 4:
+
+```
+100 type 5
+2000 type 3
+4000 print on
+10000 stop on
+10200 print off
+```
+
+In a terminal in the development container, with the lab's folder as the working directory:
+
+```
+T1A_SCRIPT=inputs.txt T1A_UNPACED=1 MYRIO_TARGET=twin myrio run
+```
+
+- `T1A_SCRIPT` names the file. The path is from the working directory.
+- `T1A_UNPACED=1` runs the program as fast as the computer can, on a simulated target system of its own, without the panel. Without it, the program runs in real time and the panel shows it.
+- `MYRIO_TARGET=twin` chooses the twin for this run, whichever the workspace is set to.
+
+The status of `myrio run` is the program's. Files that the program writes, such as `Lab4_10.mat`, go in the lab's folder. Two runs with the same program and inputs write the same data.
+
+| Command | Meaning |
+|---|---|
+| `key K` | Press and release a key of the keypad. `K` is `0` to `9`, `.`, `-`, `UP`, `DWN`, `ENT` or `DEL`. |
+| `keydown K`, `keyup K` | Press a key, and release it |
+| `type TEXT` | Press the keys of a number one after the other, then `ENT` |
+| `print on`, `stop on` | Lab exercise 4's switches, or `off` |
+| `switch on` | Lab exercise 5's interrupt switch, or `off` |
+| `debounce on` | The debouncing circuit on the interrupt switch, or `off` |
+| `gen sine A F O` | The function generator: amplitude `A` in V, frequency `F` in Hz and offset `O` in V. Also `square` and `triangle`, and `gen off`. |
+| `load M` | Friction torque of a hand on the shaft, in mN·m, 0 to 20 |
+| `friction off` | No dry friction in the motor, or `on` |
+| `button on` | The myRIO's own button, or `off` |
+
+A file can have 1024 inputs. `type` is one input for each key.
+
+## Tests
+
+| Command | What it tests |
+|---|---|
+| `test/twin/run.sh` | The hardware model, and the clock: each case runs as fast as possible, in real time and on an overloaded computer, and must give the same results each time |
+| `test/twin/run.sh crowd files` | Some of the clock's cases, by name (`test/twin/clock/clock.c`) |
+| `test/run.sh 80-twin` | `myrio` with the twin: run, stop, debug, pause, the panel's server |
+
+`T1A_STATS=1` makes the program print the board time, the computer's time and the number of register accesses when it ends. `T1A_TRACE=FILE` writes each register access with its board time to a file.
