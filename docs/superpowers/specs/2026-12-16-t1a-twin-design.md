@@ -1,6 +1,6 @@
 # T1a twin: design
 
-Status: approved as a concept 2026-12-16 (task #1074). Rico asked for design, build, test and release in one go.
+Status: approved as a concept 2026-12-16 (task #1074), with design, build, test and release in one go. This describes the twin as built.
 
 ## Intent
 
@@ -52,7 +52,7 @@ Compiling the labs for the container's own processor was also ruled out: lab 4 c
 
 - **`image/twin/clock.c`**: the QEMU plugin. It owns time.
 - **`image/twin/t1a.c`, `t1a.h`**: the simulated hardware, one state structure in shared memory. Compiled into both the plugin and the server. It has no notion of the wall clock: its only time input is "advance to board time t".
-- **`image/twin/server.c`**: serves the panel on port 4770 and passes inputs on.
+- **`image/twin/server.c`**: serves the panel on port 4770 and passes inputs on. The panel asks it for the state many times a second. It answers only requests for localhost.
 - **`image/twin/stand-ins/`**: the two ARM libraries.
 - **`image/twin/panel/`**: the page. Plain HTML, CSS and JavaScript with no build step or outside requests, since students work offline.
 - **`image/bin/myrio`**: chooses the board or the twin.
@@ -84,7 +84,7 @@ Each thread of the program has its own board time, in picoseconds.
 
 ### Rules
 
-1. **One thread runs at a time: the one furthest behind in board time.** Ties go to the older thread. Two busy threads take turns every 100 µs of board time.
+1. **One thread runs at a time: the one furthest behind in board time.** Ties go to the thread in the lower slot, which is the older one unless a slot has been used again. Two busy threads take turns every 100 µs of board time.
 2. **A thread touches the hardware only when no other thread could still act earlier.** Interrupt waits, sleeps, futexes and clock reads follow the same rule.
 3. **The hardware never goes past the earliest time any thread could act.** Each access checks this, and the count of violations must be zero.
 4. **The wall clock sets only the pace.** Board time stays within 3 ms ahead of the wall clock. If the computer falls more than 250 ms behind, the twin drops the difference and shows that it's running slower than real time. Results don't change.
@@ -96,11 +96,37 @@ Rules 1 to 3 make the program a deterministic discrete-event simulation. Waiting
 
 - At a breakpoint, every thread and the motor stop. On the board the motor keeps turning. The guide says so.
 - The board has two cores. With three or more busy threads, the twin runs them as if each had its own core.
-- `setitimer`, `alarm` and POSIX timers run on the wall clock. No lab uses them.
+- `setitimer`, `alarm`, POSIX timers and `timerfd` run on the wall clock, and the program gets a note saying so. No lab uses them.
+- Threads' priorities can be set and read but make no difference.
 
-### Threads blocked in the plugin
+### Threads that wait
 
-Blocked threads return to QEMU at least every 50 ms (a system call restarts; a compute loop runs one block), so Ctrl-C, Pause and process exit always get through. Retries add no board time.
+A thread that waits returns to QEMU every so often, so that Ctrl-C, Pause and the program's end get through. A system call restarts (every 50 ms), and a computing thread starts its block of instructions over without running any of it (every 5 ms). Retries add no board time.
+
+A waiting thread wakes only for something with a board time: its time limit, an interrupt, or what another thread did. In particular it doesn't look at its futex's value when it returns to QEMU. It did at first, and then a thread could wake before the other thread's `FUTEX_WAKE`, or after it, depending on how busy the computer was. The exception is a futex that another process could change, after a `fork`.
+
+### Signals
+
+A signal from one thread to another is kept in the plugin until its board time, and then the thread sends it to itself. The plugin records the call that it interrupts. When the handler returns, the call ends with `EINTR` or goes on with the time limit it had, by Linux's rules: `SA_RESTART`, and which calls never restart.
+
+### Files
+
+`read`, `write`, `select`, `poll` and the like wait in the plugin and not in Linux, so threads that talk through a pipe do it in board time. Input from outside, such as a key in the terminal, arrives at the board time it is then.
+
+### Pause
+
+QEMU's user mode reads gdb's connection only while the program is stopped, so gdb's Pause did nothing. The plugin watches the connection and stops the program with SIGINT when gdb asks.
+
+### Runs without the wall clock
+
+`T1A_UNPACED=1` runs a program as fast as the computer can. `myrio run` gives such a run a T1a of its own, so a panel doesn't disturb it. With `T1A_SCRIPT`, a file of inputs at exact board times, this is how to test a lab automatically.
+
+### Known limits
+
+- A signal from outside the program, such as Ctrl-C, can arrive up to 50 ms late.
+- Child processes run on the computer's clock and can't use the hardware.
+- A robust mutex isn't released when its owner ends, because QEMU's user mode doesn't support that.
+- At most 256 threads at a time.
 
 ## Simulated T1a
 
@@ -142,7 +168,7 @@ One page, light and dark, usable at VS Code's split-editor width and on a projec
  +----------------+  +-------------------------------------+
 ```
 
-The computer's keyboard works for the keypad. Switches can be pressed or held. The panel stays open between programs.
+The computer's keyboard works for the keypad. Each switch is on while it is pressed. The panel stays open between programs.
 
 ## Using it
 
