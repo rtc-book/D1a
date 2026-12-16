@@ -27,7 +27,7 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker ps 
 
 4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as the guide says ([macOS](https://rtcbook.org/d1a-setup#d1a-macos), steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens.
 5. Install the extension from the Marketplace as the guide says (macOS, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
-6. Check the extension's version in the Extensions view. Expected: 2.1.0.
+6. Check the extension's version in the Extensions view. Expected: 2.6.0.
 7. Quit Docker Desktop (the whale in the menu bar > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code starts Docker Desktop, waits for it, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in iCloud Drive's Desktop or Documents (with **Desktop & Documents Folders** on in iCloud settings). Expected: a warning that the folder is synced by iCloud Drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
 9. Choose **Put it in …** (or **Choose another folder…** and a folder that isn't synced). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container.
