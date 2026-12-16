@@ -98,6 +98,8 @@ Rules 1 to 3 make the program a deterministic discrete-event simulation. Waiting
 - The board has two cores. With three or more busy threads, the twin runs them as if each had its own core.
 - `setitimer`, `alarm`, POSIX timers and `timerfd` run on the wall clock, and the program gets a note saying so. No lab uses them.
 - Threads' priorities can be set and read but make no difference.
+- A busy thread that looks at a variable can see another busy thread's change up to 100 µs late, because the two take turns.
+- A turn of a loop that does nothing, such as `while (1);`, costs 100 cycles. With its real cost, QEMU would run it at barely real time.
 
 ### Threads that wait
 
@@ -107,11 +109,15 @@ A waiting thread wakes only for something with a board time: its time limit, an 
 
 ### Signals
 
-A signal from one thread to another is kept in the plugin until its board time, and then the thread sends it to itself. The plugin records the call that it interrupts. When the handler returns, the call ends with `EINTR` or goes on with the time limit it had, by Linux's rules: `SA_RESTART`, and which calls never restart.
+A signal from one thread to another is kept in the plugin until its board time, and then the thread sends it to itself. This includes real-time signals and the one that `pthread_cancel` uses. The plugin records the call that it interrupts. When the handler returns, the call ends with `EINTR` or goes on with the time limit it had, by Linux's rules: `SA_RESTART`, and which calls never restart.
+
+A signal that the thread ignores is dropped. One that the thread blocks goes to Linux, which keeps it until the thread unblocks it or waits for it. A signal for the whole process goes to a thread that doesn't block it, `main` first.
+
+`pause`, `sigwait`, `sigtimedwait` and `sigsuspend` wait in the plugin, so their time limits are in board time. When the signal has come, Linux does the call, which is then over at once.
 
 ### Files
 
-`read`, `write`, `select`, `poll` and the like wait in the plugin and not in Linux, so threads that talk through a pipe do it in board time. Input from outside, such as a key in the terminal, arrives at the board time it is then.
+`read`, `write`, `select`, `poll`, `epoll_wait` and the like wait in the plugin and not in Linux, so threads that talk through a pipe do it in board time. Input from outside, such as a key in the terminal, arrives at the board time it is then.
 
 ### Pause
 
@@ -127,6 +133,8 @@ QEMU's user mode reads gdb's connection only while the program is stopped, so gd
 - Child processes run on the computer's clock and can't use the hardware.
 - A robust mutex isn't released when its owner ends, because QEMU's user mode doesn't support that.
 - At most 256 threads at a time.
+- System V semaphores and message queues, file locks, opening a FIFO, and writing more to a pipe than it has room for wait in Linux. If such a call has to wait, the whole twin waits with it, for up to half a second.
+- QEMU doesn't have the real-time signals 61 to 64.
 
 ## Simulated T1a
 

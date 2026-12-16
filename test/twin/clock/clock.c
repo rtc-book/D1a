@@ -17,9 +17,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/select.h>
+#include <sys/times.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -400,6 +402,11 @@ static void limits(void) {
   getrusage(RUSAGE_SELF, &b);
   long long used = (b.ru_utime.tv_sec - a.ru_utime.tv_sec) * 1000000000LL + (b.ru_utime.tv_usec - a.ru_utime.tv_usec) * 1000LL;
   within("getrusage has the time computed", used - (t1 - t0), -10000, 10000);
+  struct tms use;
+  clock_t c0 = times(&use);
+  sleep_ns(50000000);
+  check("times() is board time, with and without an address", times(NULL) - c0 == 5);
+  check("nice() gives the new value", nice(5) == 5 && nice(0) == 5);
 }
 
 /* Many threads that meet at a barrier, share a lock and wait for a broadcast,
@@ -603,6 +610,46 @@ static void *holds_and_lets_go(void *unused) {
   }
   return unused;
 }
+static pthread_cond_t bell = PTHREAD_COND_INITIALIZER;
+static int rung, answered;
+static void *rings(void *unused) {
+  for (int k = 0; k < 3; k++) {
+    sleep_ns(5000000);
+    pthread_mutex_lock(&heir);
+    rung++;
+    pthread_cond_signal(&bell);
+    spin(1000);
+    pthread_mutex_unlock(&heir);
+  }
+  return unused;
+}
+static void *waits_for_three(void *unused) {
+  pthread_mutex_lock(&heir);
+  while (rung < 3) pthread_cond_wait(&bell, &heir);
+  answered++;
+  spin(1000);
+  pthread_mutex_unlock(&heir);
+  return unused;
+}
+/* Two signals to a thread that waits for the mutex, a little apart. */
+static volatile int held;
+static volatile sig_atomic_t interruptions;
+static void interrupts_it(int n) { (void)n; interruptions++; }
+static void *signals_twice(void *waiter) {
+  for (int k = 0; k < 60; k++) {
+    pthread_mutex_lock(&heir);
+    held = 1;
+    sleep_ns(1000000);
+    pthread_kill(*(pthread_t *)waiter, SIGUSR1);
+    spin(k * 4);
+    pthread_kill(*(pthread_t *)waiter, SIGUSR2);
+    sleep_ns(300000);
+    held = 0;
+    pthread_mutex_unlock(&heir);
+    sleep_ns(500000);
+  }
+  return NULL;
+}
 static void priorities(void) {
   pthread_attr_t a;
   struct sched_param p = {.sched_priority = 50}, q = {0};
@@ -634,6 +681,48 @@ static void priorities(void) {
     sleep_ns(300000);
   }
   pthread_join(t, NULL);
+
+  pthread_create(&t, NULL, rings, NULL);
+  for (int k = 1; k <= 3; k++) {
+    long long t0 = NOW;
+    pthread_mutex_lock(&heir);
+    while (rung < k) pthread_cond_wait(&bell, &heir);
+    pthread_mutex_unlock(&heir);
+    within("a condition variable with that mutex", NOW - t0, 4900000, 5200000);
+  }
+  pthread_join(t, NULL);
+  struct timespec d;
+  clock_gettime(CLOCK_REALTIME, &d);
+  d.tv_nsec += 4000000;
+  if (d.tv_nsec >= 1000000000) { d.tv_sec++; d.tv_nsec -= 1000000000; }
+  pthread_mutex_lock(&heir);
+  check("which has a time limit", pthread_cond_timedwait(&bell, &heir, &d) == ETIMEDOUT);
+  rung = 0;
+  pthread_mutex_unlock(&heir);
+  pthread_t w[4];
+  for (int k = 0; k < 4; k++) pthread_create(&w[k], NULL, waits_for_three, NULL);
+  sleep_ns(1000000);
+  pthread_mutex_lock(&heir);
+  rung = 3;
+  pthread_cond_broadcast(&bell);
+  pthread_mutex_unlock(&heir);
+  for (int k = 0; k < 4; k++) pthread_join(w[k], NULL);
+  check("and a broadcast", answered == 4);
+
+  struct sigaction s = {.sa_handler = interrupts_it};
+  sigaction(SIGUSR1, &s, NULL);
+  sigaction(SIGUSR2, &s, NULL);
+  pthread_t self = pthread_self();
+  int both = 0;
+  pthread_create(&t, NULL, signals_twice, &self);
+  for (int k = 0; k < 60; k++) {
+    while (!held) sleep_ns(50000);
+    pthread_mutex_lock(&heir);
+    both += held;
+    pthread_mutex_unlock(&heir);
+  }
+  pthread_join(t, NULL);
+  check("signals don't give a thread a mutex that another one has", both == 0 && interruptions == 120);
 }
 
 /* main ends before another thread, which joins it and ends the program. */
@@ -666,6 +755,230 @@ static void sharedmem(void) {
   check("five rounds with a child process", waitpid(p, NULL, 0) == p);
 }
 
+/* main does nothing, for ever, while a thread does the work. */
+static void *works(void *unused) {
+  long long worst = 0;
+  for (int k = 1; k <= 5; k++) {
+    long long t0 = NOW;
+    sleep_ns(10000000);
+    if (NOW - t0 - 10000000 > worst) worst = NOW - t0 - 10000000;
+  }
+  within("a thread's sleeps while main does while (1);", worst, 0, 10000);
+  exit(failed);
+  return unused;
+}
+static void nothing(void) {
+  pthread_t t;
+  pthread_create(&t, NULL, works, NULL);
+  while (1);
+}
+
+/* Signals that end no wait: ignored or blocked ones, some sent just after the
+ * thread was woken; and ones that come just after the data. */
+static int pokes_with_sem;
+static void *pokes(void *s) {
+  for (int k = 0; k < 10; k++) {
+    sleep_ns(5000000);
+    if (k % 3 == 0) pthread_kill(first, SIGUSR1);
+    sleep_ns(1000000);
+    if (pokes_with_sem) sem_post(s);
+    else {
+      pthread_mutex_lock(&m);
+      turn = 1;
+      pthread_cond_signal(&c);
+      pthread_mutex_unlock(&m);
+    }
+    pthread_kill(first, SIGUSR1);
+  }
+  return NULL;
+}
+static void *writes_and_signals(void *unused) {
+  for (int k = 0; k < 9; k++) {
+    sleep_ns(5000000);
+    if (write(there[1], "x", 1) != 1) failed = 1;
+    pthread_kill(first, SIGUSR1);
+  }
+  return unused;
+}
+static void undisturbed(void) {
+  pthread_t t;
+  sem_t s;
+  sigset_t usr1;
+  first = pthread_self();
+  sem_init(&s, 0, 0);
+  sigemptyset(&usr1);
+  sigaddset(&usr1, SIGUSR1);
+  for (int how = 0; how < 4; how++) {
+    pokes_with_sem = how & 1;
+    signal(SIGUSR1, how < 2 ? SIG_IGN : SIG_DFL);
+    pthread_sigmask(how < 2 ? SIG_UNBLOCK : SIG_BLOCK, &usr1, NULL);
+    long long t0 = NOW;
+    pthread_create(&t, NULL, pokes, &s);
+    for (int k = 0; k < 10; k++) {
+      if (pokes_with_sem) { if (sem_wait(&s)) failed = 1; continue; }
+      pthread_mutex_lock(&m);
+      while (!turn) pthread_cond_wait(&c, &m);
+      turn = 0;
+      pthread_mutex_unlock(&m);
+    }
+    within(how < 2 ? "ten waits, with signals it ignores" : "ten waits, with signals it blocks", NOW - t0, 60000000, 61000000);
+    pthread_join(t, NULL);
+  }
+  on_signal(counts, 0);
+  pthread_sigmask(SIG_UNBLOCK, &usr1, NULL);
+  check("the one that waited is handled when it's unblocked", handled == 1);
+  handled = 0;
+  if (pipe(there)) failed = 1;
+  pthread_create(&t, NULL, writes_and_signals, NULL);
+  int good = 0;
+  for (int k = 0; k < 9; k++) {
+    char x;
+    struct pollfd p = {.fd = there[0], .events = POLLIN};
+    fd_set f;
+    FD_ZERO(&f);
+    FD_SET(there[0], &f);
+    if (k % 3 == 1) good += poll(&p, 1, 1000) == 1;
+    if (k % 3 == 2) good += select(there[0] + 1, &f, NULL, NULL, NULL) == 1;
+    if (k % 3 == 0) { good += read(there[0], &x, 1) == 1; continue; }
+    sleep_ns(1000000);
+    if (read(there[0], &x, 1) != 1) failed = 1;
+  }
+  pthread_join(t, NULL);
+  check("data that was there before the signal is read", good == 9 && handled == 9);
+}
+
+/* Threads that wait for signals, and calls with a signal mask. */
+static volatile long count;
+static long counted[20];
+static volatile int rounds;
+static void *kills_process(void *unused) {
+  for (int k = 0; k < 3; k++) { sleep_ns(5000000); kill(getpid(), SIGUSR1); }
+  return unused;
+}
+static void *opens_it(void *unused) {            /* main blocks the signal, this thread doesn't */
+  sigset_t s;
+  sigemptyset(&s);
+  sigaddset(&s, SIGUSR1);
+  pthread_sigmask(SIG_UNBLOCK, &s, NULL);
+  for (int k = 0; k < 3; k++) if (nanosleep(&nap, NULL) == 0) failed = 1;
+  return unused;
+}
+static void *signal_then_count(void *unused) {
+  for (int k = 0; k < 20; k++) {
+    sleep_ns(3000000);
+    count = 0;
+    handled = 0;
+    pthread_kill(first, SIGUSR1);
+    while (!handled) count++;
+    counted[k] = count;
+  }
+  rounds = 1;
+  pthread_kill(first, SIGUSR1);
+  return unused;
+}
+static long long heard, told_;
+static int values;
+static void hears(int n, siginfo_t *i, void *u) { (void)n; (void)u; heard = NOW; values = values * 10 + i->si_value.sival_int; }
+static void *queues(void *unused) {
+  for (int k = 1; k <= 3; k++) {
+    sleep_ns(3000000);
+    union sigval v = {.sival_int = k};
+    told_ = NOW;
+    pthread_sigqueue(first, SIGRTMIN + 2, v);
+  }
+  return unused;
+}
+static void listening(void) {
+  pthread_t t, u;
+  sigset_t usr1, none;
+  struct timespec five = {0, 5000000};
+  int n = 0;
+  first = pthread_self();
+  sigemptyset(&none);
+  sigemptyset(&usr1);
+  sigaddset(&usr1, SIGUSR1);
+  pthread_sigmask(SIG_BLOCK, &usr1, NULL);
+
+  pthread_kill(first, SIGUSR1);
+  sigwait(&usr1, &n);                            /* the first call also looks the function up */
+  pthread_kill(first, SIGUSR1);
+  long long t0 = NOW;
+  sigwait(&usr1, &n);
+  within("sigwait for a signal that has come doesn't wait", NOW - t0, 0, 10000);
+  check("and gives its number", n == SIGUSR1);
+  pthread_create(&t, NULL, one_signal, NULL);
+  t0 = NOW;
+  check("sigwait for one that another thread sends", sigwait(&usr1, &n) == 0 && n == SIGUSR1);
+  within("when it does", NOW - t0 - 5000000, 0, 200000);
+  pthread_join(t, NULL);
+  t0 = NOW;
+  pthread_create(&t, NULL, kills_process, NULL);
+  for (int k = 0; k < 3; k++) sigwait(&usr1, &n);
+  within("three for the process", NOW - t0 - 15000000, 0, 200000);
+  pthread_join(t, NULL);
+
+  t0 = NOW;
+  check("sigtimedwait gives up", sigtimedwait(&usr1, NULL, &five) == -1 && errno == EAGAIN);
+  within("at its time limit", NOW - t0 - 5000000, 0, 10000);
+  t0 = NOW;
+  check("so does pselect with a signal mask", pselect(0, NULL, NULL, NULL, &five, &none) == 0);
+  within("at its own", NOW - t0 - 5000000, 0, 10000);
+  int e = epoll_create(1), f[2];
+  struct epoll_event v = {.events = EPOLLIN};
+  if (pipe(f) || epoll_ctl(e, EPOLL_CTL_ADD, f[0], &v)) failed = 1;
+  t0 = NOW;
+  check("and epoll_wait", epoll_wait(e, &v, 1, 5) == 0);
+  within("too", NOW - t0 - 5000000, 0, 10000);
+  if (write(f[1], "x", 1) != 1) failed = 1;
+  t0 = NOW;
+  check("epoll_wait has what is there", epoll_wait(e, &v, 1, 5) == 1 && v.events == EPOLLIN);
+  within("at once", NOW - t0, 0, 10000);
+
+  on_signal(counts, SA_RESTART);
+  pthread_create(&t, NULL, one_signal, NULL);
+  t0 = NOW;
+  check("ppoll lets a signal through", ppoll(NULL, 0, NULL, &none) == -1 && errno == EINTR && handled == 1);
+  within("when it comes", NOW - t0 - 5000000, 0, 200000);
+  pthread_join(t, NULL);
+  pthread_create(&t, NULL, one_signal, NULL);
+  t0 = NOW;
+  check("and so does sigsuspend", sigsuspend(&none) == -1 && errno == EINTR && handled == 2);
+  within("then", NOW - t0 - 5000000, 0, 200000);
+  pthread_join(t, NULL);
+  pthread_create(&t, NULL, one_signal, NULL);
+  sleep_ns(8000000);
+  check("a blocked signal waits", handled == 2);
+  t0 = NOW;
+  check("for sigsuspend", sigsuspend(&none) == -1 && handled == 3);
+  within("which is over at once", NOW - t0, 0, 20000);
+  pthread_join(t, NULL);
+
+  handled = 0;
+  pthread_create(&t, NULL, opens_it, NULL);
+  pthread_create(&u, NULL, kills_process, NULL);
+  pthread_join(u, NULL);
+  pthread_join(t, NULL);
+  check("a signal for the process goes to the thread that doesn't block it", handled == 3);
+
+  pthread_sigmask(SIG_UNBLOCK, &usr1, NULL);
+  pthread_create(&t, NULL, signal_then_count, NULL);
+  while (!rounds) pause();
+  pthread_join(t, NULL);
+  printf("ok a thread counts until a handler has run elsewhere:");
+  for (int k = 0; k < 20; k++) printf(" %ld", counted[k]);
+  printf("\n");
+
+  struct sigaction a = {.sa_sigaction = hears, .sa_flags = SA_SIGINFO};
+  sigaction(SIGRTMIN + 2, &a, NULL);
+  pthread_create(&t, NULL, queues, NULL);
+  for (int k = 0; k < 3; k++) {
+    nanosleep(&nap, NULL);
+    within("a real-time signal's handler runs after", heard - told_, 0, 20000);
+  }
+  check("and has its values", values == 123);
+  pthread_join(t, NULL);
+}
+
 int main(int argc, char **argv) {
   static const struct { const char *name; void (*run)(void); } cases[] = {
     {"sleeps", sleeps}, {"periods", periods}, {"computing", computing}, {"interrupts", interrupts},
@@ -673,6 +986,7 @@ int main(int argc, char **argv) {
     {"processes", processes}, {"ending", ending},
     {"limits", limits}, {"crowd", crowd}, {"interrupted", interrupted}, {"files", files},
     {"priorities", priorities}, {"leaving", leaving}, {"sharedmem", sharedmem},
+    {"nothing", nothing}, {"undisturbed", undisturbed}, {"listening", listening},
   };
   for (unsigned k = 0; k < sizeof cases / sizeof *cases; k++)
     if (argc == 2 && !strcmp(argv[1], cases[k].name)) { cases[k].run(); return failed; }

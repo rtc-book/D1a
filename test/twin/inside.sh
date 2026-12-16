@@ -28,7 +28,7 @@ once() {
 
 cases=("$@")
 [ $# -gt 0 ] || cases=(sleeps periods computing interrupts locks sharing signals input processes ending
-  limits crowd interrupted files priorities leaving sharedmem)
+  limits crowd interrupted files priorities leaving sharedmem nothing undisturbed listening)
 for c in "${cases[@]}"; do
   echo "== clock: $c"
   once "$c" first T1A_UNPACED=1

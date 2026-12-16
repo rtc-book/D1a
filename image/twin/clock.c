@@ -32,6 +32,7 @@
 #include <arpa/inet.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -81,6 +82,9 @@ enum state {
 enum after { GO_ON, INTERRUPTED, OVER };
 typedef struct { int64_t num; uint64_t a[3]; uint32_t sp; ps_t until; enum after then; } Cut;
 #define CUTS 16
+/* A signal that another thread has sent, as Linux describes it. */
+typedef struct { int sig, code; uint32_t pid, uid, value; } Signal;
+#define SIGNALS 4096                  /* that a thread can have waiting */
 
 typedef struct {
   enum state st;
@@ -90,7 +94,12 @@ typedef struct {
   uint32_t irqs, irqs_hit;            /* interrupts it waits for; those that came */
   uint32_t futex;                     /* address it waits on, or 0 */
   int inherits;                       /* that's a priority inheritance mutex */
+  uint32_t mutex;                     /* or a condition variable's, and it gets this one with it */
   struct pollfd *fds; int nfds;       /* files it waits for */
+  int selects;                        /* as select does, not poll */
+  int listens;                        /* it waits for a signal */
+  uint64_t opens;                     /* and these end its wait though it blocks them, in Linux's numbers */
+  int there;                          /* what it waited for is there: Linux can do the call at once */
   uint32_t ctid;                      /* cleared, and woken, when the thread ends */
   int in;                             /* 0, or where it is in a system call that blocks: */
 #define IN_ORDER 1                    /*   waiting for its turn */
@@ -100,11 +109,11 @@ typedef struct {
   int returning;                      /* a handler has just returned */
   int goes_on;                        /* this call has the time limit `until` already */
   int tid;                            /* Linux's number for the thread */
-  int signaled;                       /* 1: sent a signal while it waited; 2: gone back to QEMU for it */
-  uint32_t signals;                   /* those it hasn't got yet, a bit each */
+  int signaled;                       /* 1: sent a signal; 2: gone back to QEMU for it */
+  int cut;                            /* and its wait wasn't over then */
+  Signal *signals; int nsignals;      /* those it hasn't got yet */
   ps_t until;                         /* when that wait would have ended */
-  int to;                             /* the thread it's sending a signal to */
-  int policy, priority;               /* what it asked for: the twin has no use for them */
+  int policy, priority, nice;         /* what it asked for: the twin has no use for them */
   int passing;                        /* 1: in a system call that Linux does */
   int64_t passing_since;
   pthread_cond_t turn;
@@ -115,7 +124,7 @@ static int nthreads, holder = -1;     /* holder: the thread that has the turn */
 static __thread int me;               /* this thread's place in T */
 static int started, closing, detached;
 static int forked;                    /* the program has made another process */
-static uint32_t sa_flags[65];         /* of the program's signal handlers */
+static uint32_t handlers[65], sa_flags[65];   /* the program's signal handlers: 0 is none, 1 ignores it */
 static pthread_mutex_t L = PTHREAD_MUTEX_INITIALIZER;
 static int64_t host0;                 /* at this host time, in ns ... */
 static ps_t board0;                   /* ... board time was this */
@@ -129,7 +138,7 @@ static T1a *hw;
 static int unpaced;
 static FILE *trace;
 static uint32_t told;
-static struct { int pending; ps_t t; uint32_t ctid; } clone_;
+static struct { int pending, from; ps_t t; uint32_t ctid; } clone_;
 static struct qemu_plugin_scoreboard *board;
 static qemu_plugin_u64 cycles;
 static struct qemu_plugin_register *cpsr, *r0, *sp;
@@ -147,7 +156,7 @@ static int paced(void) {
   int was = outside;
   outside = 0;
   for (int i = 0; i < nthreads; i++)
-    if (T[i].st == OUTSIDE_WORLD || (T[i].st == WAITING && T[i].nfds)) outside = 1;
+    if (T[i].st == OUTSIDE_WORLD || (T[i].st == WAITING && (T[i].nfds || T[i].listens))) outside = 1;
   if (outside && !was) { board0 = hw->front; host0 = host_ns(); }
   return outside;
 }
@@ -247,12 +256,30 @@ static int my_turn(int i, int64_t most) {
   return 1;
 }
 
+/* QEMU has other numbers for some signals: those of qemu-arm's signal_table_init(). */
+static int on_host(int sig) { return sig == SIGABRT ? 35 : sig < 32 ? sig : sig + 4; }
+static uint64_t set_on_host(uint64_t set) {
+  return (set & 0x7FFFFFDF) | (set >> 5 & 1) << 34 | set >> 31 << 35;
+}
+#define LAST_SIGNAL 60                /* QEMU has none for 61 to 64 */
+
+static void give_signal(int i, const Signal *s) {          /* to thread i, through Linux */
+  /* Linux takes the description only of a signal from sigqueue(). */
+  if (s->code >= 0 || s->code == SI_TKILL) { tgkill(getpid(), T[i].tid, on_host(s->sig)); return; }
+  siginfo_t info = {.si_signo = on_host(s->sig), .si_code = s->code};
+  info.si_pid = s->pid;
+  info.si_uid = s->uid;
+  info.si_value.sival_ptr = (void *)(uintptr_t)s->value;
+  syscall(SYS_rt_tgsigqueueinfo, getpid(), T[i].tid, info.si_signo, &info);
+}
+
 /* Thread i gets the signals that other threads have sent it: QEMU runs their
  * handlers as soon as the plugin returns. */
 static void get_signals(int i) {
-  uint32_t all = T[i].signals;
-  T[i].signals = 0;
-  for (int k = 1; k < 32; k++) if (all >> k & 1) tgkill(getpid(), gettid(), k);
+  int n = T[i].nsignals;
+  T[i].nsignals = 0;
+  for (int sig = 1; n && sig <= LAST_SIGNAL; sig++)
+    for (int k = 0; k < n; k++) if (T[i].signals[k].sig == sig) give_signal(i, &T[i].signals[k]);
 }
 
 /* Wait until nothing else can happen before thread i's time t, and the
@@ -291,9 +318,10 @@ static void check_again(int i) {      /* before the next block runs */
  * another thread sends it one, the signal is kept here until its board time
  * comes, and then the thread sends it to itself and goes back. So whether two
  * signals are one, as they are in Linux if the first is still waiting, depends
- * on board time too. (For one from outside, such as Ctrl-C, the thread goes
- * back when its nap ends.) Then either a handler runs, or, if the signal has
- * none, the same system call comes again and goes on waiting.
+ * on board time too. One that the thread blocks goes to Linux at once, which
+ * keeps it. (For one from outside, such as Ctrl-C, the thread goes back when
+ * its nap ends.) Then either a handler runs, or, if the signal has none, the
+ * same system call comes again and goes on waiting.
  *
  * The call that comes again is a block of instructions that starts with SVC. A
  * handler's first block doesn't, which is how check_in() knows one is running.
@@ -309,27 +337,98 @@ static uint32_t value_of(struct qemu_plugin_register *reg) {
   return v;
 }
 
-static void signal_to(int from, int tid) {
-  for (int i = 0; i < nthreads; i++)
-    if (i != from && T[i].st != FREE && T[i].tid == tid && !T[i].signaled) {
-      if (T[i].st == OUTSIDE_WORLD) {            /* in Linux's pause() or sigwait() */
-        wake(i, T[from].t + COST_WAKE);
-        T[i].passing_since = host_ns();
-        continue;
-      }
-      T[i].signaled = 1;
-      if (T[i].st != WAITING) continue;
-      T[i].until = T[i].wake;
-      uint32_t irqs = T[i].irqs;
-      wake(i, T[from].t + COST_WAKE);
-      T[i].irqs = irqs;
-    }
+/* The signals thread i blocks, in Linux's numbers: QEMU keeps Linux's mask the
+ * same as the program's while the program runs or is in the plugin. */
+static uint64_t blocked(int i) {
+  char path[60], text[4096];
+  snprintf(path, sizeof path, "/proc/self/task/%d/status", T[i].tid);
+  int f = open(path, O_RDONLY | O_CLOEXEC);
+  ssize_t n = f < 0 ? -1 : read(f, text, sizeof text - 1);
+  if (f >= 0) close(f);
+  text[n < 0 ? 0 : n] = 0;
+  char *line = strstr(text, "SigBlk:");
+  return line ? strtoull(line + 7, NULL, 16) : 0;
 }
+/* Those that wait because this thread blocks them. */
+static uint64_t pending(void) {
+  uint64_t set = 0;
+  syscall(SYS_rt_sigpending, &set, sizeof set);
+  return set;
+}
+static int ignored(int sig) {
+  int by_default = sig == SIGCHLD || sig == SIGCONT || sig == SIGURG || sig == SIGWINCH;
+  return handlers[sig] == 1 || (!handlers[sig] && by_default);
+}
+
+/* The thread that gets a signal for the whole process: main, if it can. */
+static int receiver(int sig) {
+  int m = -1;
+  for (int i = 0; i < nthreads; i++)
+    if (T[i].st != FREE && !((blocked(i) & ~T[i].opens) >> (on_host(sig) - 1) & 1)) {
+      if (T[i].tid == getpid()) return i;
+      if (m < 0) m = i;
+    }
+  return m;
+}
+
+/* Thread i sends thread k a signal, at i's board time. */
+static void send_signal(int i, int k, Signal s) {
+  int bit = on_host(s.sig) - 1, blocks = blocked(k) >> bit & 1, outside = T[k].st == OUTSIDE_WORLD;
+  if (!blocks && ignored(s.sig)) return;
+  if (k == i || outside || (blocks && !(T[k].opens >> bit & 1))) {
+    give_signal(k, &s);
+    if (k != i && outside && !blocks) {          /* Linux ends the call it's in */
+      wake(k, T[i].t + COST_WAKE);
+      T[k].passing_since = host_ns();
+    }
+    return;
+  }
+  for (int n = 0; n < T[k].nsignals; n++) if (s.sig < 32 && T[k].signals[n].sig == s.sig) return;
+  if (T[k].nsignals % 16 == 0) T[k].signals = realloc(T[k].signals, (T[k].nsignals + 16) * sizeof s);
+  T[k].signals[T[k].nsignals++] = s;
+  if (T[k].signaled) return;
+  T[k].signaled = 1;
+  T[k].cut = T[k].st == WAITING;
+  if (!T[k].cut) return;
+  uint32_t irqs = T[k].irqs;
+  T[k].until = T[k].wake;
+  wake(k, T[i].t + COST_WAKE);
+  T[k].irqs = irqs;
+}
+
+/* Whether thread i still waits, perhaps with a signal on its way to it. */
+static int waits(int i) { return T[i].st == WAITING || (T[i].st == READY && T[i].signaled && T[i].cut); }
+/* What it waited for came first. */
+static void came(int i, ps_t t) {
+  T[i].futex = T[i].cut = 0;
+  if (T[i].st == WAITING) wake(i, t);
+}
+
+/* poll(), without waiting, or the same with what select() calls ready. */
+static int ready(struct pollfd *p, int n, int selects) {
+  int r = poll(p, n, 0);
+  if (r <= 0 || !selects) return r;
+  r = 0;
+  for (int k = 0; k < n; k++) {
+    short for_ = p[k].events, is = p[k].revents;
+    if (is & POLLNVAL || (for_ & POLLIN && is & (POLLIN | POLLHUP | POLLERR)) ||
+        (for_ & POLLOUT && is & (POLLOUT | POLLERR)) || (for_ & is & POLLPRI)) r++;
+  }
+  return r;
+}
+static int files_are_ready(int i) { return T[i].nfds && ready(T[i].fds, T[i].nfds, T[i].selects); }
 
 static int waits_for_files(int64_t num) {        /* read, write and the like, but not select and poll */
   switch (num) {
     case 3: case 4: case 145: case 146: case 276: case 277: case 285: case 289: case 290: case 291: case 292:
     case 296: case 297: case 366: return 1;
+  }
+  return 0;
+}
+/* Those with a time limit of their own, which they keep from their start. */
+static int selects_or_polls(int64_t num) {
+  switch (num) {
+    case 142: case 168: case 252: case 335: case 336: case 346: case 413: case 414: return 1;
   }
   return 0;
 }
@@ -340,24 +439,27 @@ static void handler_runs(int i) {
     Cut c = {.num = T[i].num, .a = {T[i].arg1, T[i].arg2, T[i].arg3}, .sp = value_of(sp)};
     uint32_t sig = value_of(r0);
     int restart = sig < 65 && sa_flags[sig] & 0x10000000;                      /* SA_RESTART */
-    int cut = T[i].st == WAITING || T[i].signaled || T[i].in != IN_WAIT;       /* else its wait was over */
+    int waited = T[i].in == IN_WAIT, op = c.num == 240 ? (int)(c.a[1] & 0x7F) : -1;
+    int cut = waited && (T[i].st == WAITING || (T[i].signaled && T[i].cut));   /* else its wait was over */
+    if (cut && files_are_ready(i)) cut = 0;
     if (T[i].st == WAITING) { T[i].until = T[i].wake; wake(i, hw->front); }
-    else if (!cut) T[i].until = T[i].wake;
+    else if (waited && !cut) T[i].until = T[i].wake;
     c.until = T[i].until;
-    if (c.num == TWIN_SYSCALL) c.then = c.a[0] == TWIN_UART ? OVER : GO_ON;   /* the characters are on their way */
-    else if (c.num == 240 && !T[i].futex) c.then = OVER;
-    else if (!cut || T[i].inherits) c.then = GO_ON;
-    else if (c.num == 240 && c.until == T1A_NEVER) c.then = restart ? GO_ON : INTERRUPTED;
-    else if (waits_for_files(c.num)) c.then = restart ? GO_ON : INTERRUPTED;
-    else c.then = INTERRUPTED;                   /* sleeps, select, poll, and futexes with a time limit */
+    if (c.num == TWIN_SYSCALL) c.then = c.a[0] == TWIN_UART ? OVER : GO_ON;    /* the characters are on their way */
+    else if (op >= 0 && waited && !T[i].futex) c.then = OVER;
+    else if (waited ? !cut : !selects_or_polls(c.num)) c.then = GO_ON;         /* or hadn't begun again */
+    else if (op == 6 || op == 11) c.then = GO_ON;                              /* mutexes with priority inheritance */
+    else if ((op >= 0 && c.until == T1A_NEVER) || waits_for_files(c.num)) c.then = restart ? GO_ON : INTERRUPTED;
+    else c.then = INTERRUPTED;                   /* sleeps, select, poll, pause, and futexes with a time limit */
     /* Handlers that were left with longjmp() don't return: forget their calls. */
     while (T[i].ncuts && T[i].cuts[T[i].ncuts - 1].sp <= c.sp) T[i].ncuts--;
     if (T[i].ncuts == CUTS) memmove(T[i].cuts, T[i].cuts + 1, sizeof(Cut) * --T[i].ncuts);
     T[i].cuts[T[i].ncuts++] = c;
   }
-  T[i].futex = T[i].irqs = T[i].inherits = T[i].nfds = 0;
-  T[i].signaled = T[i].goes_on = 0;
-  T[i].in = 0;
+  T[i].futex = T[i].mutex = T[i].irqs = T[i].inherits = T[i].nfds = T[i].listens = 0;
+  T[i].opens = 0;
+  T[i].signaled = T[i].nsignals > 0;
+  T[i].in = T[i].goes_on = 0;
 }
 
 /* Wait for what thread i asked for in its system call. Returns 1 when that's
@@ -365,16 +467,29 @@ static void handler_runs(int i) {
 static int wait_over(int i, int64_t nap) {
   if (T[i].signaled == 2) {                      /* no handler ran */
     T[i].signaled = 0;
-    T[i].irqs_hit = hw->irq & T[i].irqs;
-    /* A futex may have been woken meanwhile. Its callers check again. */
-    if (!T[i].futex && !T[i].irqs_hit && !(T[i].nfds && poll(T[i].fds, T[i].nfds, 0))) {
-      T[i].wake = T[i].until;
-      leave(i, WAITING);
+    if (T[i].cut) {
+      T[i].irqs_hit = hw->irq & T[i].irqs;
+      /* A futex's callers check again. */
+      if (!T[i].futex && !T[i].irqs_hit && !files_are_ready(i)) {
+        T[i].wake = T[i].until;
+        leave(i, WAITING);
+      }
     }
   }
-  if (!my_turn(i, nap)) return 0;
-  if (T[i].signaled) { T[i].signaled = 2; get_signals(i); return 0; }
-  T[i].in = 0;
+  if (!my_turn(i, T[i].opens ? NAP_BLOCK : nap)) {
+    /* QEMU doesn't hear of a signal from outside that the thread blocks. */
+    if (T[i].st == WAITING && T[i].opens && pending() & T[i].opens) wake(i, hw->front);
+    return 0;
+  }
+  if (T[i].signaled) {
+    T[i].signaled = 2;
+    get_signals(i);
+    if (!T[i].opens || !(pending() & T[i].opens)) return 0;
+    T[i].signaled = 0;
+  }
+  T[i].there = T[i].opens && pending() & T[i].opens;
+  T[i].opens = 0;
+  T[i].in = T[i].listens = 0;
   return 1;
 }
 
@@ -394,7 +509,7 @@ static void check_in(unsigned cpu, void *block) {
   if (holder == i) {
     pump();
     int m = next_thread(i);
-    if (m >= 0 && earliest(m) + QUANTUM < T[i].t) leave(i, READY);
+    if (m >= 0 && T[i].t - earliest(m) > QUANTUM) leave(i, READY);
   }
   int ok = take_turn(i, NAP_BLOCK) || closing;
   if (ok && T[i].signaled && !closing) { T[i].signaled = 0; get_signals(i); ok = 0; }
@@ -434,6 +549,20 @@ static unsigned cost(uint32_t w) {
   }
 }
 
+/* Whether a block of instructions is a loop that does nothing, such as
+ * `while (1);`: any NOPs, and a branch to the first of them. */
+static int idles(struct qemu_plugin_tb *tb, size_t n) {
+  for (size_t k = 0; k < n; k++) {
+    struct qemu_plugin_insn *in = qemu_plugin_tb_get_insn(tb, k);
+    uint32_t w = 0, back = -(uint32_t)(k + 2);
+    size_t size = qemu_plugin_insn_size(in);
+    qemu_plugin_insn_data(in, &w, size);
+    if (k == n - 1) return w == (size == 2 ? 0xE000 | (back & 0x7FF) : 0xEA000000 | (back & 0xFFFFFF));
+    if (size == 2 ? w != 0xBF00 && w != 0x46C0 : w != 0xE320F000 && w != 0xE1A00000) return 0;
+  }
+  return 0;
+}
+
 static void translate(qemu_plugin_id_t id, struct qemu_plugin_tb *tb) {
   (void)id;
   size_t n = qemu_plugin_tb_n_insns(tb);
@@ -455,6 +584,12 @@ static void translate(qemu_plugin_id_t id, struct qemu_plugin_tb *tb) {
     qemu_plugin_insn_data(in, &w, 4);
     c += cost(w);
   }
+  /* A branch costs nothing, but time must go on in a loop that is nothing else.
+   * A turn of a loop that does nothing takes longer here, so that QEMU has fewer
+   * to do: it could hardly keep up. (A block that starts with a system call may
+   * start over any number of times, and stays at 0.) */
+  if (idles(tb, n)) c = 100;
+  else if (!c && !call) c = 1;
   /* The check comes first, so a block that starts over isn't counted twice. */
   qemu_plugin_register_vcpu_tb_exec_cond_cb(tb, check_in, QEMU_PLUGIN_CB_RW_REGS_PC, QEMU_PLUGIN_COND_GE,
                                             cycles, SLICE, (void *)(uintptr_t)(qemu_plugin_tb_vaddr(tb) | call));
@@ -527,10 +662,9 @@ static int wake_futex(uint32_t address, int most, ps_t t) {
   while (n < most) {                             /* the one that has waited longest, first */
     int m = -1;
     for (int i = 0; i < nthreads; i++)
-      if (T[i].st == WAITING && T[i].futex == address && !T[i].inherits && (m < 0 || T[i].t < T[m].t)) m = i;
+      if (waits(i) && T[i].futex == address && !T[i].inherits && !T[i].mutex && (m < 0 || T[i].t < T[m].t)) m = i;
     if (m < 0) break;
-    T[m].futex = 0;
-    wake(m, t + COST_WAKE);
+    came(m, t + COST_WAKE);
     n++;
   }
   return n;
@@ -549,7 +683,7 @@ static int twin_call(int i, uint64_t op, uint64_t a, uint64_t b, uint64_t c, uin
       T[i].irqs_hit = hw->irq & a;
       if (!T[i].irqs_hit) {
         T[i].irqs = a;
-        start_waiting(i, (uint32_t)b == 0xFFFFFFFF ? T1A_NEVER : T[i].t + (ps_t)b * PS_MS);
+        start_waiting(i, deadline(i, (uint32_t)b == 0xFFFFFFFF ? T1A_NEVER : T[i].t + (ps_t)b * PS_MS));
       }
     }
     if (T[i].in == IN_WAIT && !wait_over(i, NAP_CALL)) return 0;
@@ -620,13 +754,13 @@ static int inheriting(int i, uint64_t a, int op, uint64_t time, uint64_t *ret) {
     if ((v & OWNER) != (uint32_t)T[i].tid) { *ret = (uint64_t)-EPERM; return 1; }
     int m = -1, waiters = 0;
     for (int k = 0; k < nthreads; k++)
-      if (T[k].st != FREE && T[k].inherits && T[k].futex == a) {
+      if (T[k].inherits && T[k].futex == a && waits(k)) {
         waiters++;
-        if (T[k].st == WAITING && (m < 0 || T[k].t < T[m].t)) m = k;
+        if (m < 0 || T[k].t < T[m].t) m = k;
       }
     v = m < 0 ? 0 : (uint32_t)T[m].tid | (waiters > 1 ? WAITERS : 0);
     put(a, &v, 4);
-    if (m >= 0) { T[m].futex = 0; wake(m, T[i].t + COST_WAKE); }
+    if (m >= 0) came(m, T[i].t + COST_WAKE);
     return 1;
   }
   for (;;) {                                     /* lock, or try to */
@@ -658,6 +792,32 @@ static int inheriting(int i, uint64_t a, int op, uint64_t time, uint64_t *ret) {
   }
 }
 
+/* Signal a condition variable, at a, whose mutex, at a2, has priority
+ * inheritance: the first thread that waits gets the mutex if it's free, and
+ * the others wait for it from now on. */
+static int requeue(int i, uint64_t a, uint32_t v, int64_t most, uint64_t a2, uint64_t *ret) {
+  uint32_t now = 0, word = 0;
+  if (!in_order(i)) return 0;
+  T[i].t += COST_SYSCALL;
+  get(a, &now, 4);
+  get(a2, &word, 4);
+  if (now != v) { *ret = (uint64_t)-EAGAIN; return 1; }
+  int n = 0;
+  for (; n < most; n++) {
+    int m = -1;
+    for (int k = 0; k < nthreads; k++)
+      if (waits(k) && T[k].futex == a && T[k].mutex && (m < 0 || T[k].t < T[m].t)) m = k;
+    if (m < 0) break;
+    if (T[m].mutex != a2) { if (!n) *ret = (uint64_t)-EINVAL; break; }
+    T[m].mutex = 0;
+    if (word & OWNER) { word |= WAITERS; T[m].futex = a2; T[m].inherits = 1; }
+    else { word = (uint32_t)T[m].tid | (word & WAITERS); came(m, T[i].t + COST_WAKE); }
+  }
+  put(a2, &word, 4);
+  if (n) *ret = n;
+  return 1;
+}
+
 /* Whether another process, or Linux for one, could change this futex. After a
  * fork, one that isn't private to the process might be in memory they share. */
 static int shared(uint64_t a, uint64_t op) {
@@ -667,10 +827,12 @@ static int shared(uint64_t a, uint64_t op) {
   return 1;
 }
 
-static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint64_t a2, uint64_t *ret, bool *done) {
+static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint64_t a2, uint64_t v3, uint64_t *ret,
+                 bool *done) {
   int dated = op >> 8 & 1, others = shared(a, op);   /* dated: the time limit is a date */
   op &= 0x7F;
-  if (op == 0 || op == 9) {                      /* WAIT, WAIT_BITSET */
+  if (op == 11) others = 0;
+  if (op == 0 || op == 9 || op == 11) {          /* WAIT, WAIT_BITSET, WAIT_REQUEUE_PI */
     uint32_t now = 0;
     if (T[i].in != IN_WAIT) {
       if (!in_order(i)) return 0;
@@ -685,6 +847,7 @@ static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint
       }
       until = deadline(i, until);
       T[i].futex = a;
+      T[i].mutex = op == 11 ? a2 : 0;
       start_waiting(i, until < T[i].t ? T[i].t : until);
     }
     if (!wait_over(i, others ? NAP_BLOCK : NAP_CALL)) {
@@ -699,7 +862,8 @@ static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint
       return 0;
     }
     if (T[i].futex && T[i].t >= T[i].wake) *ret = (uint64_t)-ETIMEDOUT;
-    T[i].futex = 0;
+    else if (T[i].futex && op == 11) *ret = (uint64_t)-EAGAIN;   /* it doesn't have the mutex */
+    T[i].futex = T[i].mutex = T[i].inherits = 0;
     return 1;
   }
   if (op == 1 || op == 10 || op == 3 || op == 4 || op == 5) {   /* WAKE, REQUEUE, WAKE_OP */
@@ -715,6 +879,7 @@ static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint
     return 1;
   }
   if (op >= 6 && op <= 8) return inheriting(i, a, op, time, ret);
+  if (op == 12) return requeue(i, a, (uint32_t)v3, (int64_t)(int32_t)v + (int32_t)time, a2, ret);
   *done = false;                                 /* the rest is Linux's */
   return in_order(i);
 }
@@ -726,23 +891,28 @@ static int futex(int i, uint64_t a, uint64_t op, uint64_t v, uint64_t time, uint
  * things that come from outside, such as a key, arrive at whatever board time
  * it is. And the time limits of select and poll are in board time. */
 
-enum { LATER, FILE_READY, TIME_UP };
-static int wait_for_files(int i, const struct pollfd *p, int n, ps_t d, ps_t at) {   /* d: how long; at: or until when */
+enum { LATER, FILE_READY, TIME_UP, SIGNAL };
+/* at: the time limit; opens: signals that end the wait though the thread blocks them. */
+static int wait_for_files(int i, const struct pollfd *p, int n, int selects, ps_t at, uint64_t opens) {
   for (;;) {
     if (T[i].in != IN_WAIT) {
       if (!in_order(i)) return LATER;
       struct pollfd now[1024];
       memcpy(now, p, n * sizeof *p);
-      if (poll(now, n, 0)) return FILE_READY;    /* or an error, for Linux to report */
-      ps_t until = deadline(i, d == T1A_NEVER ? at : T[i].t + d);
+      if (ready(now, n, selects)) return FILE_READY;   /* or an error, for Linux to report */
+      if (opens && pending() & opens) return SIGNAL;
+      ps_t until = deadline(i, at);
       if (until <= T[i].t) return TIME_UP;
       T[i].fds = realloc(T[i].fds, (n ? n : 1) * sizeof *p);
       memcpy(T[i].fds, p, n * sizeof *p);
       T[i].nfds = n;
+      T[i].selects = selects;
+      T[i].opens = opens;
+      T[i].listens = opens != 0;
       start_waiting(i, until);
     }
     if (!wait_over(i, NAP_CALL)) return LATER;
-    T[i].nfds = 0;
+    T[i].nfds = T[i].there = 0;
     T[i].until = T[i].wake;                      /* another thread may have read it first */
     T[i].goes_on = 1;
   }
@@ -752,7 +922,7 @@ static int wait_for_files(int i, const struct pollfd *p, int n, ps_t d, ps_t at)
  * have made them so. */
 static void files_ready(int by, ps_t t) {
   for (int k = 0; k < nthreads; k++)
-    if (k != by && T[k].st == WAITING && T[k].nfds && poll(T[k].fds, T[k].nfds, 0)) wake(k, t);
+    if (k != by && T[k].st == WAITING && files_are_ready(k)) wake(k, t);
 }
 
 /* Whether a system call would wait for its file, and then for what, in *p, and
@@ -770,8 +940,27 @@ static int blocks_on(int64_t num, const uint64_t *a, struct pollfd *p, ps_t *at)
   return mode >= 0 && !(mode & O_NONBLOCK) && !(flags & MSG_DONTWAIT);
 }
 
-/* select and poll, without a signal mask. */
-static int select_or_poll(int i, int64_t num, const uint64_t *a, uint64_t *ret) {
+/* The signals that a call with a signal mask, at `mask`, lets through. */
+static int let_through(uint64_t mask, uint64_t *opens) {
+  uint64_t set = 0, none = 0;
+  int ok = get(mask, &set, 8);
+  for (int sig = 1; sig <= LAST_SIGNAL; sig++) if (ignored(sig)) none |= 1ull << (sig - 1);
+  *opens = ~set_on_host(set | none);
+  return ok;
+}
+
+/* select, poll and epoll_wait take time themselves, once, and their time limit
+ * starts then. */
+static int begins(int i, ps_t d) {
+  if (T[i].in == IN_WAIT || T[i].goes_on) return 1;
+  if (!in_order(i)) return 0;
+  T[i].t += COST_SYSCALL;
+  T[i].until = d == T1A_NEVER ? T1A_NEVER : T[i].t + d;
+  T[i].goes_on = 1;
+  return 1;
+}
+
+static int select_or_poll(int i, int64_t num, const uint64_t *a, uint64_t opens, uint64_t *ret, bool *done) {
   int polls = num == 168 || num == 336 || num == 414, wide = num == 413 || num == 414, n = (int)a[polls ? 1 : 0];
   uint64_t time = a[polls ? 2 : 4];
   int64_t unit = num == 142 ? 1000000 : 1000000000;
@@ -795,14 +984,10 @@ static int select_or_poll(int i, int64_t num, const uint64_t *a, uint64_t *ret) 
     if (ns < 0 || (num != 142 && not_a_time(time, wide))) { *ret = (uint64_t)-EINVAL; return 1; }
     d = ps(ns);
   }
-  if (T[i].in != IN_WAIT && !T[i].goes_on) {     /* the call itself takes time, once */
-    if (!in_order(i)) return 0;
-    T[i].t += COST_SYSCALL;
-    T[i].until = d == T1A_NEVER ? T1A_NEVER : T[i].t + d;
-    T[i].goes_on = 1;
-  }
-  int r = wait_for_files(i, p, count, T1A_NEVER, T1A_NEVER);
+  if (!begins(i, d)) return 0;
+  int r = wait_for_files(i, p, count, !polls, T1A_NEVER, opens);
   if (r == LATER) return 0;
+  if (r == SIGNAL) { *done = false; T[i].there = 1; return 1; }   /* Linux's, with this signal mask */
   if (polls) {
     int k = poll(p, n, 0);
     *ret = k < 0 ? (uint64_t)-errno : (uint64_t)k;
@@ -816,6 +1001,39 @@ static int select_or_poll(int i, int64_t num, const uint64_t *a, uint64_t *ret) 
     for (int m = 0; k >= 0 && m < 3; m++) if (a[m + 1] && n) put(a[m + 1], &f[m], words * 4);
   }
   if (num != 168 && time) put_time(time, wide, T[i].until > T[i].t ? (T[i].until - T[i].t) / 1000 : 0, unit);
+  return 1;
+}
+
+/* pause, sigsuspend and sigtimedwait. The thread waits here, and when its
+ * signal has come, Linux does the call, which is over at once. pause needs no
+ * more than the signal. */
+static int wait_for_signal(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *done) {
+  if (T[i].in != IN_WAIT) {
+    if (!in_order(i)) return 0;
+    uint64_t opens = 0;
+    ps_t until = T1A_NEVER;
+    int ok = 1;
+    if (num == 179) ok = let_through(a[0], &opens);
+    if (num == 177) {
+      uint64_t set = 0;
+      int32_t w[2];
+      ok = get(a[0], &set, 8) && (!a[2] || get(a[2], w, 8));
+      opens = set_on_host(set);
+      if (ok && a[2]) {
+        if (not_a_time(a[2], 0)) { *ret = (uint64_t)-EINVAL; return 1; }
+        until = T[i].t + ps(get_ns(a[2], 0, 1000000000));
+      }
+    }
+    T[i].there = !ok || pending() & opens;       /* not ok: Linux reports the error */
+    if (T[i].there) { *done = false; return 1; }
+    T[i].t += COST_SYSCALL;
+    T[i].opens = opens;
+    T[i].listens = 1;
+    start_waiting(i, until < T[i].t ? T[i].t : until);
+  }
+  if (!wait_over(i, NAP_CALL)) return 0;
+  if (T[i].there) *done = false;
+  else *ret = (uint64_t)-EAGAIN;
   return 1;
 }
 
@@ -844,15 +1062,27 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       }
       return wait_over(i, NAP_CALL);
     }
-    case 335: case 336: case 413: case 414:      /* pselect and ppoll: a signal mask is Linux's job */
-      if (a[num == 335 || num == 413 ? 5 : 3]) {
-        uint32_t mask = a[num == 335 || num == 413 ? 5 : 3];
-        if (num == 336 || num == 414 || (get(mask, &mask, 4) && mask)) break;
-      }
-      /* fall through */
-    case 142: case 168:                          /* select, poll */
+    case 142: case 168: case 335: case 336: case 413: case 414: {   /* select, poll, pselect, ppoll */
+      uint32_t mask = num == 335 || num == 413 ? a[5] : num == 336 || num == 414 ? a[3] : 0;
+      uint64_t opens = 0;
+      if ((num == 335 || num == 413) && mask) get(mask, &mask, 4);
       if ((uint32_t)a[num == 168 || num == 336 || num == 414 ? 1 : 0] > 1024) break;
-      return select_or_poll(i, num, a, ret);
+      if (mask && !let_through(mask, &opens)) { *ret = (uint64_t)-EFAULT; return in_order(i); }
+      return select_or_poll(i, num, a, opens, ret, done);
+    }
+    case 252: case 346: {                        /* epoll_wait, epoll_pwait */
+      struct pollfd p = {.fd = (int)a[0], .events = POLLIN};
+      uint64_t opens = 0;
+      if (num == 346 && a[4] && !let_through(a[4], &opens)) { *ret = (uint64_t)-EFAULT; return in_order(i); }
+      if (!begins(i, (int32_t)a[3] < 0 ? T1A_NEVER : (ps_t)a[3] * PS_MS)) return 0;
+      int r = wait_for_files(i, &p, 1, 0, T1A_NEVER, opens);
+      if (r == LATER) return 0;
+      *done = r == TIME_UP;
+      T[i].there = !*done;
+      return 1;
+    }
+    case 29: case 177: case 179:                 /* pause, sigtimedwait, sigsuspend */
+      return wait_for_signal(i, num, a, ret, done);
     case 78: case 263: case 403: {               /* gettimeofday, clock_gettime */
       int clock = num == 78 ? 0 : (int32_t)a[0], whose = i;
       if (clock > 11) { *ret = (uint64_t)-EINVAL; return in_order(i); }
@@ -881,7 +1111,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       put_time(a[1], num == 403, ns, 1000000000);
       return 1;
     }
-    case 240: return futex(i, a[0], a[1], a[2], a[3], a[4], ret, done);
+    case 240: return futex(i, a[0], a[1], a[2], a[3], a[4], a[5], ret, done);
 
     case 2: case 190:                            /* fork, vfork */
       forked = 1;
@@ -891,6 +1121,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       if (!(a[0] & 0x100) || a[0] & 0x4000) forked = 1;
       else {                                     /* a thread, not a process */
         clone_.pending = 1;
+        clone_.from = i;
         clone_.t = T[i].t + CLONE_START;
         clone_.ctid = a[0] & 0x200000 ? (uint32_t)a[4] : 0;
         T[i].t += COST_CLONE;
@@ -919,23 +1150,35 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       note(1u << 30, "this program uses a Linux timer (setitimer, alarm, timer_create or timerfd_create), which runs "
                      "on the computer's clock here, not on the T1a twin's");
       break;
-    case 37: case 238: case 268: {               /* kill, tkill, tgkill: a signal to another thread */
-      int to = (int)a[num == 268], sig = (int)a[num == 268 ? 2 : 1], k = 0;
+    case 37: case 178: case 238: case 268: case 363: {   /* kill, sigqueue, tkill, tgkill, tgsigqueue */
+      int all = num == 37 || num == 178, group = num == 268 || num == 363;   /* all: for the process, not a thread */
+      int sig = (int)a[1 + group], k = 0;
       if (num != 238 && (pid_t)a[0] != getpid()) break;
-      if (sig < 1 || sig > 31 || sig == SIGABRT || sig == SIGKILL || sig == SIGSTOP) break;   /* Linux's */
+      if (sig < 1 || sig > LAST_SIGNAL || sig == SIGKILL || sig == SIGSTOP) break;   /* Linux's */
       if (!in_order(i)) return 0;
-      while (k < nthreads && (T[k].st == FREE || T[k].tid != to)) k++;
-      if (k == nthreads || k == i || T[k].st == OUTSIDE_WORLD) break;
+      Signal s = {.sig = sig, .code = all ? SI_USER : SI_TKILL, .pid = getpid(), .uid = getuid()};
+      if (num == 178 || num == 363) {
+        uint32_t w[6];
+        if (!get(a[2 + group], w, sizeof w)) break;
+        s.code = (int)w[2]; s.pid = w[3]; s.uid = w[4]; s.value = w[5];
+      }
+      if (all) k = receiver(sig);                /* if every thread blocks it, Linux keeps it */
+      else while (k < nthreads && (T[k].st == FREE || T[k].tid != (int)a[group])) k++;
+      if (k < 0 || k == nthreads) break;
       T[i].t += COST_SYSCALL;
-      T[k].signals |= 1u << sig;
-      signal_to(i, to);
+      if (T[k].nsignals == SIGNALS) *ret = (uint64_t)-EAGAIN;
+      else send_signal(i, k, s);
       return 1;
     }
     case 256:                                    /* set_tid_address: the first thread's */
       T[i].ctid = a[0];
       break;
     case 67: case 174:                           /* sigaction, rt_sigaction */
-      if (a[1] && a[0] < 65) get(a[1] + (num == 67 ? 8 : 4), &sa_flags[a[0]], 4);
+      if (!in_order(i)) return 0;
+      if (a[1] && a[0] < 65) {
+        get(a[1], &handlers[a[0]], 4);
+        get(a[1] + (num == 67 ? 8 : 4), &sa_flags[a[0]], 4);
+      }
       break;
 
     /* Programs on the myRIO may do these, which Linux refuses a program here.
@@ -956,13 +1199,23 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       T[k].priority = priority;
       return 1;
     }
-    case 97: case 150: case 151: case 152: case 153:   /* setpriority, mlock, munlock, mlockall, munlockall */
+    case 96: case 97: {                          /* getpriority, setpriority, which nice() uses */
+      int k = 0, nice = (int)a[2];
+      while (k < nthreads && (T[k].st == FREE || T[k].tid != (a[1] ? (int)a[1] : T[i].tid))) k++;
+      if (a[0] || k == nthreads) break;
+      if (!in_order(i)) return 0;
+      T[i].t += COST_SYSCALL;
+      if (num == 96) *ret = 20 - T[k].nice;
+      else T[k].nice = nice < -20 ? -20 : nice > 19 ? 19 : nice;
+      return 1;
+    }
+    case 150: case 151: case 152: case 153:      /* mlock, munlock, mlockall, munlockall */
       if (!in_order(i)) return 0;
       T[i].t += COST_SYSCALL;
       return 1;
 
     case 43: case 77: {                          /* times, getrusage: the program's computing */
-      if ((num == 77 && (int32_t)a[0] < 0) || !a[num == 77]) break;
+      if (num == 77 && ((int32_t)a[0] < 0 || !a[1])) break;
       if (!in_order(i)) return 0;
       T[i].t += COST_SYSCALL;
       ps_t sum = past;
@@ -974,7 +1227,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
         put_time(a[1], 0, sum / 1000, 1000000);
       } else {                                   /* in 1/100 s */
         use[0] = sum / (PS_S / 100);
-        put(a[0], use, 16);
+        if (a[0]) put(a[0], use, 16);
         *ret = T[i].t / (PS_S / 100);
       }
       return 1;
@@ -983,7 +1236,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
   struct pollfd p;
   ps_t at;
   if (blocks_on(num, a, &p, &at)) {
-    int w = wait_for_files(i, &p, 1, T1A_NEVER, at);
+    int w = wait_for_files(i, &p, 1, 0, at, 0);
     if (w == LATER) return 0;
     if (w == TIME_UP) { *ret = (uint64_t)-ETIMEDOUT; return 1; }
   }
@@ -991,18 +1244,13 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
   return in_order(i);
 }
 
-/* System calls in which Linux waits: for a signal, a child process and so on. */
+/* System calls in which Linux waits, so that other threads go on meanwhile. */
 static int waits_outside(int64_t num, const uint64_t *a) {
   switch (num) {
-    case 29: case 179: return 1;                 /* pause, sigsuspend */
     case 114: return !(a[2] & 1);                /* wait4, without WNOHANG */
     case 280: return !(a[3] & 1);                /* waitid */
-    case 177: return !a[2] || get_ns(a[2], 0, 1000000000) > 0;                 /* sigtimedwait */
-    case 252: return (int32_t)a[3] != 0;         /* epoll_wait */
-    case 168: return (int32_t)a[2] != 0;
-    case 142: case 335: case 336: case 413: case 414: return 1;                /* select and poll, if they're Linux's */
   }
-  return 0;
+  return selects_or_polls(num);                  /* those with too many files for the plugin */
 }
 
 /* A handler has returned to the call it interrupted. Returns 1 if that's its end. */
@@ -1036,7 +1284,7 @@ static bool before_call(qemu_plugin_id_t id, unsigned cpu, int64_t num, uint64_t
   int i = me, over = 0;
   pthread_mutex_lock(&L);
   if (T[i].in) { qemu_plugin_u64_set(cycles, T[i].cpu, 0); T[i].bias = 0; }
-  else { count(i); if (!T[i].signals) T[i].signaled = 0; }
+  else { count(i); T[i].there = 0; }
   if (T[i].returning) over = call_again(i, num, a, ret);
   last_check = host_ns();
   if (!closing && !over && !answer(i, num, a, ret, &done)) {
@@ -1051,13 +1299,9 @@ static bool before_call(qemu_plugin_id_t id, unsigned cpu, int64_t num, uint64_t
   } else if (!closing) {
     T[i].in = T[i].goes_on = 0;
     if (!done && num != 1) {
-      T[i].t += COST_SYSCALL;
-      T[i].passing = 1;
+      T[i].passing = 1;                          /* its time comes in after_call() */
       T[i].passing_since = host_ns();
-      T[i].to = num == 37 && (pid_t)a1 == getpid() && a2 ? (int)a1 : num == 238 && a2 ? (int)a1
-              : num == 268 && a3 ? (int)a2                   /* kill, tkill, tgkill */
-              : num == 178 && (pid_t)a1 == getpid() && a2 ? (int)a1 : num == 363 && a3 ? (int)a2 : 0;   /* sigqueue */
-      if (waits_outside(num, a)) { leave(i, OUTSIDE_WORLD); pump(); }
+      if (!T[i].there && waits_outside(num, a)) { leave(i, OUTSIDE_WORLD); pump(); }
       if (num == 119 || num == 173) { T[i].returning = 1; check_again(i); }   /* sigreturn */
     }
   }
@@ -1080,14 +1324,12 @@ static void after_call(qemu_plugin_id_t id, unsigned cpu, int64_t num, int64_t r
     clone_.pending = 0;
   }
   T[i].passing = 0;
-  if (T[i].to && r == 0) signal_to(i, T[i].to);
-  T[i].to = 0;
+  T[i].t += COST_SYSCALL;                        /* not before the call: time could go on during it */
   if (T[i].st == OUTSIDE_WORLD) {                /* back, at the time it is now */
-    int h = holder;                              /* or with the signal that another thread is sending */
     pump();
-    wake(i, h >= 0 && T[h].passing && T[h].to == T[i].tid ? T[h].t + COST_WAKE : hw->front);
-    check_again(i);
+    wake(i, hw->front);
   } else files_ready(i, T[i].t + COST_WAKE);
+  if (holder != i) check_again(i);               /* it waits for its turn before it goes on */
   pthread_mutex_unlock(&L);
 }
 
@@ -1174,12 +1416,17 @@ static void thread_starts(qemu_plugin_id_t id, unsigned cpu) {
   ps_t busy = T[i].busy;                         /* of a thread before: the program's total keeps it */
   past += busy;
   free(T[i].fds);
+  free(T[i].signals);
   memset(&T[i], 0, sizeof T[i]);
   pthread_cond_init(&T[i].turn, &c);
   if (i >= nthreads) nthreads = i + 1;
   T[i].cpu = cpu;
   T[i].t = clone_.pending ? clone_.t : hw->front;
-  T[i].ctid = clone_.pending ? clone_.ctid : 0;
+  if (clone_.pending) {
+    const Thread *from = &T[clone_.from];
+    T[i].ctid = clone_.ctid;
+    T[i].policy = from->policy; T[i].priority = from->priority; T[i].nice = from->nice;
+  }
   T[i].st = READY;
   T[i].tid = gettid();
   clone_.pending = 0;
