@@ -7,13 +7,18 @@
  * times, paced and not, on an idle and a busy computer, and compares. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <semaphore.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/select.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -371,11 +376,303 @@ static void ending(void) {
   check("ends with threads waiting and computing", 1);
 }
 
+/* Time limits that have passed, and times that aren't times. The run's date is
+ * one for which a limit in 1970 once overflowed. */
+static void limits(void) {
+  sem_t s;
+  sem_init(&s, 0, 0);
+  struct timespec past = {0, 5000000}, odd = {0, 1500000000}, negative = {-1, 0};
+  long long t0 = NOW;
+  check("sem_timedwait with a limit in 1970 ends at once", sem_timedwait(&s, &past) == -1 && errno == ETIMEDOUT);
+  within("it took", NOW - t0, 0, 200000);
+  check("nanosleep refuses 1.5e9 ns", nanosleep(&odd, NULL) == -1 && errno == EINVAL);
+  check("and negative times", nanosleep(&negative, NULL) == -1 && errno == EINVAL);
+  struct timeval v = {0, 5000};
+  t0 = NOW;
+  select(0, NULL, NULL, NULL, &v);
+  within("select sleeps", NOW - t0 - 5000000, 0, 10000);
+  check("and leaves nothing of its time limit", v.tv_sec == 0 && v.tv_usec == 0);
+  struct rusage a, b;
+  getrusage(RUSAGE_SELF, &a);
+  t0 = NOW;
+  spin(300000);
+  long long t1 = NOW;
+  getrusage(RUSAGE_SELF, &b);
+  long long used = (b.ru_utime.tv_sec - a.ru_utime.tv_sec) * 1000000000LL + (b.ru_utime.tv_usec - a.ru_utime.tv_usec) * 1000LL;
+  within("getrusage has the time computed", used - (t1 - t0), -10000, 10000);
+}
+
+/* Many threads that meet at a barrier, share a lock and wait for a broadcast,
+ * some with a time limit; and others that come and go, detached. */
+#define CROWD 24
+static pthread_barrier_t meet;
+static pthread_rwlock_t book = PTHREAD_RWLOCK_INITIALIZER;
+static pthread_mutex_t gate = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t opens = PTHREAD_COND_INITIALIZER;
+static sem_t gone;
+static int round_, written;
+static uint64_t history = 14695981039346656037u;
+static void record(long long v) {                /* with the gate locked */
+  history = (history ^ (uint64_t)v) * 1099511628211u;
+}
+static void *one_of_many(void *x) {
+  long k = (long)x;
+  unsigned dice = (unsigned)k * 7919 + 1;
+  for (int n = 0; n < 6; n++) {
+    dice = dice * 1103515245 + 12345;
+    spin(dice >> 20 & 1023);
+    pthread_barrier_wait(&meet);
+    int seen;
+    if ((dice >> 8 & 7) == 0) { pthread_rwlock_wrlock(&book); seen = written += k; spin(200); }
+    else { pthread_rwlock_rdlock(&book); seen = written; spin(100); }
+    pthread_rwlock_unlock(&book);
+    pthread_mutex_lock(&gate);
+    record(k); record(seen); record(NOW);
+    while (round_ <= n) {
+      if (k % 3) { pthread_cond_wait(&opens, &gate); continue; }
+      struct timespec d;
+      clock_gettime(CLOCK_REALTIME, &d);
+      d.tv_nsec += 300000;
+      if (d.tv_nsec >= 1000000000) { d.tv_sec++; d.tv_nsec -= 1000000000; }
+      pthread_cond_timedwait(&opens, &gate, &d);
+    }
+    record(NOW);
+    pthread_mutex_unlock(&gate);
+  }
+  return NULL;
+}
+static void *passer_by(void *x) {
+  spin((long)x * 13 % 700);
+  pthread_mutex_lock(&gate);
+  record(NOW);
+  pthread_mutex_unlock(&gate);
+  sem_post(&gone);
+  return NULL;
+}
+static void crowd(void) {
+  pthread_t t[CROWD], d;
+  pthread_attr_t detached;
+  pthread_barrier_init(&meet, NULL, CROWD);
+  sem_init(&gone, 0, 0);
+  pthread_attr_init(&detached);
+  pthread_attr_setdetachstate(&detached, PTHREAD_CREATE_DETACHED);
+  for (long k = 0; k < CROWD; k++) pthread_create(&t[k], NULL, one_of_many, (void *)k);
+  for (int n = 0; n < 6; n++) {
+    sleep_ns(1300000);
+    for (long k = 0; k < 10; k++) pthread_create(&d, &detached, passer_by, (void *)(n * 100 + k));
+    pthread_mutex_lock(&gate);
+    round_++;
+    pthread_cond_broadcast(&opens);
+    pthread_mutex_unlock(&gate);
+  }
+  for (int k = 0; k < CROWD; k++) pthread_join(t[k], NULL);
+  for (int k = 0; k < 60; k++) sem_wait(&gone);
+  printf("ok what happened, and when: %016llx, until %lld ns\n", (unsigned long long)history, NOW);
+  /* More threads than the twin runs at a time, but never more than two. */
+  pthread_t a, b;
+  int bad = 0;
+  pthread_create(&a, NULL, returns, NULL);
+  for (int k = 0; k < 400; k++) { bad |= pthread_create(&b, NULL, returns, NULL); pthread_join(a, NULL); a = b; }
+  pthread_join(a, NULL);
+  check("400 threads, two at a time", !bad);
+}
+
+/* What a signal's handler does to the call it interrupts. */
+static volatile int handled;
+static volatile long long slept_in_handler;
+static sigjmp_buf out;
+static struct timespec nap = {0, 20000000};
+static pthread_t first;
+static void counts(int n) { (void)n; handled++; }
+static void naps(int n) { (void)n; long long t0 = NOW; nanosleep(&nap, NULL); slept_in_handler = NOW - t0; }
+static void leaves(int n) { (void)n; siglongjmp(out, 1); }
+static void on_signal(void (*f)(int), int flags) {
+  struct sigaction a = {.sa_handler = f, .sa_flags = flags};
+  sigaction(SIGUSR1, &a, NULL);
+}
+static void *one_signal(void *unused) { sleep_ns(5000000); pthread_kill(first, SIGUSR1); return unused; }
+static void *signal_then_post(void *s) { one_signal(NULL); sleep_ns(5000000); sem_post(s); return NULL; }
+static void *two_signals(void *unused) { sleep_ns(5000000); pthread_kill(first, SIGUSR1); pthread_kill(first, SIGUSR1); return unused; }
+static void interrupted(void) {
+  pthread_t t;
+  sem_t s;
+  sem_init(&s, 0, 0);
+  first = pthread_self();
+  on_signal(counts, 0);
+  long long t0 = NOW;
+  pthread_create(&t, NULL, signal_then_post, &s);
+  check("sem_wait ends with EINTR", sem_wait(&s) == -1 && errno == EINTR && handled == 1);
+  within("when the signal came", NOW - t0 - 5000000, 0, 200000);
+  check("and then waits", sem_wait(&s) == 0);
+  pthread_join(t, NULL);
+  on_signal(counts, SA_RESTART);
+  t0 = NOW;
+  pthread_create(&t, NULL, signal_then_post, &s);
+  check("with SA_RESTART it goes on waiting", sem_wait(&s) == 0 && handled == 2);
+  within("until the post", NOW - t0 - 10000000, 0, 200000);
+  pthread_join(t, NULL);
+  struct timeval v = {0, 20000};
+  pthread_create(&t, NULL, one_signal, NULL);
+  check("select ends with EINTR, whatever the flag", select(0, NULL, NULL, NULL, &v) == -1 && errno == EINTR);
+  pthread_join(t, NULL);
+  handled = 0;
+  pthread_create(&t, NULL, two_signals, NULL);
+  nanosleep(&nap, NULL);
+  pthread_join(t, NULL);
+  printf("ok two signals at once were handled %d time%s\n", handled, handled == 1 ? "" : "s");
+  on_signal(naps, 0);
+  t0 = NOW;
+  pthread_create(&t, NULL, one_signal, NULL);
+  check("a sleep that the same sleep in a handler cuts ends with EINTR", nanosleep(&nap, NULL) == -1 && errno == EINTR);
+  within("after it", NOW - t0 - 25000000, 0, 100000);
+  within("and that one wasn't cut", slept_in_handler - 20000000, 0, 10000);
+  pthread_join(t, NULL);
+  on_signal(leaves, 0);
+  pthread_create(&t, NULL, one_signal, NULL);
+  if (!sigsetjmp(out, 1)) nanosleep(&nap, NULL);
+  t0 = NOW;
+  nanosleep(&nap, NULL);
+  within("a sleep after a handler that left with siglongjmp", NOW - t0 - 20000000, 0, 10000);
+  pthread_join(t, NULL);
+}
+
+/* Two threads that talk through pipes, and questions that don't wait. */
+static int there[2], back[2];
+static void *answers(void *unused) {
+  char c;
+  while (read(there[0], &c, 1) == 1) if (write(back[1], &c, 1) != 1) break;
+  return unused;
+}
+static void *writes_later(void *unused) {
+  sleep_ns(3000000);
+  if (write(back[1], "x", 1) != 1) failed = 1;
+  return unused;
+}
+static void files(void) {
+  pthread_t t;
+  char c = 0;
+  check("two pipes", !pipe(there) && !pipe(back));
+  pthread_create(&t, NULL, answers, NULL);
+  long long t0 = NOW;
+  for (int k = 0; k < 25; k++) {
+    sleep_ns(1000000);
+    if (write(there[1], &c, 1) != 1 || read(back[0], &c, 1) != 1) failed = 1;
+  }
+  within("25 times 1 ms, a question and its answer", NOW - t0 - 25000000, 0, 1000000);
+  close(there[1]);
+  pthread_join(t, NULL);
+  fd_set f;
+  struct timeval v = {0, 0};
+  t0 = NOW;
+  for (int k = 0; k < 100; k++) {
+    FD_ZERO(&f);
+    FD_SET(back[0], &f);
+    if (select(back[0] + 1, &f, NULL, NULL, &v) || FD_ISSET(back[0], &f)) failed = 1;
+    struct pollfd p = {.fd = back[0], .events = POLLIN};
+    if (poll(&p, 1, 0)) failed = 1;
+  }
+  within("200 looks at an empty pipe", NOW - t0, 0, 2000000);
+  FD_ZERO(&f);
+  FD_SET(back[0], &f);
+  v = (struct timeval){0, 2000};
+  t0 = NOW;
+  check("select gives up", select(back[0] + 1, &f, NULL, NULL, &v) == 0 && !FD_ISSET(back[0], &f));
+  within("at its time limit", NOW - t0 - 2000000, 0, 20000);
+  struct pollfd p = {.fd = back[0], .events = POLLIN};
+  t0 = NOW;
+  pthread_create(&t, NULL, writes_later, NULL);
+  check("poll sees what another thread writes", poll(&p, 1, 10000) == 1 && p.revents == POLLIN);
+  within("when it does", NOW - t0 - 3000000, 0, 200000);
+  pthread_join(t, NULL);
+  check("and it's there", read(back[0], &c, 1) == 1 && c == 'x');
+  fcntl(back[0], F_SETFL, O_NONBLOCK);
+  t0 = NOW;
+  check("a read that mustn't wait doesn't", read(back[0], &c, 1) == -1 && errno == EAGAIN);
+  within("it took", NOW - t0, 0, 20000);
+}
+
+/* Threads with priorities, as a program on the myRIO can make them, and a
+ * mutex with priority inheritance. */
+static pthread_mutex_t heir;
+static void *holds_and_lets_go(void *unused) {
+  for (int k = 0; k < 4; k++) {
+    pthread_mutex_lock(&heir);
+    sleep_ns(2000000);
+    pthread_mutex_unlock(&heir);
+    sleep_ns(500000);
+  }
+  return unused;
+}
+static void priorities(void) {
+  pthread_attr_t a;
+  struct sched_param p = {.sched_priority = 50}, q = {0};
+  int policy = 0;
+  pthread_t t;
+  pthread_attr_init(&a);
+  pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED);
+  pthread_attr_setschedpolicy(&a, SCHED_FIFO);
+  pthread_attr_setschedparam(&a, &p);
+  check("a thread with SCHED_FIFO starts", pthread_create(&t, &a, holds_and_lets_go, NULL) == 0);
+  pthread_join(t, NULL);
+  check("a thread's priority can be set", pthread_setschedparam(pthread_self(), SCHED_RR, &p) == 0);
+  pthread_getschedparam(pthread_self(), &policy, &q);
+  check("and read", policy == SCHED_RR && q.sched_priority == 50);
+  p.sched_priority = 100;
+  check("but not to 100", pthread_setschedparam(pthread_self(), SCHED_RR, &p) == EINVAL);
+  pthread_mutexattr_t m;
+  pthread_mutexattr_init(&m);
+  pthread_mutexattr_setprotocol(&m, PTHREAD_PRIO_INHERIT);
+  check("a mutex with priority inheritance", pthread_mutex_init(&heir, &m) == 0);
+  pthread_create(&t, NULL, holds_and_lets_go, NULL);
+  sleep_ns(1000000);
+  for (int k = 0; k < 4; k++) {
+    long long t0 = NOW;
+    pthread_mutex_lock(&heir);
+    within("waited for it", NOW - t0, 900000, 1800000);
+    sleep_ns(1000000);
+    pthread_mutex_unlock(&heir);
+    sleep_ns(300000);
+  }
+  pthread_join(t, NULL);
+}
+
+/* main ends before another thread, which joins it and ends the program. */
+static void *outlives(void *main_) {
+  check("main can be joined", pthread_join(*(pthread_t *)main_, NULL) == 0);
+  within("when it ends", NOW, 7000000, 9000000);
+  fflush(stdout);
+  return NULL;
+}
+static void leaving(void) {
+  pthread_t t;
+  first = pthread_self();
+  pthread_create(&t, NULL, outlives, &first);
+  sleep_ns(7000000);
+  pthread_exit(NULL);
+}
+
+/* Semaphores in memory shared with a child process. */
+static void sharedmem(void) {
+  sem_t *s = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  sem_init(&s[0], 1, 0);
+  sem_init(&s[1], 1, 0);
+  fflush(stdout);
+  pid_t p = fork();
+  if (p == 0) {
+    for (int k = 0; k < 5; k++) { sem_wait(&s[0]); sem_post(&s[1]); }
+    _exit(0);
+  }
+  for (int k = 0; k < 5; k++) { sem_post(&s[0]); sem_wait(&s[1]); sleep_ns(5000000); }
+  check("five rounds with a child process", waitpid(p, NULL, 0) == p);
+}
+
 int main(int argc, char **argv) {
   static const struct { const char *name; void (*run)(void); } cases[] = {
     {"sleeps", sleeps}, {"periods", periods}, {"computing", computing}, {"interrupts", interrupts},
     {"locks", locks}, {"sharing", sharing}, {"signals", signals}, {"input", input},
     {"processes", processes}, {"ending", ending},
+    {"limits", limits}, {"crowd", crowd}, {"interrupted", interrupted}, {"files", files},
+    {"priorities", priorities}, {"leaving", leaving}, {"sharedmem", sharedmem},
   };
   for (unsigned k = 0; k < sizeof cases / sizeof *cases; k++)
     if (argc == 2 && !strcmp(argv[1], cases[k].name)) { cases[k].run(); return failed; }

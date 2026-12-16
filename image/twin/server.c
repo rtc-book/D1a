@@ -231,7 +231,7 @@ static View read_view(const char *q) {
 
 #define CLIENTS 64
 #define REQUEST 8192
-typedef struct { int fd; char in[REQUEST + 1]; size_t n; char *out; size_t sent, size; int closing; } Client;
+typedef struct { int fd; char in[REQUEST + 1]; size_t n; char *out; size_t sent, size; int closing; int64_t heard; } Client;
 static Client clients[CLIENTS];
 
 static void reply(Client *c, const char *status, const char *type, const char *body, size_t n, int head) {
@@ -298,6 +298,15 @@ static void inputs(Client *c, char *body) {
   else reply(c, "204 No Content", "text/plain", "", 0, 0);
 }
 
+static int is_local(const char *host) {
+  static const char *const names[] = {"localhost", "127.0.0.1", "[::1]"};
+  for (size_t k = 0; k < sizeof names / sizeof *names; k++) {
+    size_t n = strlen(names[k]);
+    if (!strncasecmp(host, names[k], n) && (!host[n] || (host[n] == ':' && strspn(host + n + 1, "0123456789") == strlen(host + n + 1)))) return 1;
+  }
+  return 0;
+}
+
 /* Handle one complete request, if there is one. */
 static void serve(Client *c) {
   c->in[c->n] = 0;
@@ -314,15 +323,18 @@ static void serve(Client *c) {
   if (c->n < whole) { end[2] = '\r'; return; }
   if (header(c->in, "Connection", v, sizeof v) && !strcasecmp(v, "close")) c->closing = 1;
   int ok = sscanf(c->in, "%7s %1023s", method, url) == 2;
-  /* A page from elsewhere, in the same browser, gets no say here. */
-  int foreign = header(c->in, "Origin", v, sizeof v) && header(c->in, "Host", host, sizeof host) &&
-                (!strstr(v, "://") || strcmp(strstr(v, "://") + 3, host));
+  /* A page from elsewhere, in the same browser, gets no say here. Nor does one
+   * whose own name has been made to mean this computer: the panel is only ever
+   * at localhost, on any port, as VS Code may choose another. */
+  int here = header(c->in, "Host", host, sizeof host) && is_local(host);
+  int foreign = !here || (header(c->in, "Origin", v, sizeof v) && (!strstr(v, "://") || strcmp(strstr(v, "://") + 3, host)));
   char next = body[length];
   body[length] = 0;
   char *q = strchr(url, '?');
   if (q) *q++ = 0;
   int head = ok && !strcmp(method, "HEAD");
   if (!ok) { c->closing = 1; reply_text(c, "400 Bad Request", "That isn't HTTP.\n"); }
+  else if (!here) reply_text(c, "403 Forbidden", "The panel is at localhost.\n");
   else if (!strcmp(method, "POST") && !strcmp(url, "/input")) {
     if (foreign) reply_text(c, "403 Forbidden", "Use the panel.\n");
     else inputs(c, body);
@@ -380,8 +392,16 @@ int main(int argc, char **argv) {
     if (p[0].revents & POLLIN) {
       int f = accept4(l, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC), i = 0;
       while (i < CLIENTS && clients[i].fd >= 0) i++;
-      if (f >= 0 && i == CLIENTS) close(f);
-      else if (f >= 0) { clients[i].fd = f; setsockopt(f, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); }
+      if (i == CLIENTS) {                        /* full: the one that has been quiet longest makes room */
+        i = 0;
+        for (int k = 1; k < CLIENTS; k++) if (clients[k].heard < clients[i].heard) i = k;
+        if (f >= 0) drop(&clients[i]);
+      }
+      if (f >= 0) {
+        clients[i].fd = f;
+        clients[i].heard = host_ns();
+        setsockopt(f, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+      }
     }
     for (int i = 0; i < CLIENTS; i++) {
       Client *c = &clients[i];
@@ -390,7 +410,7 @@ int main(int argc, char **argv) {
         ssize_t r = read(c->fd, c->in + c->n, REQUEST - c->n);
         if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) { drop(c); continue; }
         if (r > 0) c->n += (size_t)r;
-        active = host_ns();
+        active = c->heard = host_ns();
         serve(c);
       }
       if (c->out) {

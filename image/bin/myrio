@@ -245,7 +245,7 @@ use_twin() {
     on_twin+=("$v=${!v}"); names+=,$v
   done
   # A fast run has a T1a of its own, at rest, so each gives the same results.
-  if [ -n "${T1A_UNPACED:-}" ] && [ -z "${T1A_SHM:-}" ]; then
+  if [ "${T1A_UNPACED:-}" = 1 ] && [ -z "${T1A_SHM:-}" ]; then
     own_t1a=/dev/shm/t1a-twin-$$
     on_twin+=("T1A_SHM=$own_t1a"); names+=,T1A_SHM
   fi
@@ -254,7 +254,7 @@ use_twin() {
   on_twin+=("$twin/qemu-arm" -U "$names" -E "LD_LIBRARY_PATH=$twin/arm" -cpu cortex-a9 -L "${MYRIO_SYSROOT:-/opt/nilrt-sysroot}"
             -plugin "$twin/clock.so" "$@" "./build/$name")
   ulimit -c 0
-  [ -z "${T1A_UNPACED:-}" ] || return 0   # over too soon to watch
+  [ "${T1A_UNPACED:-}" != 1 ] || return 0   # over too soon to watch
   if ! panel_answers; then
     setsid -f "$twin/twin-server" --port "$panel_port" </dev/null >/tmp/twin-server.log 2>&1 || true
     for _ in $(seq 40); do panel_answers && break; sleep 0.05; done

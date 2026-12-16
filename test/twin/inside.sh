@@ -19,7 +19,7 @@ once() {
   local case=$1 to=$2; shift 2
   # The input case's line comes after 30 ms, then the end of the input.
   { [ "$case" != input ] || { sleep 0.03; echo hello; sleep 0.03; }; } |
-    timeout 20 env -i "T1A_SHM=/dev/shm/$to" "T1A_TRACE=$to.trace" T1A_STATS=1 T1A_EPOCH=1700000000 "$@" \
+    timeout 20 env -i "T1A_SHM=/dev/shm/$to" "T1A_TRACE=$to.trace" T1A_STATS=1 T1A_EPOCH=1800000000 "$@" \
       $twin/qemu-arm -U T1A_SHM,T1A_TRACE,T1A_STATS,T1A_EPOCH,T1A_UNPACED -cpu cortex-a9 -L /opt/nilrt-sysroot \
       -plugin $twin/clock.so ./clock "$case" >"$to.out" 2>"$to.err"
   echo "exit $?" >>"$to.out"
@@ -27,7 +27,8 @@ once() {
 }
 
 cases=("$@")
-[ $# -gt 0 ] || cases=(sleeps periods computing interrupts locks sharing signals input processes ending)
+[ $# -gt 0 ] || cases=(sleeps periods computing interrupts locks sharing signals input processes ending
+  limits crowd interrupted files priorities leaving sharedmem)
 for c in "${cases[@]}"; do
   echo "== clock: $c"
   once "$c" first T1A_UNPACED=1
@@ -43,7 +44,7 @@ for c in "${cases[@]}"; do
     if [ $how = fast ]; then once "$c" again T1A_UNPACED=1; else once "$c" again; fi
     [ ${#pids[@]} -eq 0 ] || { kill "${pids[@]}"; wait "${pids[@]}" 2>/dev/null; }
     # Input and child processes take time of the computer's, so only the checks must pass.
-    if [ "$c" = input ] || [ "$c" = processes ]; then
+    if [[ " input processes sharedmem " == *" $c "* ]]; then
       [ "$(tail -n 1 again.out)" = "exit 0" ] || { bad "$c ($how)"; cat again.out again.err; }
     else
       cmp -s first.out again.out || { bad "$c ($how): another result"; diff first.out again.out; }
