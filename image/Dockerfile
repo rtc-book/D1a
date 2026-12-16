@@ -42,7 +42,11 @@ RUN bash /tmp/make-sysroot.sh /opt/nilrt-sysroot
 FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS qemu
 ARG DEBIAN_FRONTEND=noninteractive
 ARG TARGETARCH
-RUN dpkg --add-architecture "$TARGETARCH" && apt-get update \
+# apt installs linux-libc-dev for both platforms only in the same version. Its
+# security updates reach one platform hours before the other, so not from there.
+RUN printf 'Package: linux-libc-dev:any\nPin: release l=Debian-Security\nPin-Priority: -1\n' \
+      > /etc/apt/preferences.d/linux-libc-dev \
+ && dpkg --add-architecture "$TARGETARCH" && apt-get update \
  && case $TARGETARCH in amd64) cross=x86-64-linux-gnu ;; arm64) cross=aarch64-linux-gnu ;; esac \
  && apt-get install -y --no-install-recommends \
       gcc-arm-linux-gnueabi gcc libc6-dev "gcc-$cross" "libc6-dev:$TARGETARCH" "libglib2.0-dev:$TARGETARCH" \
