@@ -17,6 +17,7 @@
  *   T1A_UNPACED 1: as fast as the computer can, not in real time
  *   T1A_TRACE   a file to write every register access to
  *   T1A_STATS   1: print what the clock did when the program ends
+ *   T1A_GDB     the port of QEMU's -g option, for the debugger's Pause
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -27,6 +28,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -816,16 +819,56 @@ static void thread_ends(qemu_plugin_id_t id, unsigned i) {
   pthread_mutex_unlock(&L);
 }
 
+/* The debugger's Pause. gdb asks for it with the byte 3, but QEMU reads from gdb
+ * only while the program is stopped. So a 3 that is still unread after 20 ms is
+ * a Pause of a running program, and the program gets the SIGINT that gdb expects
+ * to see it stop with. gdb doesn't pass that signal on to the program.
+ * QEMU shows gdb the signals it handles itself, and SIGINT is one only if the
+ * program handles it. So until the program has stopped, SIGINT has the handler
+ * that QEMU always has for SIGSEGV; otherwise it would end the program. */
+static void watch_debugger(int port) {
+  static int fd = -1, seen, borrowed;
+  static struct sigaction before;
+  if (fd < 0)
+    for (int f = 3; f < 256 && fd < 0; f++) {
+      struct sockaddr_in a, b;
+      socklen_t m = sizeof a, n = sizeof b;
+      if (!getsockname(f, (struct sockaddr *)&a, &m) && a.sin_family == AF_INET && ntohs(a.sin_port) == port &&
+          !getpeername(f, (struct sockaddr *)&b, &n)) fd = f;
+    }
+  if (fd < 0) return;
+  char c = 0;
+  ssize_t n = recv(fd, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+  if (n < 0 && errno != EAGAIN && errno != EINTR) fd = -1;
+  if (n != 1 || c != 3) {
+    if (borrowed) sigaction(SIGINT, &before, NULL);
+    borrowed = seen = 0;
+    return;
+  }
+  if (++seen != 2) return;
+  struct sigaction qemu;
+  if (sigaction(SIGSEGV, NULL, &qemu) || !(qemu.sa_flags & SA_SIGINFO)) return;
+  for (int i = 0; i < nthreads; i++)
+    if (T[i].st != FREE) {
+      borrowed = !sigaction(SIGINT, &qemu, &before);
+      if (borrowed) tgkill(getpid(), T[i].tid, SIGINT);
+      return;
+    }
+}
+
 /* Keeps the hardware going while no thread checks in. */
 static void *ticker(void *unused) {
   (void)unused;
   sigset_t all;
   sigfillset(&all);
   pthread_sigmask(SIG_SETMASK, &all, NULL);
-  for (;;) {
+  const char *gdb = getenv("T1A_GDB");
+  int port = gdb ? atoi(gdb) : 0;
+  for (unsigned tick = 0;; tick++) {
     usleep(5000);
     pthread_mutex_lock(&L);
     if (started && !closing) {
+      if (port && tick % 4 == 0) watch_debugger(port);
       int64_t now = host_ns();
       for (int i = 0; i < nthreads; i++)
         if (T[i].passing && T[i].st == RUNNING && now - T[i].passing_since > OUTSIDE) leave(i, OUTSIDE_WORLD);

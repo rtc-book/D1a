@@ -112,6 +112,33 @@ assert_contains "$out" '= 100' "and steps in it"
 wait_gone "$debug_pid" 10 || kill "$debug_pid"
 assert_contains "$(cat /tmp/twin-debug2.log)" "499 periods took 1004." "the time spent stopped isn't in the program's"
 
+# Pause: gdb, as VS Code runs it, gets a SIGINT while the program waits for a
+# key. The program stops there, and goes on to its end afterwards. (set -m:
+# without it, bash starts background programs with SIGINT ignored.)
+start_debug twin-demo /tmp/twin-pause.log || fail "a debug session to pause starts" "$(cat /tmp/twin-pause.log)"
+mkfifo /tmp/gdb-in
+set -m
+timeout 60 gdb-multiarch -q --interpreter=mi build/current </tmp/gdb-in >/tmp/twin-pause-gdb.log 2>&1 &
+gdb_pid=$!
+set +m
+exec 7>/tmp/gdb-in
+echo '-target-select remote 127.0.0.1:2345' >&7
+echo '-exec-continue' >&7
+wait_for '"Volts: '
+for k in 1 2; do
+  for p in /proc/[0-9]*; do
+    [ "$(cat "$p/comm" 2>/dev/null)" = gdb-multiarch ] && kill -INT "${p#/proc/}"
+  done
+  for _ in $(seq 60); do [ "$(grep -c 'signal-name="SIGINT"' /tmp/twin-pause-gdb.log)" -ge $k ] && break; sleep 0.05; done
+  [ "$(grep -c 'signal-name="SIGINT"' /tmp/twin-pause-gdb.log)" = $k ] && pass "pause $k stops the program" || fail "pause $k stops the program" "$(tail -n 4 /tmp/twin-pause-gdb.log)"
+  echo '-exec-continue' >&7; sleep 1
+done
+input 'type 1.5' >/dev/null
+wait_gone "$debug_pid" 20 || kill "$debug_pid"
+assert_contains "$(cat /tmp/twin-pause.log)" "499 periods took 1004." "and it goes on to its end"
+echo '-gdb-exit' >&7; exec 7>&-
+wait_gone "$gdb_pid" 5 || kill "$gdb_pid"
+
 if start_debug twin-demo /tmp/twin-stop.log; then pass "a debug session waits for the debugger"; else fail "a debug session waits for the debugger" "$(cat /tmp/twin-stop.log)"; fi
 out=$(timeout 30 myrio stop --debug 2>&1); status=$?
 [ $status -eq 0 ] && wait_gone "$debug_pid" 10 && pass "stop ends it" || { fail "stop ends it" "$(cat /tmp/twin-stop.log) $out"; kill "$debug_pid" 2>/dev/null; }

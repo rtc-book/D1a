@@ -584,7 +584,7 @@ case $cmd in
     fi
     if [ "$(where_runs)" = twin ]; then
       stop_here; stop_forward; record_current debug twin
-      use_twin -g "$gdb_port"
+      T1A_GDB=$gdb_port use_twin -g "$gdb_port"
       echo "myrio: starting $name on the T1a twin for the debugger"
       # QEMU doesn't say when it's listening, and VS Code waits for gdbserver's words.
       (for _ in $(seq 200); do

@@ -20,7 +20,7 @@ image = sys.argv[2] if len(sys.argv) > 2 else ""
 failed = False
 
 # The myrio subcommands, from image/bin/myrio's usage.
-SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", "address", "check"}
+SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", "address", "check", "target"}
 # The rtcbook subcommands, from image/bin/rtcbook's usage.
 RTCBOOK = {"update", "labs", "lab", "restore"}
 RUN_ARGS = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun", "--add-host=host.docker.internal:host-gateway"]
