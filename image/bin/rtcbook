@@ -259,7 +259,7 @@ update() {
       if [ "$mode" != --discard ]; then
         say "these are the course's files, which an update replaces, and they were edited:"
         printf '%s\n' "$edited" | sed 's/^/    /'
-        stop "copy what you want to keep from them into your own folders, such as lab0 for course-originals/lab0. Then run: rtcbook update --discard"
+        stop "copy what you want to keep from them into your own folders, for example from course-originals/lab0/main.c to lab0/main.c. Then run: rtcbook update --discard"
       fi
       while IFS= read -r f; do
         [ -f "$root/$f" ] || continue

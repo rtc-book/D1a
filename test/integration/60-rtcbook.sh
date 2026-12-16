@@ -141,7 +141,7 @@ assert_contains "$out" "rtcbook: the workspace is up to date" "a second update s
 echo '/* edited */' >> "$ws/course-originals/lab0/main.c"
 out=$(rtcbook update 2>&1); status=$?
 assert_contains "$out" "rtcbook: these are the course's files, which an update replaces, and they were edited:" "an update stops when a course file was edited"
-[ $status -eq 1 ] && grep -qF "copy what you want to keep from them into your own folders, such as lab0 for course-originals/lab0. Then run: rtcbook update --discard" <<<"$out" \
+[ $status -eq 1 ] && grep -qF "copy what you want to keep from them into your own folders, for example from course-originals/lab0/main.c to lab0/main.c. Then run: rtcbook update --discard" <<<"$out" \
   && pass "and says how to go on, and exits 1" || fail "and says how to go on, and exits 1" "exit $status: $out"
 # update --discard when .rtcbook/discarded can't be made: nothing is put back.
 mv "$ws/.rtcbook/discarded" /tmp/discarded.saved && touch "$ws/.rtcbook/discarded"
