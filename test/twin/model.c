@@ -127,6 +127,18 @@ static void motor(void) {
   run(MS(3500)); CHECK(s->speed < -1, "speed %g", s->speed);
   CHECK(rd(0x18126) == 1, "encoder direction");
   cmd(3500, "load 20"); run(MS(4500)); CHECK(s->speed == 0, "a hand doesn't stop it, %g", s->speed);
+  /* The firmest hand stops it at the most current, either way; it doesn't turn it; and it lets go. */
+  CHECK(cmd(0, "load 40.1") != 0, "a hand is too strong");
+  for (int way = -1; way <= 1; way += 2) {
+    fresh(); cmd(0, "friction off");
+    wr(0x18072, (uint16_t)(int16_t)(way * 2047)); wr(0x1807A, 1);
+    run(MS(1000)); CHECK(s->speed * way > 100, "speed %g", s->speed);
+    CHECK(cmd(1000, "load 40") == 0, "load");
+    run(MS(2000)); CHECK(s->speed == 0, "the firmest hand doesn't stop it, %g", s->speed);
+    double held = s->pos;
+    run(MS(2500)); CHECK(s->pos == held, "it slips");
+    cmd(2500, "load 0"); run(MS(3500)); CHECK(s->speed * way > 100, "it doesn't let go, %g", s->speed);
+  }
 }
 
 static void pwm_pin(void) {

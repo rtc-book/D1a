@@ -4,10 +4,12 @@
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const minus = (text) => String(text).replace('-', '−');
 let state = null;            // the latest answer
 let pointer = null, mark = null;   // seconds on the oscilloscope: the pointer, and where a drag began
 // Inputs go one request at a time, so keys typed quickly arrive in order.
 let waiting = [], posting = false;
+let settled = 0, fresh = true;   // when the last input arrived; whether the state was asked for well after it
 async function post(line) {
   waiting.push(line);
   if (posting) return;
@@ -17,16 +19,18 @@ async function post(line) {
     try { await fetch('/input', { method: 'POST', body, signal: AbortSignal.timeout(3000) }); } catch { /* the status says it isn't answering */ }
   }
   posting = false;
+  settled = performance.now();
 }
 
-// ---- Settings, kept in this browser ----
+// ---- The oscilloscope's settings, kept in this browser ----
 
 const SIGNALS = [
-  ['-1', 'off'], ['0', 'C/AI0, generator'], ['1', 'C/AO0, motor'], ['2', 'C/AO1'], ['3', 'C/DIO3, motor PWM'], ['4', 'A/DIO0, switch'],
+  ['-1', 'Off'], ['0', 'C/AI0, generator'], ['1', 'C/AO0, motor'], ['2', 'C/AO1, filter'], ['3', 'C/DIO3, motor PWM'], ['4', 'A/DIO0, switch'],
 ];
-const VOLTS = ['0.1', '0.2', '0.5', '1', '2', '5'];
+const VOLTS = ['0.1', '0.2', '0.5', '1', '2', '5'].map((v) => [v, v]);
 const TIMES = [['0.0001', '100 µs'], ['0.0002', '200 µs'], ['0.0005', '500 µs'], ['0.001', '1 ms'], ['0.002', '2 ms'], ['0.005', '5 ms'],
   ['0.01', '10 ms'], ['0.02', '20 ms'], ['0.05', '50 ms'], ['0.1', '100 ms'], ['0.2', '200 ms'], ['0.5', '500 ms']];
+const LABS = [['lab4', 'Lab 4: motor PWM'], ['lab5', 'Lab 5: switch bounce'], ['lab6', 'Lab 6: filter in and out'], ['lab7', 'Labs 7 and 8: control voltage']];
 const PRESETS = {
   lab4: { a: '3', av: '1', b: '-1', div: '0.01', on: '0', rise: '1', level: '1.5', normal: false },
   lab5: { a: '4', av: '2', b: '-1', div: '0.0005', on: '0', rise: '0', level: '2.5', normal: true },
@@ -35,26 +39,52 @@ const PRESETS = {
 };
 PRESETS.lab8 = PRESETS.lab7;
 const DEFAULTS = { a: '0', av: '2', aac: false, b: '2', bv: '2', bac: false, div: '0.02', on: '0', rise: '1', level: '0', normal: false };
-let view = { ...DEFAULTS };
-try { view = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('view') || '{}') }; } catch { /* storage is off */ }
+const kept = (k, otherwise) => { try { return JSON.parse(localStorage.getItem(k)) ?? otherwise; } catch { return otherwise; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is off */ } };
+let view = { ...DEFAULTS, ...kept('view', {}) };
+for (const [k, options] of [['a', SIGNALS], ['b', SIGNALS], ['av', VOLTS], ['bv', VOLTS], ['div', TIMES]])
+  if (!options.some((o) => o[0] === view[k])) view[k] = DEFAULTS[k];
 
-function fill(select, options) {
-  for (const o of options) {
-    const [value, text] = Array.isArray(o) ? o : [o, o];
-    select.add(new Option(text, value));
+// A row or list of choices, of which one is chosen.
+function choices(id, options) {
+  const group = $(id);
+  group.setAttribute('role', 'radiogroup');
+  if (!group.hasAttribute('aria-label')) group.setAttribute('aria-label', group.previousElementSibling.textContent);
+  for (const [value, text] of options) {
+    const label = document.createElement('label'), input = document.createElement('input'), face = document.createElement('span');
+    input.type = 'radio'; input.name = id; input.value = value;
+    if (text.startsWith('<')) { face.innerHTML = text; input.setAttribute('aria-label', value); label.title = value; } else face.textContent = text;
+    label.append(input, face);
+    group.append(label);
   }
 }
-fill($('a'), SIGNALS); fill($('b'), SIGNALS); fill($('av'), VOLTS); fill($('bv'), VOLTS); fill($('div'), TIMES);
+choices('a', SIGNALS); choices('b', SIGNALS); choices('av', VOLTS); choices('bv', VOLTS); choices('div', TIMES);
+choices('on', [['0', 'Channel 1'], ['1', 'Channel 2']]); choices('rise', [['1', 'Rising'], ['0', 'Falling']]);
+choices('wave', [['off', 'Off'], ...[['sine', 'M2 8C6-2 11-2 15 8s9 10 13 0'], ['square', 'M2 8V2h13v12h13V8'], ['triangle', 'M2 8l6.5-6 13 12 6.5-6']]
+  .map(([wave, path]) => [wave, `<svg viewBox="0 0 30 16" aria-hidden="true"><path d="${path}"/></svg>`])]);
 
+// A control shows v: a group of choices, a checkbox or a field.
+function show(e, v) {
+  if (e.type === 'checkbox') e.checked = !!v;
+  else if (e.matches('.choices')) { for (const i of e.querySelectorAll('input')) i.checked = i.value === String(v); } else if (e.value !== String(v)) e.value = v;
+}
+const nameOf = (options, value) => options.find((o) => o[0] === value)[1];
 function showView() {
-  for (const [k, v] of Object.entries(view)) {
-    const e = $(k);
-    if (e.type === 'checkbox') e.checked = v; else e.value = v;
+  for (const [k, v] of Object.entries(view)) show($(k), v);
+  for (const c of ['a', 'b']) {
+    const off = view[c] === '-1', [pin, what] = nameOf(SIGNALS, view[c]).split(', ');
+    $('key-' + c).textContent = pin;
+    $('key-' + c).previousElementSibling.classList.toggle('off', off);
+    $(`key-${c}v`).textContent = off ? 'Choose a signal' : `${view[c + 'v']} V/div${view[c + 'ac'] ? ' AC' : ''}, ${what}`;
   }
+  $('key-div').textContent = `${nameOf(TIMES, view.div)}/div`;
+  $('key-on').textContent = +view.on + 1;
+  $('key-on').className = `chip ${+view.on ? 'two' : 'one'}`;
+  $('key-trigger').textContent = `${+view.rise ? 'Rising' : 'Falling'}, ${minus(view.level)} V${view.normal ? ', waits' : ''}`;
 }
 function setView(changes) {
   Object.assign(view, changes);
-  try { localStorage.setItem('view', JSON.stringify(view)); } catch { /* storage is off */ }
+  keep('view', view);
   showView();
   mark = null;
 }
@@ -63,15 +93,51 @@ for (const k of Object.keys(DEFAULTS))
     if (k === 'level' && !Number.isFinite(e.target.valueAsNumber)) { showView(); return; }
     setView({ [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   });
-$('preset').addEventListener('change', (e) => {
-  if (e.target.value) setView({ aac: false, bac: false, ...PRESETS[e.target.value] });
-  e.target.value = '';
-});
+const setUpFor = (lab) => setView({ aac: false, bac: false, ...PRESETS[lab] });
+for (const [lab, text] of LABS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.addEventListener('click', () => { setUpFor(lab); $('menu-lab').hidePopover(); });
+  $('menu-lab').append(b);
+}
 let holding = false;
 $('hold').addEventListener('click', () => {
   holding = !holding;
   $('hold').setAttribute('aria-pressed', holding);
 });
+function showMeasures(on) {
+  $('measures').hidden = !on;
+  $('measure').setAttribute('aria-pressed', on);
+}
+$('measure').addEventListener('click', () => { const on = $('measures').hidden; showMeasures(on); keep('measure', on); });
+
+// An instrument folds away to its name, and stays that way.
+const folded = kept('folded', []);
+for (const id of ['generator', 'scope', 'motor']) {
+  const b = $(id).querySelector('h2 button');
+  const fold = (on) => { $(id).classList.toggle('folded', on); b.setAttribute('aria-expanded', !on); };
+  fold(folded.includes(id));
+  b.addEventListener('click', () => { fold(!$(id).classList.contains('folded')); keep('folded', [...document.querySelectorAll('.folded')].map((e) => e.id)); });
+}
+
+// Escape closes a menu. Browsers do that too, but not VS Code's tab.
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector(':popover-open')?.hidePopover(); });
+
+// A menu opens over its button, or under it if there's no room.
+for (const b of document.querySelectorAll('[popovertarget]')) {
+  const menu = $(b.getAttribute('popovertarget'));
+  const place = () => {
+    const r = b.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    const above = r.top - h - 6, under = r.bottom + 6;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    menu.style.top = `${menu.id === 'menu-lab' || above < 8 ? Math.max(8, Math.min(under, innerHeight - h - 8)) : above}px`;
+    menu.classList.add('placed');
+  };
+  menu.addEventListener('beforetoggle', () => menu.classList.remove('placed'));
+  menu.addEventListener('toggle', (e) => { b.setAttribute('aria-expanded', e.newState === 'open'); if (e.newState === 'open') place(); });
+  for (const what of ['scroll', 'resize']) addEventListener(what, () => { if (menu.matches(':popover-open')) place(); }, { passive: true });
+}
 
 // ---- Keypad ----
 
@@ -97,7 +163,7 @@ document.addEventListener('keydown', (e) => {
   const k = TYPED[e.key] || (/^[0-9.-]$/.test(e.key) ? e.key : null);
   if (!k) return;
   const t = e.target;
-  if (t.matches('select, input:not([type="checkbox"])')) return;
+  if (t.matches('input:not([type="checkbox"])')) return;
   if (e.key === 'Enter' && t.matches('button')) return;
   e.preventDefault();
   post('key ' + k);
@@ -108,7 +174,8 @@ document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) 
 let byMouse = false;
 document.addEventListener('pointerdown', () => { byMouse = true; }, true);
 document.addEventListener('keydown', () => { byMouse = false; }, true);
-document.addEventListener('change', (e) => { if (byMouse && e.target.matches('select, [type="checkbox"], [type="range"]')) e.target.blur(); });
+for (const what of ['change', 'click'])
+  document.addEventListener(what, (e) => { if (byMouse && e.target.matches('[type="checkbox"], [type="radio"], [type="range"]')) e.target.blur(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[type="number"]')) e.target.blur(); });
 
 // ---- Switches ----
@@ -135,21 +202,26 @@ $('debounce').addEventListener('change', (e) => post('debounce ' + (e.target.che
 
 // ---- Function generator and motor ----
 
-const generator = ['wave', 'amplitude', 'frequency', 'offset'].map($);
+const fields = ['amplitude', 'frequency', 'offset'].map($);
 function sendGenerator() {
-  const [wave, a, f, o] = generator;
-  if (wave.value === 'off') { post('gen off'); return; }
-  if (!generator.slice(1).every((i) => i.reportValidity() && Number.isFinite(i.valueAsNumber))) return;
-  post(`gen ${wave.value} ${a.value} ${f.value} ${o.value}`);
+  const wave = $('wave').querySelector(':checked').value;
+  if (wave === 'off') { post('gen off'); return; }
+  if (!fields.every((i) => i.reportValidity() && Number.isFinite(i.valueAsNumber))) return;
+  post(`gen ${wave} ${fields.map((i) => i.value).join(' ')}`);
 }
-for (const i of generator) i.addEventListener('change', sendGenerator);
-$('load').addEventListener('input', (e) => { $('loadv').textContent = `${+e.target.value} mN·m`; post('load ' + e.target.value); });
+for (const e of [$('wave'), ...fields]) e.addEventListener('change', sendGenerator);
+// The hand, in mN·m: light touches have fine steps, and all of it is more than
+// the motor's 35 mN·m at the most current that its supply can drive.
+const FULL_HAND = 40;
+function handOf(part) {
+  const m = FULL_HAND * (part / 100) ** 2;
+  return part === 0 ? 0 : m < 4 ? Math.max(0.1, Math.round(m * 10) / 10) : m < 10 ? Math.round(m * 2) / 2 : Math.round(m);
+}
+$('load').addEventListener('input', (e) => { const m = handOf(+e.target.value); $('loadv').textContent = `${m} mN·m`; post('load ' + m); });
 $('friction').addEventListener('change', (e) => post('friction ' + (e.target.checked ? 'on' : 'off')));
-// Show a setting made elsewhere, such as in another panel, but not while it's being changed here.
-function follow(e, value) {
-  if (document.activeElement === e) return;
-  if (e.type === 'checkbox') e.checked = !!value; else if (e.value !== String(value)) e.value = value;
-}
+// Show a setting made elsewhere, such as in another panel, but not while it's being changed here,
+// nor from a state that a change made here may not have reached.
+function follow(e, value) { if (fresh && !e.contains(document.activeElement)) show(e, value); }
 
 // ---- Drawing ----
 
@@ -162,13 +234,25 @@ function canvas(id) {
   g.clearRect(0, 0, w, h);
   return [g, w, h];
 }
-let css = {};
-function readColors() {
-  const s = getComputedStyle(document.documentElement);
-  for (const k of ['ink', 'quiet', 'line', 'grid', 'one', 'two', 'plate', 'active']) css[k] = s.getPropertyValue('--' + k).trim();
+// The screens' colors, which are the same in light and dark mode.
+const css = {};
+for (const k of ['ink', 'quiet', 'grid', 'axis']) css[k] = getComputedStyle(document.documentElement).getPropertyValue('--screen-' + k).trim();
+for (const k of ['one', 'two', 'chip-one', 'chip-two']) css[k] = getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim();
+const FONT_FAMILY = getComputedStyle(document.body).fontFamily;
+function labelStyle(g, align, baseline) {
+  g.font = '12px ' + FONT_FAMILY;
+  g.textAlign = align;
+  g.textBaseline = baseline;
+  g.fillStyle = css.quiet;
 }
-readColors();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+function line(g, color, width, ...points) {
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.beginPath();
+  for (const [x, y] of points) g.lineTo(x, y);
+  g.stroke();
+}
+const crisp = (v) => Math.round(v) + 0.5;
 
 // The display's 5 x 8 dot characters, from 32 to 126: five columns each, the top dot in bit 0.
 const FONT = ('0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300 001C224100 0041221C00 ' +
@@ -216,27 +300,65 @@ const time = (s) => {
 const frequency = (f) => (f >= 1000 ? `${+(f / 1000).toPrecision(4)} kHz` : `${+f.toPrecision(4)} Hz`);
 
 let shown = null;            // the trace on the screen: scope data, with the view it was made for
+let plot = { l: 46, r: 36, t: 26, b: 24 };   // the room around the divisions, for their labels
 
+function chip(g, c, x, y) {
+  g.fillStyle = css[c ? 'chip-two' : 'chip-one'];
+  g.beginPath(); g.roundRect(x, y, 15, 15, 3); g.fill();
+  g.fillStyle = '#fff';
+  g.font = '600 11px ' + FONT_FAMILY;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(c + 1, x + 7.5, y + 8);
+}
+// The divisions, and what each one is in volts and in time.
+function drawDivisions(g, w, h) {
+  const on = [0, 1].filter((c) => view['ab'[c]] !== '-1'), scale = [+view.av, +view.bv];
+  const two = on.length === 2 && scale[0] !== scale[1];
+  plot = { l: 46, r: two ? 46 : 36, t: 26, b: 24 };
+  const { l, r, t, b } = plot, pw = w - l - r, ph = h - t - b;
+  const X = (k) => crisp(l + (pw * k) / 10), Y = (k) => crisp(t + (ph * k) / 8);
+  for (let k = 0; k <= 10; k++) line(g, k === 5 ? css.axis : css.grid, 1, [X(k), Y(0)], [X(k), Y(8)]);
+  for (let k = 0; k <= 8; k++) line(g, k === 4 ? css.axis : css.grid, 1, [X(0), Y(k)], [X(10), Y(k)]);
+  const volts = (c, x, align) => {
+    labelStyle(g, align, 'middle');
+    for (let k = 0; k <= 8; k++) g.fillText(k === 4 ? '0' : minus(((4 - k) * scale[c]).toFixed(scale[c] < 1 ? 1 : 0)), x, Y(k));
+  };
+  if (on.length) {
+    volts(on[0], l - 8, 'right');
+    (two ? [0] : on).forEach((c, i) => chip(g, c, l + 19 * i, 4));
+    labelStyle(g, 'right', 'middle');
+    g.fillText('V', l - 8, 12);
+  }
+  if (two) {
+    volts(1, w - r + 8, 'left');
+    chip(g, 1, w - r - 15, 4);
+    labelStyle(g, 'left', 'middle');
+    g.fillText('V', w - r + 8, 12);
+  }
+  const most = +view.div * 5.0001, [unit, name] = most >= 1 ? [1, 's'] : most >= 1e-3 ? [1e-3, 'ms'] : [1e-6, 'µs'];
+  const each = +view.div / unit, every = pw < 430 ? 2 : 1, last = every === 2 ? 9 : 10;
+  labelStyle(g, 'center', 'alphabetic');
+  for (let k = every === 2 ? 1 : 0; k <= 10; k += every) {
+    const text = k === 5 ? '0' : minus(((k - 5) * each).toFixed(each % 1 > 1e-6 && each < 1 ? 1 : 0));
+    g.textAlign = 'center';
+    g.fillText(text, X(k), h - 8);
+    if (k === last) { const half = g.measureText(text).width / 2; g.textAlign = 'left'; g.fillText(name, X(k) + half + 4, h - 8); }
+  }
+}
 function drawScope() {
   const [g, w, h] = canvas('trace');
-  g.lineWidth = 1;
-  g.strokeStyle = css.grid;
-  g.beginPath();
-  for (let i = 1; i < 10; i++) { const x = Math.round((w * i) / 10) + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
-  for (let i = 1; i < 8; i++) { const y = Math.round((h * i) / 8) + 0.5; g.moveTo(0, y); g.lineTo(w, y); }
-  g.stroke();
-  g.strokeStyle = css.line;
-  g.beginPath();
-  g.moveTo(0, Math.round(h / 2) + 0.5); g.lineTo(w, Math.round(h / 2) + 0.5);
-  g.stroke();
-  g.font = '12px ' + getComputedStyle(document.body).fontFamily;
+  drawDivisions(g, w, h);
+  const { l, r, t, b } = plot, pw = w - l - r, ph = h - t - b, middle = t + ph / 2;
   if (!shown) {
-    g.fillStyle = css.quiet;
-    g.fillText(view.normal ? 'Waiting for the trigger' : '', 10, 20);
+    if (view.normal) { labelStyle(g, 'left', 'alphabetic'); g.fillText('Waiting for the trigger', l + 10, t + 20); }
+    $('tip').hidden = true;
     return;
   }
-  const span = shown.div * 10, left = -span / 2, X = (t) => ((t - left) / span) * w;
-  const Y = (mv, volts) => h / 2 - (mv / 1000 / volts / 8) * h;
+  const span = shown.div * 10, X = (s) => l + (s / span + 0.5) * pw;
+  const Y = (mv, volts) => middle - (mv / 1000 / volts / 8) * ph;
+  g.save();
+  g.beginPath(); g.rect(l, t - 1, pw + 1, ph + 2); g.clip();
   for (const c of [1, 0]) {
     const y = shown.y[c], volts = +view[c ? 'bv' : 'av'];
     if (!y.length) continue;
@@ -251,57 +373,57 @@ function drawScope() {
     }
     g.stroke();
   }
-  // The trigger's level, at the edge it's on.
-  const source = +view.on, level = h / 2 - (+view.level / +view[source ? 'bv' : 'av'] / 8) * h;
-  if (shown.y[source].length && level > 0 && level < h) {
+  g.restore();
+  // The trigger's level.
+  const source = +view.on, level = Y(view.level * 1000, +view[source ? 'bv' : 'av']);
+  if (shown.y[source].length && level > t && level < h - b) {
     g.fillStyle = source ? css.two : css.one;
-    g.beginPath(); g.moveTo(0, level - 5); g.lineTo(8, level); g.lineTo(0, level + 5); g.fill();
+    g.beginPath(); g.moveTo(l, level - 5); g.lineTo(l + 8, level); g.lineTo(l, level + 5); g.fill();
   }
-  if (pointer !== null) {
-    g.strokeStyle = css.quiet;
-    g.lineWidth = 1;
-    g.beginPath();
-    for (const t of mark === null ? [pointer] : [mark, pointer]) { const x = Math.round(X(t)) + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
-    g.stroke();
-  }
-  drawTip(w, X);
+  if (pointer !== null)
+    for (const s of mark === null ? [pointer] : [mark, pointer]) line(g, css.quiet, 1, [crisp(X(s)), t], [crisp(X(s)), h - b]);
+  drawTip();
 }
 function valueAt(c, t) {
   const y = shown.y[c], k = Math.round((t - shown.from) / shown.step);
   if (shown.pairs) return k < 0 || 2 * k + 1 >= y.length ? null : [y[2 * k], y[2 * k + 1]];
   return k < 0 || k >= y.length ? null : [y[k], y[k]];
 }
-const volts = (mv) => `${+(mv / 1000).toFixed(3)} V`;
-function tipRow(color, value, text) {
+const volts = (mv) => `${minus(+(mv / 1000).toFixed(3))} V`;
+function tipRow(value, text) {
   const d = document.createElement('div');
-  if (color) { const i = document.createElement('i'); i.style.color = color; d.append(i); }
   const b = document.createElement('b');
   b.textContent = value;
   d.append(b, ' ' + text);
   return d;
 }
-function drawTip(w, X) {
+// The readings at the pointer go over the plot, where they cover nothing.
+function drawTip() {
   const tip = $('tip');
   tip.hidden = pointer === null || !shown;
   if (tip.hidden) return;
+  tip.style.right = `${plot.r + (plot.r > 40 ? 30 : 0)}px`;
   tip.replaceChildren();
   for (const c of [0, 1]) {
     const v = shown.y[c].length ? valueAt(c, pointer) : null;
-    if (v) tip.append(tipRow(c ? css.two : css.one, v[0] === v[1] ? volts(v[0]) : `${volts(v[0])} to ${volts(v[1])}`, `channel ${c + 1}`));
+    if (!v) continue;
+    const row = tipRow(v[0] === v[1] ? volts(v[0]) : `${volts(v[0])} to ${volts(v[1])}`, ''), name = document.createElement('i');
+    name.className = `chip ${c ? 'two' : 'one'}`;
+    name.textContent = c + 1;
+    row.prepend(name);
+    tip.append(row);
   }
-  if (mark === null) tip.append(tipRow('', time(pointer), shown.trigger >= 0 ? 'from the trigger' : ''));
+  if (mark === null) tip.append(tipRow(minus(time(pointer)), shown.trigger >= 0 ? 'from the trigger' : ''));
   else {
     const d = Math.abs(pointer - mark);
-    tip.append(tipRow('', time(d), d ? `(${frequency(1 / d)})` : ''));
+    tip.append(tipRow(time(d), d ? `(${frequency(1 / d)})` : ''));
   }
-  const x = X(pointer);
-  tip.style.left = `${x > w / 2 ? x - tip.offsetWidth - 10 : x + 12}px`;
 }
 {
   const screen = $('screen');
   const at = (e) => {
     const r = $('trace').getBoundingClientRect(), span = (shown ? shown.div : +view.div) * 10;
-    return (Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) - 0.5) * span;
+    return (Math.min(1, Math.max(0, (e.clientX - r.left - plot.l) / (r.width - plot.l - plot.r))) - 0.5) * span;
   };
   let dragging = false;
   screen.addEventListener('pointermove', (e) => { pointer = at(e); if (dragging && mark === null) mark = dragStart; drawIfHeld(); });
@@ -321,11 +443,9 @@ function drawTip(w, X) {
 // Measurements of a channel's trace: its range, mean and frequency.
 function measure(c) {
   const y = shown ? shown.y[c] : [];
-  if (!y.length) return '';
-  let lo = Infinity, hi = -Infinity, sum = 0;
+  if (!y.length) return null;
+  let lo = Infinity, hi = -Infinity, sum = 0, f = null;
   for (const v of y) { if (v < lo) lo = v; if (v > hi) hi = v; sum += v; }
-  const mean = sum / y.length;
-  let text = `${volts(lo)} to ${volts(hi)}, mean ${volts(mean)}`;
   if (hi - lo > 20) {          // rising crossings of the middle, between a quarter and three quarters
     const n = shown.pairs ? y.length / 2 : y.length, at = (k) => (shown.pairs ? (y[2 * k] + y[2 * k + 1]) / 2 : y[k]);
     const low = lo + (hi - lo) / 4, mid = (lo + hi) / 2, high = hi - (hi - lo) / 4, times = [];
@@ -336,72 +456,194 @@ function measure(c) {
       if (a < mid && b >= mid) cross = k - 1 + (mid - a) / (b - a);
       if (armed && b >= high) { times.push(cross); armed = false; }
     }
-    if (times.length > 1) text += `, ${frequency((times.length - 1) / ((times.at(-1) - times[0]) * shown.step))}`;
+    if (times.length > 1) f = (times.length - 1) / ((times.at(-1) - times[0]) * shown.step);
   }
-  return text;
+  return { lo, hi, mean: sum / y.length, f };
+}
+const rows = [0, 1].map((c) => {
+  const row = $('measures').tBodies[0].insertRow(), name = document.createElement('th');
+  name.scope = 'row';
+  name.innerHTML = `<i class="chip ${c ? 'two' : 'one'}">${c + 1}</i>`;
+  row.append(name);
+  for (let k = 0; k < 4; k++) row.insertCell();
+  return row;
+});
+function drawMeasures() {
+  if ($('measures').hidden) return;
+  rows.forEach((row, c) => {
+    const m = measure(c), digits = +view[c ? 'bv' : 'av'] < 1 ? 3 : 2, v = (mv) => `${signed(mv / 1000, digits)} V`;
+    row.hidden = view['ab'[c]] === '-1';
+    const texts = m ? [v(m.lo), v(m.hi), v(m.mean), m.f ? frequency(m.f) : 'needs two periods'] : ['', '', '', ''];
+    texts.forEach((text, k) => { if (row.cells[k + 1].textContent !== text) row.cells[k + 1].textContent = text; });
+  });
 }
 
-// The flywheel. Faster than the eye follows, its mark is a smear.
-let lastTurns = 0;
-function drawWheel() {
-  const [g, w, h] = canvas('wheel'), r = w / 2 - 3, m = state.motor, angle = -m.turns * 2 * Math.PI;
-  g.translate(w / 2, h / 2);
-  g.lineWidth = 2;
-  g.strokeStyle = css.quiet;
-  g.fillStyle = css.plate;
-  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke();
-  const swept = Math.min(Math.abs(m.turns - lastTurns) * 2 * Math.PI, 2 * Math.PI);
-  lastTurns = m.turns;
-  g.fillStyle = css.ink;
-  if (swept < 0.6 || reduced.matches) {
-    g.rotate(angle);
-    g.beginPath(); g.arc(r * 0.68, 0, r * 0.13, 0, 7); g.fill();
-    g.rotate(-angle);
-  } else {
-    g.globalAlpha = 0.35;
-    g.lineWidth = r * 0.26;
-    g.strokeStyle = css.ink;
-    g.beginPath();
-    if (m.speed > 0) g.arc(0, 0, r * 0.68, angle, angle + swept); else g.arc(0, 0, r * 0.68, angle - swept, angle);
-    g.stroke();
-    g.globalAlpha = 1;
+// One period of the function generator's wave, with a little of the ones beside it.
+const WAVES = {
+  sine: (p) => Math.sin(2 * Math.PI * p), square: (p) => (p < 0.5 ? 1 : -1), triangle: (p) => (p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4),
+};
+function drawShape() {
+  const [g, w, h] = canvas('shape'), { wave, amplitude, frequency: f, offset } = state.gen, left = 52, right = w - 12, top = 14, bottom = h - 28;
+  const middle = (top + bottom) / 2, side = (right - left) * 0.11, x0 = left + side, x1 = right - side, shape = WAVES[wave];
+  if (!shape) {
+    line(g, css.axis, 2, [left, middle], [right, middle]);
+    labelStyle(g, 'right', 'middle');
+    g.fillText('0 V', left - 8, middle);
+    $('shape').setAttribute('aria-label', 'The generator is off');
+    return;
   }
-  g.beginPath(); g.arc(0, 0, r * 0.12, 0, 7); g.fill();
+  const high = offset + amplitude, low = offset - amplitude, Y = (v) => (amplitude ? top + ((high - v) / (2 * amplitude)) * (bottom - top) : middle);
+  for (const v of [high, low]) line(g, css.grid, 1, [left, crisp(Y(v))], [right, crisp(Y(v))]);
+  if (low < 0 && high > 0) line(g, css.axis, 1, [left, crisp(Y(0))], [right, crisp(Y(0))]);
+  labelStyle(g, 'right', 'middle');
+  const volt = (v) => `${minus(+v.toFixed(2))} V`;
+  for (const v of amplitude ? [high, low] : [offset]) g.fillText(volt(v), left - 8, Y(v));
+  const part = (from, to) => {
+    const points = [];
+    for (let x = from; x <= to; x += 0.5) { const p = (x - x0) / (x1 - x0); points.push([x, Y(offset + amplitude * shape(p - Math.floor(p)))]); }
+    return points;
+  };
+  g.lineJoin = 'round';
+  g.globalAlpha = 0.3;
+  line(g, css.ink, 2, ...part(left, right));
+  g.globalAlpha = 1;
+  line(g, css.ink, 2, ...part(x0, x1 - 0.5));
+  // The period.
+  const y = h - 11, text = time(1 / f);
+  labelStyle(g, 'center', 'middle');
+  const half = g.measureText(text).width / 2 + 7, mid = (x0 + x1) / 2;
+  for (const x of [x0, x1]) line(g, css.quiet, 1, [crisp(x), y - 5], [crisp(x), y + 5]);
+  line(g, css.quiet, 1, [x0, crisp(y)], [mid - half, crisp(y)]);
+  line(g, css.quiet, 1, [mid + half, crisp(y)], [x1, crisp(y)]);
+  g.fillText(text, mid, y + 1);
+  $('shape').setAttribute('aria-label', `One period of a ${wave} wave: ${text}, ${volt(low)} to ${volt(high)}`);
+}
+
+// The motor, in three dimensions: x along the shaft to the flywheel, y up and z
+// across. The flywheel's radius is 1. Everything is cylinders, boxes and disks.
+const [SY, CY, SP, CP] = [Math.sin(0.74), Math.cos(0.74), Math.sin(0.27), Math.cos(0.27)];   // the eye's yaw and pitch
+const unit = (v) => v.map((x) => x / Math.hypot(...v));
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const EYE = [CY * CP, SP, -SY * CP], LIGHT = unit([0.5, 0.8, -0.45]), HALF = unit(LIGHT.map((v, k) => v + EYE[k]));
+const flat = (x, y, z) => [x * SY + z * CY, x * CY * SP - y * CP - z * SY * SP];
+// A material: its color, how much it shines, and how sharply.
+const BLACK = [[38, 41, 43], 90, 9], PLASTIC = [[52, 56, 58], 40, 5], STEEL = [[150, 157, 162], 105, 14], PRINTED = [[176, 181, 177], 12, 3], BOARD = [[92, 60, 118], 14, 4];
+function lit([color, shine, sharp], normal) {
+  const d = 0.42 + 0.72 * Math.max(0, dot(normal, LIGHT)), s = shine * Math.max(0, dot(normal, HALF)) ** sharp;
+  return `rgb(${color.map((v) => Math.min(255, Math.round(v * d + s))).join(' ')})`;
+}
+function solid(g, points, fill) {
+  g.fillStyle = fill;
+  g.beginPath();
+  for (const p of points) g.lineTo(...flat(...p));
+  g.fill();
+}
+// The side of a cylinder around the shaft's line, from x0 to x1.
+function tube(g, x0, x1, radius, material) {
+  const edge = Math.atan2(SP, SY * CP), at = (x, a) => flat(x, radius * Math.cos(a), radius * Math.sin(a));
+  const along = flat(1, 0, 0), n = Math.hypot(...along), across = ([x, y]) => (along[0] * y - along[1] * x) / n;
+  const e0 = across(at(0, edge - Math.PI)), e1 = across(at(0, edge)), [mx, my] = flat(x0, 0, 0), P = [-along[1] / n, along[0] / n];
+  const paint = g.createLinearGradient(mx + P[0] * e0, my + P[1] * e0, mx + P[0] * e1, my + P[1] * e1);
+  for (let k = 0; k <= 16; k++) {
+    const a = edge - Math.PI + (Math.PI * k) / 16;
+    paint.addColorStop(Math.min(1, Math.max(0, (across(at(0, a)) - e0) / (e1 - e0))), lit(material, [0, Math.cos(a), Math.sin(a)]));
+  }
+  g.fillStyle = paint;
+  g.beginPath();
+  for (let k = 0; k <= 24; k++) g.lineTo(...at(x0, edge - Math.PI + (Math.PI * k) / 24));   // round the far end
+  for (let k = 0; k <= 24; k++) g.lineTo(...at(x1, edge + (Math.PI * k) / 24));             // and the near one
+  g.fill();
+}
+// Draws on the plane across the shaft at x, where the shaft is at (0, 0) and y is down.
+function face(g, x, draw) {
+  g.save();
+  g.transform(CY, -SY * SP, 0, CP, ...flat(x, 0, 0));
+  draw();
+  g.restore();
+}
+function disk(g, x, y, radius, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill(); }
+function box(g, [x0, x1], [y0, y1], [z0, z1], material) {
+  solid(g, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], lit(material, [0, 1, 0]));
+  solid(g, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], lit(material, [0, 0, -1]));
+  solid(g, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], lit(material, [1, 0, 0]));
+}
+let lastTurns = 0;
+function drawMotor() {
+  const [g, w, h] = canvas('wheel'), m = state.motor, size = Math.min(w / 4.3, h / 2.78);
+  g.translate(w / 2 + 0.83 * size, h / 2 - 0.2 * size);
+  g.scale(size, size);
+  box(g, [-3.05, 0.6], [-1.3, -1.18], [-1.1, 1.1], BOARD);
+  for (const [x, z] of [[-2.9, -0.95], [-2.9, 0.95], [0.45, -0.95], [0.45, 0.95]]) {
+    const ring = (radius) => Array.from({ length: 20 }, (_, k) => [x + radius * Math.cos(k / 3.18), -1.18, z + radius * Math.sin(k / 3.18)]);
+    solid(g, ring(0.085), '#cfae62'); solid(g, ring(0.05), '#1c1622');
+  }
+  for (const grow of [0, 0.07, 0.14]) {            // shadows on the board
+    solid(g, Array.from({ length: 24 }, (_, k) => [0.1 + (0.2 + grow) * Math.cos(k / 3.82), -1.18, (0.72 + grow) * Math.sin(k / 3.82)]), 'rgb(0 0 0 / 0.16)');
+    solid(g, [[-2.75 - grow, -1.18, -0.5 - grow], [-0.6 + grow, -1.18, -0.5 - grow], [-0.6 + grow, -1.18, 0.5 + grow], [-2.75 - grow, -1.18, 0.5 + grow]], 'rgb(0 0 0 / 0.12)');
+  }
+  tube(g, -2.85, -2.5, 0.5, PLASTIC);              // the encoder
+  tube(g, -2.5, -0.9, 0.62, BLACK);
+  box(g, [-2.05, -1.1], [-1.18, -0.2], [-0.78, 0.78], PRINTED);   // the mount, and the motor out of its front
+  tube(g, -1.1, -0.5, 0.62, BLACK);
+  face(g, -0.5, () => { disk(g, 0, 0, 0.62, '#26292b'); disk(g, 0, 0, 0.57, '#2f3335'); });
+  tube(g, -0.5, -0.36, 0.24, STEEL);
+  tube(g, -0.36, 0, 0.09, STEEL);
+  tube(g, 0, 0.3, 1, STEEL);
+  // Faster than the eye follows, the flywheel's holes and red mark are a smear.
+  let swept = Math.min(Math.abs(m.turns - lastTurns), 1) * 2 * Math.PI;
+  lastTurns = m.turns;
+  if (reduced.matches && swept > 0.6) swept = 2 * Math.PI;
+  const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(m.speed) * swept;
+  face(g, 0.3, () => {
+    const turned = g.createConicGradient(0.5, 0, 0);   // the light on a turned face doesn't turn with it
+    for (const [at, v] of [[0, 178], [0.11, 226], [0.24, 168], [0.4, 152], [0.52, 178], [0.63, 222], [0.76, 166], [0.9, 154], [1, 178]]) turned.addColorStop(at, `rgb(${v} ${v + 4} ${v + 6})`);
+    disk(g, 0, 0, 1, '#c8ced1');
+    disk(g, 0, 0, 0.955, turned);
+    g.lineWidth = 0.012;
+    g.strokeStyle = 'rgb(0 0 0 / 0.16)';
+    for (const radius of [0.955, 0.36]) { g.beginPath(); g.arc(0, 0, radius, 0, 7); g.stroke(); }
+    for (let k = 0; k < looks; k++) {
+      g.save();
+      g.rotate(-m.turns * 2 * Math.PI + (back * k) / looks);
+      g.globalAlpha = 1 / (looks > 1 ? looks * 0.6 : 1);
+      for (let hole = 0; hole < 3; hole++) { g.rotate((2 * Math.PI) / 3); disk(g, 0, 0.63, 0.15, '#33393c'); }
+      g.fillStyle = '#c32f27';
+      g.beginPath(); g.roundRect(-0.055, -0.93, 0.11, 0.5, 0.03); g.fill();
+      g.restore();
+    }
+  });
+  tube(g, 0.3, 0.5, 0.22, STEEL);
+  face(g, 0.5, () => disk(g, 0, 0, 0.22, '#b9c0c3'));
+  tube(g, 0.5, 0.72, 0.09, STEEL);
+  face(g, 0.72, () => disk(g, 0, 0, 0.09, '#dde2e4'));
 }
 
 let stripAt = null;          // where the pointer is on the speed chart, 0 to 1
 function drawSpeeds() {
-  const [g, w, h] = canvas('speeds'), y = state.chart.speed.map((v) => (v * 60) / (2 * Math.PI)), left = 46, right = w - 4;
+  const [g, w, h] = canvas('speeds'), y = state.chart.speed.map((v) => (v * 60) / (2 * Math.PI)), left = 52, right = w - 14, high = 26, low = h - 24;
   let top = Math.max(10, ...y), bottom = Math.min(0, ...y);
   const raw = (top - bottom) / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find((k) => k * p >= raw) * p;
   top = Math.ceil(top / step) * step;
   bottom = Math.floor(bottom / step) * step;
-  const X = (k) => left + (k / (y.length - 1)) * (right - left), Y = (v) => 8 + ((top - v) / (top - bottom)) * (h - 16);
-  g.font = '12px ' + getComputedStyle(document.body).fontFamily;
-  g.textAlign = 'right';
-  g.textBaseline = 'middle';
-  g.lineWidth = 1;
+  const X = (k) => left + (k / (y.length - 1)) * (right - left), Y = (v) => high + ((top - v) / (top - bottom)) * (low - high);
   for (let v = bottom; v <= top + step / 2; v += step) {
-    const at = Math.round(Y(v)) + 0.5;
-    g.strokeStyle = Math.abs(v) < step / 2 ? css.line : css.grid;
-    g.beginPath(); g.moveTo(left, at); g.lineTo(right, at); g.stroke();
-    g.fillStyle = css.quiet;
-    g.fillText(String(Math.round(v)).replace('-', '−'), left - 7, at);
+    line(g, Math.abs(v) < step / 2 ? css.axis : css.grid, 1, [left, crisp(Y(v))], [right, crisp(Y(v))]);
+    labelStyle(g, 'right', 'middle');
+    g.fillText(minus(Math.round(v)), left - 8, crisp(Y(v)));
   }
-  g.strokeStyle = css.one;
-  g.lineWidth = 2;
+  labelStyle(g, 'left', 'alphabetic');
+  g.fillText('10 s ago', left, h - 8);
+  g.textAlign = 'right';
+  g.fillText('now', right, h - 8);
+  g.fillText('rpm', left - 8, 14);
   g.lineJoin = 'round';
-  g.beginPath();
-  y.forEach((v, k) => g.lineTo(X(k), Y(v)));
-  g.stroke();
+  line(g, css.ink, 2, ...y.map((v, k) => [X(k), Y(v)]));
   const tip = $('striptip');
   tip.hidden = stripAt === null;
   if (stripAt !== null) {
     const k = Math.round(Math.min(1, Math.max(0, (stripAt * w - left) / (right - left))) * (y.length - 1)), x = X(k);
-    g.strokeStyle = css.quiet;
-    g.lineWidth = 1;
-    g.beginPath(); g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, h); g.stroke();
-    tip.replaceChildren(tipRow('', `${Math.round(y[k])} rpm`, `${((y.length - 1 - k) * state.chart.step).toFixed(1)} s ago`));
+    line(g, css.quiet, 1, [crisp(x), high], [crisp(x), low]);
+    tip.replaceChildren(tipRow(`${minus(Math.round(y[k]))} rpm`, `${((y.length - 1 - k) * state.chart.step).toFixed(1)} s ago`));
     tip.style.left = `${x > w / 2 ? x - tip.offsetWidth - 10 : x + 12}px`;
   }
 }
@@ -440,46 +682,50 @@ function words() {
   $('notice').hidden = !notes.length;
   for (const id of ['print', 'stop', 'switch']) $(id).classList.toggle('down', !!state[id]);
   follow($('debounce'), state.debounce);
-  $('edges').textContent = state.edges ? `A/DIO0 has changed ${state.edges} times.` : '';
+  $('edges').textContent = state.edges ? `A/DIO0: ${state.edges} edge${state.edges > 1 ? 's' : ''}` : '';
   KEYS.forEach((k, i) => keyButtons[i].classList.toggle('down', state.key === i));
   follow($('wave'), state.gen.wave);
   if (state.gen.wave !== 'off') { follow($('amplitude'), state.gen.amplitude); follow($('frequency'), state.gen.frequency); follow($('offset'), state.gen.offset); }
   else for (const k of ['amplitude', 'frequency', 'offset']) if (!$(k).value) $(k).value = state.gen[k];
   follow($('friction'), m.friction);
-  if (document.activeElement !== $('load')) { $('load').value = m.load * 1000; $('loadv').textContent = `${+(m.load * 1000).toFixed(1)} mN·m`; }
+  if (document.activeElement !== $('load') && fresh && handOf(+$('load').value) !== +(m.load * 1000).toFixed(1)) {
+    $('load').value = 100 * Math.sqrt((m.load * 1000) / FULL_HAND);
+    $('loadv').textContent = `${+(m.load * 1000).toFixed(1)} mN·m`;
+  }
   $('rpm').textContent = `${signed((m.speed * 60) / (2 * Math.PI), 0)} rpm`;
   $('rads').textContent = `${signed(m.speed, 1)} rad/s`;
   $('turns').textContent = `${signed(m.turns, 2)} rev`;
   $('current').textContent = `${signed(m.current * 1000, 1)} mA`;
-  $('am').textContent = measure(0);
-  $('bm').textContent = measure(1);
 }
 
 // ---- The loop ----
 
-let preset = null;           // the lab the scope was last set up for by itself
+let lab = kept('lab', null);  // the lab the oscilloscope was last set up for by itself
 let misses = 0;
 async function ask() {
   const q = new URLSearchParams({
     a: view.a, b: view.b, aac: +view.aac, bac: +view.bac, div: view.div, on: view.on, rise: view.rise,
     level: view.level, normal: +view.normal, chart: 10,
   });
-  const asked = view.div;
+  const asked = view.div, before = settled, late = !posting && performance.now() > settled + 100;
   const r = await fetch('/state?' + q, { signal: AbortSignal.timeout(3000) });
   state = await r.json();
+  fresh = late && !posting && settled === before;
   if (!holding) {
     const s = state.scope;
     // Waiting for a trigger: keep the last one on the screen.
     if (s.trigger >= 0 || !view.normal) shown = { ...s, div: +asked };
     else if (shown && shown.div !== +asked) shown = null;
   }
-  if (state.running && preset === null) { preset = state.name; if (PRESETS[preset] && !localStorage.getItem('view')) setView(PRESETS[preset]); }
+  // Another lab than the last one sets up the oscilloscope for itself. Running the same one again leaves it as it is.
+  const name = state.running && /^lab[4-8]/i.exec(state.name)?.[0].toLowerCase();
+  if (name && name !== lab) { lab = name; keep('lab', lab); setUpFor(lab); }
 }
 async function frame(now) {
   try {
     await ask();
     misses = 0;
-    words(); drawLcd(); drawScope(); drawWheel(); drawSpeeds();
+    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds();
   } catch (e) {
     if (++misses > 3) {
       $('status').textContent = 'The twin isn\'t answering. Run a lab on the twin to start it.';
@@ -491,4 +737,5 @@ async function frame(now) {
   setTimeout(() => requestAnimationFrame(frame), Math.max(0, 35 - (performance.now() - now)));
 }
 showView();
+showMeasures(kept('measure', false));
 requestAnimationFrame(frame);

@@ -35,7 +35,7 @@ The status of `myrio run` is the program's. Files that the program writes, such 
 | `switch on` | Lab exercise 5's interrupt switch, or `off` |
 | `debounce on` | The debouncing circuit on the interrupt switch, or `off` |
 | `gen sine A F O` | The function generator: amplitude `A` in V, frequency `F` in Hz and offset `O` in V. Also `square` and `triangle`, and `gen off`. |
-| `load M` | Friction torque of a hand on the shaft, in mN·m, 0 to 20 |
+| `load M` | Friction torque of a hand on the shaft, in mN·m, 0 to 40. The motor's torque at the most current is 35 mN·m. |
 | `friction off` | No dry friction in the motor, or `on` |
 | `button on` | The myRIO's own button, or `off` |
 

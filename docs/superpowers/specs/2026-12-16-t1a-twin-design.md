@@ -163,18 +163,22 @@ QEMU's user mode reads gdb's connection only while the program is stopped, so gd
 One page, light and dark, usable at VS Code's split-editor width and on a projector.
 
 ```
- T1a twin   lab4 running   board time 12.4 s   real time
+ T1a twin   lab4 is running.                12.4 s in real time
  +----------------+  +-------------------------------------+
- | LCD  4 x 20    |  | Oscilloscope                        |
- +----------------+  |  CH1 [C/DIO3 PWM]  CH2 [C/AO0]      |
- | 1 2 3 UP       |  |  time/div  volts/div  trigger       |
- | 4 5 6 DWN      |  +-------------------------------------+
- | 7 8 9 ENT      |  | Function generator  -> C/AI0        |
- | 0 . - DEL      |  +-------------------------------------+
- +----------------+  | Motor  speed, position, current     |
- | switches       |  | hand load, friction                 |
+ | LCD  4 x 20    |  | Oscilloscope   Lab setup  Measure   |
+ | 1 2 3 UP       |  |                           Hold      |
+ | 4 5 6 DWN      |  |  screen, with labeled divisions     |
+ | 7 8 9 ENT      |  |                                     |
+ | 0 . - DEL      |  |  [1 C/DIO3] [2 Off] [Time] [Trigger]|
+ +----------------+  +-------------------------------------+
+ | switches       |  | Motor                               |
+ +----------------+  |  picture       speed, position,     |
+ | Function       |  |  hand load     current, speed chart |
+ | generator      |  |  dry friction                       |
  +----------------+  +-------------------------------------+
 ```
+
+Each instrument is a box with a dark screen. The oscilloscope's settings are in menus that open from the four buttons under its screen, and each button shows its present settings. Running a different lab than the last one sets the oscilloscope up for it. The function generator's screen shows one period of the wave. An instrument folds away when its name is clicked. The hand on the shaft gives up to 40 mN·m, a little more than the 35 mN·m the motor gives at the supply's 12 V, so it can stop the motor.
 
 The computer's keyboard works for the keypad. Each switch is on while it is pressed. The panel stays open between programs.
 

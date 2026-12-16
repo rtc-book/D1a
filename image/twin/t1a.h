@@ -137,6 +137,8 @@ typedef struct {
 #define T1A_CPR 2048.0                /* encoder counts per revolution */
 /* Not in the book: dry friction, from recorded labs 7 and 8. */
 #define T1A_TC 0.68e-3                /* N m */
+/* The most a hand does: more than the supply's most current, T1A_VCC / T1A_R. */
+#define T1A_HAND 40e-3                /* N m */
 #define T1A_LSB 4.882813e-3           /* converters on connector C, V */
 
 void t1a_init(T1a *s);

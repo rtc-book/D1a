@@ -16,99 +16,108 @@
 <p id="notice" hidden></p>
 
 <main>
-  <section class="board" aria-label="Keypad and display">
-    <div class="display">
-      <canvas id="lcd" role="img" aria-label="Display"></canvas>
-    </div>
-    <div class="keypad" id="keypad"></div>
-  </section>
+  <div class="bench">
+    <section class="board" aria-label="Keypad and display">
+      <div class="display">
+        <canvas id="lcd" role="img" aria-label="Display"></canvas>
+      </div>
+      <div class="keypad" id="keypad"></div>
+    </section>
 
-  <section class="switches">
-    <h2>Switches</h2>
-    <div class="row"><button type="button" class="press" id="print">Print</button> <span class="pin">C/DIO1</span></div>
-    <div class="row"><button type="button" class="press" id="stop">Stop</button> <span class="pin">C/DIO5</span></div>
-    <div class="row"><button type="button" class="press" id="switch">Interrupt</button> <span class="pin">A/DIO0</span></div>
-    <label class="row"><input type="checkbox" id="debounce"> Debounce A/DIO0 with the circuit</label>
-    <p class="note" id="edges"></p>
-  </section>
+    <div class="inputs">
+      <section class="switches" aria-label="Switches">
+        <div class="presses">
+          <button type="button" class="press" id="print"><i></i>Print <span>C/DIO1</span></button>
+          <button type="button" class="press" id="stop"><i></i>Stop <span>C/DIO5</span></button>
+          <button type="button" class="press" id="switch"><i></i>Interrupt <span>A/DIO0</span></button>
+        </div>
+        <div class="circuit">
+          <span id="edges" title="How many times A/DIO0 has changed"></span>
+          <label title="The debouncing circuit of lab exercise 5, between the interrupt switch and A/DIO0"><input type="checkbox" id="debounce"> Debouncing circuit</label>
+        </div>
+      </section>
 
-  <section class="scope">
-    <div class="head">
-      <h2>Oscilloscope</h2>
-      <label>Set up for
-        <select id="preset">
-          <option value="">choose a lab</option>
-          <option value="lab4">Lab 4: motor PWM</option>
-          <option value="lab5">Lab 5: switch bounce</option>
-          <option value="lab6">Lab 6: filter in and out</option>
-          <option value="lab7">Lab 7: control voltage</option>
-        </select>
-      </label>
-      <button type="button" id="hold" aria-pressed="false">Hold</button>
+      <section class="case generator" id="generator">
+        <div class="head"><h2><button type="button">Function generator</button></h2><span class="pin">C/AI0</span></div>
+        <div class="screen"><canvas id="shape" role="img"></canvas></div>
+        <div class="choices waves" id="wave" aria-label="Wave"></div>
+        <div class="fields">
+          <label>Frequency <span class="unit"><input type="number" id="frequency" min="0.1" max="10000" step="any"> Hz</span></label>
+          <label>Amplitude <span class="unit"><input type="number" id="amplitude" min="0" max="10" step="0.5"> V</span></label>
+          <label>Offset <span class="unit"><input type="number" id="offset" min="-10" max="10" step="0.5"> V</span></label>
+        </div>
+      </section>
     </div>
-    <div class="screen" id="screen" tabindex="0" aria-label="Oscilloscope screen. Move the pointer, or use the left and right arrow keys, to read values. Drag to measure a time.">
-      <canvas id="trace"></canvas>
-      <div class="tip" id="tip" hidden></div>
-    </div>
-    <div class="controls">
-      <fieldset class="one">
-        <legend><i></i>Channel 1</legend>
-        <label>Signal <select id="a"></select></label>
-        <label>Volts/div <select id="av"></select></label>
-        <label><input type="checkbox" id="aac"> AC</label>
-        <output id="am"></output>
-      </fieldset>
-      <fieldset class="two">
-        <legend><i></i>Channel 2</legend>
-        <label>Signal <select id="b"></select></label>
-        <label>Volts/div <select id="bv"></select></label>
-        <label><input type="checkbox" id="bac"> AC</label>
-        <output id="bm"></output>
-      </fieldset>
-      <fieldset>
-        <legend>Time and trigger</legend>
-        <label>Time/div <select id="div"></select></label>
-        <label>Trigger on <select id="on"><option value="0">channel 1</option><option value="1">channel 2</option></select></label>
-        <label>Edge <select id="rise"><option value="1">rising</option><option value="0">falling</option></select></label>
-        <label>Level <input type="number" id="level" step="0.1" min="-10" max="10"> V</label>
-        <label><input type="checkbox" id="normal"> Wait for the trigger</label>
-      </fieldset>
-    </div>
-  </section>
+  </div>
 
-  <section class="generator">
-    <h2>Function generator</h2>
-    <p class="pin">C/AI0</p>
-    <div class="fields">
-      <label>Wave <select id="wave"><option value="off">off</option><option>sine</option><option>square</option><option>triangle</option></select></label>
-      <label>Amplitude <input type="number" id="amplitude" min="0" max="10" step="0.5"> V</label>
-      <label>Frequency <input type="number" id="frequency" min="0.1" max="10000" step="any"> Hz</label>
-      <label>Offset <input type="number" id="offset" min="-10" max="10" step="0.5"> V</label>
-    </div>
-  </section>
+  <div class="instruments">
+    <section class="case scope" id="scope">
+      <div class="head">
+        <h2><button type="button">Oscilloscope</button></h2>
+        <button type="button" class="menu-key" popovertarget="menu-lab">Lab setup</button>
+        <button type="button" id="measure" aria-pressed="false">Measure</button>
+        <button type="button" id="hold" aria-pressed="false">Hold</button>
+      </div>
+      <div class="screen">
+        <div class="plot" id="screen" tabindex="0" aria-label="Oscilloscope screen. Move the pointer, or use the left and right arrow keys, to read values. Drag to measure a time.">
+          <canvas id="trace"></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <table id="measures" hidden>
+          <thead><tr><th scope="col" aria-label="Channel"></th><th scope="col">Lowest</th><th scope="col">Highest</th><th scope="col">Mean</th><th scope="col">Frequency</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="keys">
+        <button type="button" class="menu-key" popovertarget="menu-a"><b><i class="chip one">1</i><span id="key-a"></span></b><span id="key-av"></span></button>
+        <button type="button" class="menu-key" popovertarget="menu-b"><b><i class="chip two">2</i><span id="key-b"></span></b><span id="key-bv"></span></button>
+        <button type="button" class="menu-key" popovertarget="menu-time"><b>Time</b><span id="key-div"></span></button>
+        <button type="button" class="menu-key" popovertarget="menu-trigger"><b>Trigger <i id="key-on"></i></b><span id="key-trigger"></span></button>
+      </div>
+    </section>
 
-  <section class="motor">
-    <h2>Motor</h2>
-    <div class="shaft">
-      <canvas id="wheel" role="img" aria-label="Flywheel"></canvas>
-      <dl>
-        <div><dt>Speed</dt><dd id="rpm"></dd></div>
-        <div><dt></dt><dd id="rads"></dd></div>
-        <div><dt>Position</dt><dd id="turns"></dd></div>
-        <div><dt>Current</dt><dd id="current"></dd></div>
-      </dl>
-    </div>
-    <div class="strip" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
-      <p class="caption">Speed, rpm, the last 10 s</p>
-      <canvas id="speeds"></canvas>
-      <div class="tip" id="striptip" hidden></div>
-    </div>
-    <div class="fields">
-      <label>Hand on the shaft <input type="range" id="load" min="0" max="4" step="0.1" value="0"> <output id="loadv">0 mN·m</output></label>
-      <label><input type="checkbox" id="friction"> Dry friction (off: the book's model)</label>
-    </div>
-  </section>
+    <section class="case motor" id="motor">
+      <div class="shaft">
+        <h2><button type="button">Motor</button></h2>
+        <canvas id="wheel" role="img" aria-label="The motor with its flywheel"></canvas>
+        <label class="hand">Hand on the shaft <output id="loadv">0 mN·m</output> <input type="range" id="load" min="0" max="100" step="1" value="0"></label>
+        <label title="Off: the book's model, which has viscous damping only"><input type="checkbox" id="friction"> Dry friction</label>
+      </div>
+      <div class="screen">
+        <dl>
+          <div><dt>Speed</dt><dd id="rpm"></dd><dd id="rads"></dd></div>
+          <div><dt>Position</dt><dd id="turns"></dd></div>
+          <div><dt>Current</dt><dd id="current"></dd></div>
+        </dl>
+        <div class="plot" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
+          <canvas id="speeds"></canvas>
+          <div class="tip" id="striptip" hidden></div>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
+
+<div class="menu" popover id="menu-lab"></div>
+<div class="menu" popover id="menu-a">
+  <h3>Channel 1 signal</h3><div class="choices list" id="a"></div>
+  <h3>Volts per division</h3><div class="choices" id="av"></div>
+  <label><input type="checkbox" id="aac"> AC coupling</label>
+</div>
+<div class="menu" popover id="menu-b">
+  <h3>Channel 2 signal</h3><div class="choices list" id="b"></div>
+  <h3>Volts per division</h3><div class="choices" id="bv"></div>
+  <label><input type="checkbox" id="bac"> AC coupling</label>
+</div>
+<div class="menu" popover id="menu-time">
+  <h3>Time per division</h3><div class="choices times" id="div"></div>
+</div>
+<div class="menu" popover id="menu-trigger">
+  <h3>Trigger on</h3><div class="choices" id="on"></div>
+  <h3>Edge</h3><div class="choices" id="rise"></div>
+  <label>Level <span class="unit"><input type="number" id="level" step="0.1" min="-10" max="10"> V</span></label>
+  <label><input type="checkbox" id="normal"> Wait for the trigger</label>
+</div>
 <script src="panel.js"></script>
 </body>
 </html>

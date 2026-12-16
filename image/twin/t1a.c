@@ -551,7 +551,7 @@ int t1a_command(T1a *s, int64_t t, const char *line) {
     }
   if (!strcmp(w[0], "load")) {                   /* mN m */
     char *end; double v = strtod(w[1], &end);
-    if (*end || !(v >= 0 && v <= 20)) return -1;
+    if (*end || !(v >= 0 && v <= T1A_HAND * 1e3)) return -1;
     return t1a_post(s, t, EV_LOAD, 0, v * 1e-3, 0, 0);
   }
   if (!strcmp(w[0], "gen")) {
