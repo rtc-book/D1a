@@ -19,7 +19,10 @@ CC      := $(CROSS)gcc
 # myRIO: Cortex-A9, VFPv3, soft-float calling convention (NI Linux Real-Time ARM).
 TARGET   := -march=armv7-a -mtune=cortex-a9 -mfpu=vfpv3 -mfloat-abi=softfp --sysroot=$(SYSROOT)
 CPPFLAGS += -DMyRio_1900 -I$(ROOT)/C_Support -I$(ROOT)/T1 -I$(D1A_INCLUDE)
-CFLAGS   += $(TARGET) -g -O0 -Wall -fmessage-length=0 -fno-pie
+# -fcommon: a global declared without extern in two files is one variable, as
+# with the old toolchain (GCC before 10). The book has students declare
+# myrio_session above main(), and C_Support/MyRio.c declares it too.
+CFLAGS   += $(TARGET) -g -O0 -Wall -fmessage-length=0 -fno-pie -fcommon
 LDFLAGS  += $(TARGET) -no-pie -Wl,--as-needed -L$(ROOT)/C_Support -L$(ROOT)/T1/lib
 LDLIBS   += -lT1 -lvisa -lpthread -ldl -lm
 

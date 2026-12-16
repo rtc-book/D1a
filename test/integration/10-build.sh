@@ -39,6 +39,14 @@ if grep -Eq '^/workspaces/w/lab-4x/main.c:[0-9]+:[0-9]+: error: ' <<<"$out"; the
 else fail "compile errors name the file by its full path" "$out"; fi
 [ $status -ne 0 ] && pass "a compile error exits non-zero" || fail "a compile error exits non-zero" "$out"
 
+# The book has students declare `NiFpga_Session myrio_session;` above main(),
+# as C_Support/MyRio.c does too. The old toolchain linked the two as one
+# variable; GCC 10 and later refuse it unless built with -fcommon.
+cp -R hello-world lab4-session && rm -rf lab4-session/build
+printf '#include "MyRio.h"\nNiFpga_Session myrio_session;\n' > lab4-session/session.c
+out=$(myrio build lab4-session 2>&1)
+assert_file lab4-session/build/lab4-session "a lab that declares myrio_session, as the book says, builds"
+
 rm -rf hello-world/build
 out=$(make -C hello-world 2>&1)
 assert_file hello-world/build/hello-world "make in a lab folder builds with D1A_WORKSPACE"
