@@ -2,6 +2,7 @@
 # (NI Linux Real-Time, ARMv7, soft-float calling convention).
 # For linux/amd64 and linux/arm64. The gdbserver and sysroot stages make the
 # same ARM files for either, so they run on the build machine's own platform.
+# So do the qemu and twin stages, which cross-compile for the image's platform.
 
 # gdbserver for the board, from GDB 13.2. Linked statically, so it runs on any
 # myRIO whatever its C library. `myrio debug` copies it to the board. The board's
@@ -35,6 +36,38 @@ RUN apt-get update \
 COPY make-sysroot.sh /tmp/make-sysroot.sh
 RUN bash /tmp/make-sysroot.sh /opt/nilrt-sysroot
 
+# QEMU, for the T1a twin (twin/), which runs a lab's ARM program here, without
+# a board. Only its emulator of 32-bit ARM Linux programs, with plugins. Debian's
+# QEMU, 7.2, is too old: the twin's plugin answers system calls (QEMU 11).
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS qemu
+ARG DEBIAN_FRONTEND=noninteractive
+ARG TARGETARCH
+RUN dpkg --add-architecture "$TARGETARCH" && apt-get update \
+ && case $TARGETARCH in amd64) cross=x86-64-linux-gnu ;; arm64) cross=aarch64-linux-gnu ;; esac \
+ && apt-get install -y --no-install-recommends \
+      gcc-arm-linux-gnueabi gcc libc6-dev "gcc-$cross" "libc6-dev:$TARGETARCH" "libglib2.0-dev:$TARGETARCH" \
+      make ninja-build python3 python3-venv pkg-config curl ca-certificates xz-utils bzip2 flex bison
+ARG QEMU_VERSION=11.0.5
+ARG QEMU_SHA256=38a1a09f349660cb0e20b8fe5f224d6a53ec4235eb36f2e33a31e21bb6138147
+RUN curl -fsSL -o /tmp/qemu.tar.xz https://download.qemu.org/qemu-$QEMU_VERSION.tar.xz \
+ && echo "$QEMU_SHA256  /tmp/qemu.tar.xz" | sha256sum -c - \
+ && mkdir /src && tar -xJf /tmp/qemu.tar.xz -C /src --strip-components=1
+COPY twin/cross.sh /cross.sh
+RUN . /cross.sh && cd /src \
+ && ./configure --cross-prefix="$CROSS" --target-list=arm-linux-user --enable-plugins \
+      --disable-system --disable-tools --disable-docs --disable-guest-agent --disable-werror \
+ && ninja -C build qemu-arm \
+ && "${CROSS}strip" -o /qemu-arm build/qemu-arm
+
+# The T1a twin: its clock (a QEMU plugin) and panel server, for the image's
+# platform, and its stand-ins for NI's libraries, which a lab's ARM program loads.
+FROM qemu AS twin
+COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
+COPY twin/ /twin/
+RUN . /cross.sh && make -C /twin OUT=/opt/d1a/twin CROSS="$CROSS" \
+      QEMU_INCLUDE=/src/include/plugins SYSROOT=/opt/nilrt-sysroot \
+ && cp /qemu-arm /opt/d1a/twin/qemu-arm && cp /src/COPYING /opt/d1a/twin/COPYING.qemu
+
 FROM debian:bookworm-slim
 ARG D1A_VERSION=dev
 LABEL org.opencontainers.image.title="D1a" \
@@ -45,17 +78,18 @@ LABEL org.opencontainers.image.title="D1a" \
 ARG DEBIAN_FRONTEND=noninteractive
 # socat, iproute2 and sudo are for the USB link (myrio0). gcc, libc6-dev and
 # gdbserver are for sandbox programs, which run here (make/sandbox.mk). gh is
-# for the student's own repository on GitHub.
+# for the student's own repository on GitHub. libglib2.0-0 is for the twin's QEMU.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gcc-arm-linux-gnueabi gdb-multiarch make binutils \
       gcc libc6-dev gdbserver \
       openssh-client ca-certificates curl git gh less \
-      socat iproute2 sudo \
+      socat iproute2 sudo libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
 COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
+COPY --from=twin /opt/d1a/twin /opt/d1a/twin
 COPY bin/ /opt/d1a/bin/
 COPY make/ /opt/d1a/make/
 COPY include/ /opt/d1a/include/

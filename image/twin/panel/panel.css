@@ -1,0 +1,137 @@
+:root {
+  color-scheme: light dark;
+  --page: #eef1ef;
+  --plate: #ffffff;
+  --ink: #17211c;
+  --quiet: #5b6861;
+  --line: #cbd3ce;
+  --grid: #e1e7e3;
+  --one: #257de0;
+  --two: #f47230;
+  --active: #1d5a3c;
+  --active-ink: #ffffff;
+  --warn: #fbb315;
+  /* The keypad/display board: the same in both modes, as the real one is. */
+  --mask: #1d5a3c;
+  --bezel: #16191a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1d2320;
+    --plate: #151a18;
+    --ink: #e8eeea;
+    --quiet: #9caba3;
+    --line: #3b4641;
+    --grid: #29322d;
+    --one: #338ced;
+    --two: #e76624;
+    --active: #7cc49b;
+    --active-ink: #10241a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  padding: 14px 18px 28px;
+  max-width: 1280px;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", "Avenir Next", Ubuntu, Cantarell, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, p, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
+h1 { font-size: 20px; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--one); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-bottom: 10px; }
+#status { flex: 1 1 260px; }
+#clock { color: var(--quiet); }
+#notice { margin-bottom: 10px; padding: 6px 10px; border-left: 4px solid var(--warn); background: var(--plate); }
+
+main { display: grid; gap: 22px 24px; align-items: start; }
+main > section { min-width: 0; }
+.board { grid-area: board; }
+.switches { grid-area: switches; }
+.scope { grid-area: scope; }
+.generator { grid-area: generator; }
+.motor { grid-area: motor; }
+main { grid-template: "board" "switches" "scope" "generator" "motor" / minmax(0, 1fr); }
+@media (min-width: 540px) {
+  main { grid-template: "board switches" auto "board generator" 1fr "scope scope" "motor motor" / 284px minmax(0, 1fr); }
+}
+@media (min-width: 900px) {
+  main { grid-template: "board scope" auto "switches scope" 1fr "generator motor" auto / 284px minmax(0, 1fr); }
+}
+
+/* The keypad/display board */
+.board { max-width: 284px; padding: 12px; border-radius: 4px; background: var(--mask); }
+.display { padding: 11px 9px; border-radius: 2px; background: var(--bezel); }
+#lcd { display: block; width: 100%; aspect-ratio: 121 / 40; }
+.keypad {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  margin: 12px 18px 0; padding: 13px; border-radius: 7px; background: var(--bezel);
+}
+.keypad button {
+  height: 34px; padding: 0; border: 0; border-radius: 3px;
+  background: #f2f3ef; color: #16191a; font-weight: 600; cursor: pointer; touch-action: none;
+}
+.keypad button.small { font-size: 12px; }
+.keypad button:hover { background: #ffffff; }
+.keypad button.down { background: #b9c0b4; transform: translateY(1px); }
+
+/* Controls */
+button.press, #hold {
+  min-width: 84px; height: 30px; border: 1px solid var(--quiet); border-radius: 4px;
+  background: var(--plate); cursor: pointer;
+}
+button[aria-pressed="true"], button.press.down { border-color: var(--active); background: var(--active); color: var(--active-ink); }
+select, input[type="number"] {
+  height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--plate);
+}
+input[type="number"] { width: 74px; }
+input[type="checkbox"], input[type="range"] { accent-color: var(--active); vertical-align: middle; }
+.row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+label.row { gap: 6px; }
+.press { touch-action: none; }
+.pin, .note, .caption { color: var(--quiet); font-size: 13px; }
+.note { min-height: 1.4em; margin-top: 6px; }
+.fields { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.generator h2, .generator .pin { display: inline; margin-right: 8px; }
+
+/* Oscilloscope */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.head h2 { flex: 1; }
+.screen, .strip { position: relative; }
+.screen { border: 1px solid var(--line); border-radius: 3px; background: var(--plate); touch-action: pan-y; }
+#trace { display: block; width: 100%; height: clamp(220px, 34vw, 380px); cursor: crosshair; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: 12px 24px; margin-top: 10px; }
+.controls fieldset { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 6px 12px; min-width: 0; }
+.controls legend { float: left; width: 100%; margin-bottom: 2px; font-weight: 600; }
+.controls legend i { display: inline-block; width: 18px; height: 0; margin-right: 7px; border-top: 3px solid; vertical-align: middle; }
+.one i { color: var(--one); }
+.two i { color: var(--two); }
+.controls output { flex-basis: 100%; min-height: 1.4em; color: var(--quiet); font-size: 13px; }
+.tip {
+  position: absolute; top: 8px; left: 0; z-index: 1; padding: 5px 9px; pointer-events: none; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: 3px; background: var(--plate); font-size: 13px;
+}
+.tip b { font-weight: 600; }
+.tip div { display: flex; align-items: center; gap: 7px; }
+.tip i { width: 12px; border-top: 3px solid; }
+
+/* Motor */
+.shaft { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
+#wheel { width: 92px; height: 92px; flex: none; }
+dl { display: grid; grid-template-columns: auto auto; gap: 0 12px; }
+dl div { display: contents; }
+dt { color: var(--quiet); }
+dd { min-width: 11ch; text-align: right; }
+#rpm { font-weight: 600; }
+.strip { margin-top: 8px; }
+#speeds { display: block; width: 100%; height: 130px; }
+.strip .tip { top: 22px; }
+#load { width: 150px; }
+#loadv { display: inline-block; min-width: 8ch; }

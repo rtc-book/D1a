@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T1a twin</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1>T1a twin</h1>
+  <p id="status" role="status">Connecting…</p>
+  <p id="clock"><span id="time"></span> <span id="pace"></span></p>
+</header>
+<p id="notice" hidden></p>
+
+<main>
+  <section class="board" aria-label="Keypad and display">
+    <div class="display">
+      <canvas id="lcd" role="img" aria-label="Display"></canvas>
+    </div>
+    <div class="keypad" id="keypad"></div>
+  </section>
+
+  <section class="switches">
+    <h2>Switches</h2>
+    <div class="row"><button type="button" class="press" id="print">Print</button> <span class="pin">C/DIO1</span></div>
+    <div class="row"><button type="button" class="press" id="stop">Stop</button> <span class="pin">C/DIO5</span></div>
+    <div class="row"><button type="button" class="press" id="switch">Interrupt</button> <span class="pin">A/DIO0</span></div>
+    <label class="row"><input type="checkbox" id="debounce"> Debounce A/DIO0 with the circuit</label>
+    <p class="note" id="edges"></p>
+  </section>
+
+  <section class="scope">
+    <div class="head">
+      <h2>Oscilloscope</h2>
+      <label>Set up for
+        <select id="preset">
+          <option value="">choose a lab</option>
+          <option value="lab4">Lab 4: motor PWM</option>
+          <option value="lab5">Lab 5: switch bounce</option>
+          <option value="lab6">Lab 6: filter in and out</option>
+          <option value="lab7">Lab 7: control voltage</option>
+        </select>
+      </label>
+      <button type="button" id="hold" aria-pressed="false">Hold</button>
+    </div>
+    <div class="screen" id="screen" tabindex="0" aria-label="Oscilloscope screen. Move the pointer, or use the left and right arrow keys, to read values. Drag to measure a time.">
+      <canvas id="trace"></canvas>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="controls">
+      <fieldset class="one">
+        <legend><i></i>Channel 1</legend>
+        <label>Signal <select id="a"></select></label>
+        <label>Volts/div <select id="av"></select></label>
+        <label><input type="checkbox" id="aac"> AC</label>
+        <output id="am"></output>
+      </fieldset>
+      <fieldset class="two">
+        <legend><i></i>Channel 2</legend>
+        <label>Signal <select id="b"></select></label>
+        <label>Volts/div <select id="bv"></select></label>
+        <label><input type="checkbox" id="bac"> AC</label>
+        <output id="bm"></output>
+      </fieldset>
+      <fieldset>
+        <legend>Time and trigger</legend>
+        <label>Time/div <select id="div"></select></label>
+        <label>Trigger on <select id="on"><option value="0">channel 1</option><option value="1">channel 2</option></select></label>
+        <label>Edge <select id="rise"><option value="1">rising</option><option value="0">falling</option></select></label>
+        <label>Level <input type="number" id="level" step="0.1" min="-10" max="10"> V</label>
+        <label><input type="checkbox" id="normal"> Wait for the trigger</label>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="generator">
+    <h2>Function generator</h2>
+    <p class="pin">C/AI0</p>
+    <div class="fields">
+      <label>Wave <select id="wave"><option value="off">off</option><option>sine</option><option>square</option><option>triangle</option></select></label>
+      <label>Amplitude <input type="number" id="amplitude" min="0" max="10" step="0.5"> V</label>
+      <label>Frequency <input type="number" id="frequency" min="0.1" max="10000" step="any"> Hz</label>
+      <label>Offset <input type="number" id="offset" min="-10" max="10" step="0.5"> V</label>
+    </div>
+  </section>
+
+  <section class="motor">
+    <h2>Motor</h2>
+    <div class="shaft">
+      <canvas id="wheel" role="img" aria-label="Flywheel"></canvas>
+      <dl>
+        <div><dt>Speed</dt><dd id="rpm"></dd></div>
+        <div><dt></dt><dd id="rads"></dd></div>
+        <div><dt>Position</dt><dd id="turns"></dd></div>
+        <div><dt>Current</dt><dd id="current"></dd></div>
+      </dl>
+    </div>
+    <div class="strip" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
+      <p class="caption">Speed, rpm, the last 10 s</p>
+      <canvas id="speeds"></canvas>
+      <div class="tip" id="striptip" hidden></div>
+    </div>
+    <div class="fields">
+      <label>Hand on the shaft <input type="range" id="load" min="0" max="4" step="0.1" value="0"> <output id="loadv">0 mN·m</output></label>
+      <label><input type="checkbox" id="friction"> Dry friction (off: the book's model)</label>
+    </div>
+  </section>
+</main>
+<script src="panel.js"></script>
+</body>
+</html>
