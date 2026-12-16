@@ -1,8 +1,8 @@
 # Windows check of D1a.2
 
-Checks the student setup in `docs/setup.md` on Windows, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs: first with no driver, then with WinUSB installed from the status bar, or with NI's driver. Installing Docker Desktop and a driver needs an administrator account. On a lab computer, ask the computer's administrator.
+Checks the student setup in the setup guide, A.3 of the book at [rtcbook.org/d1a-setup](https://rtcbook.org/d1a-setup), on Windows, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs: first with no driver, then with WinUSB installed from the status bar, or with NI's driver. Installing Docker Desktop and a driver needs an administrator account. On a lab computer, ask the computer's administrator.
 
-Follow `docs/setup.md` and this plan together. Write down the result of each numbered step, and the Windows version (**Settings** > **System** > **About**: edition, version, and x64 or Arm64). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub, the removal step in PowerShell) are new: note anything that differs from the guide.
+Follow the guide and this plan together. Write down the result of each numbered step, and the Windows version (**Settings** > **System** > **About**: edition, version, and x64 or Arm64). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub, the removal step in PowerShell) are new: note anything that differs from the guide.
 
 ## Before the run
 
@@ -25,8 +25,8 @@ docker ps -aq --filter volume=rtcbook-config | ForEach-Object { docker rm -f $_ 
 
 ## Install
 
-4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 2, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens. Git for Windows isn't needed.
-5. Install the extension from the Marketplace as `docs/setup.md` says (section 2, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
+4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as the guide says ([Windows](https://rtcbook.org/d1a-setup#d1a-windows), steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens. Git for Windows isn't needed.
+5. Install the extension from the Marketplace as the guide says (Windows, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
 6. Check the extension's version in the Extensions view. Expected: 2.1.0.
 7. Quit Docker Desktop (right-click the whale in the notification area > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code says it is starting Docker Desktop, Docker Desktop starts, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in OneDrive (a folder under `OneDrive`, or Documents or Desktop when OneDrive backs them up). Expected: a warning that the folder is synced by OneDrive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
@@ -107,7 +107,7 @@ Not tested in this plan unless the course has changed since the workspace was ma
 
 ## Removing the setup
 
-46. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the "Removing the setup" section of `docs/setup.md` for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+46. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the guide's [Removing the setup](https://rtcbook.org/d1a-setup#d1a-removing) for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
 
 Note any security or firewall prompt, the text of any error, and how long the first image download took.
 

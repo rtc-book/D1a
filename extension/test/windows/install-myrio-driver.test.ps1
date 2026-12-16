@@ -1,7 +1,7 @@
 # Tests windows/install-myrio-driver.ps1. Runs on Windows as administrator, as
 # on CI's Windows runner. No myRIO is plugged in there, so the install is
 # checked by adding the driver package for the board's hardware ID to the
-# driver store, and then removing it with the command in docs/setup.md.
+# driver store, and then removing it with the setup guide's command (remove-driver.ps1).
 $ErrorActionPreference = 'Stop'
 $installer = Join-Path $PSScriptRoot '..\..\windows\install-myrio-driver.ps1'
 . $installer
@@ -61,10 +61,10 @@ $ours = { Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPubli
 Check "this computer trusts the package's certificate" (@(& $ours | Where-Object { $_.PSParentPath -notmatch '\\My$' }).Count -eq 2)
 Check "the certificate's private key is deleted" (@(& $ours | Where-Object { $_.PSParentPath -match '\\My$' -or $_.HasPrivateKey }).Count -eq 0)
 
-# The removal command in the setup guide.
-$setup = Join-Path $PSScriptRoot '..\..\..\docs\setup.md'
-$remove = Get-Content -LiteralPath $setup | Where-Object { $_ -match 'pnputil /delete-driver' } | Select-Object -First 1
-Check 'the setup guide has the removal command' ([bool]$remove)
+# The removal command in the setup guide (A.3 of the book). test/guide-check.py
+# checks that the guide's command is this file's.
+$remove = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'remove-driver.ps1')).Trim()
+Check 'remove-driver.ps1 has the removal command' ($remove -match 'pnputil /delete-driver')
 if ($remove) {
   Invoke-Expression $remove | Out-Null
   Check 'the removal command removes the driver package' (@(Get-OurDrivers).Count -eq 0)

@@ -1,8 +1,8 @@
 # macOS check of D1a.2
 
-Checks the student setup in `docs/setup.md` on a Mac, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs. macOS needs no driver for the myRIO.
+Checks the student setup in the setup guide, A.3 of the book at [rtcbook.org/d1a-setup](https://rtcbook.org/d1a-setup), on a Mac, from a computer with nothing installed (or with the old setup removed), through to a myRIO connected and running programs. macOS needs no driver for the myRIO.
 
-Follow `docs/setup.md` and this plan together. Write down the result of each numbered step, and the Mac's macOS version and chip (**Apple menu** > **About This Mac**). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub, the removal step in Terminal) are new: note anything that differs from the guide.
+Follow the guide and this plan together. Write down the result of each numbered step, and the Mac's macOS version and chip (**Apple menu** > **About This Mac**). Steps whose results aren't in the guide's tested list (Get the Workspace, myRIO: check the board, get my work from GitHub, the removal step in Terminal) are new: note anything that differs from the guide.
 
 ## Before the run
 
@@ -25,8 +25,8 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker ps 
 
 ## Install
 
-4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as `docs/setup.md` says (section 3, steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens.
-5. Install the extension from the Marketplace as `docs/setup.md` says (section 3, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
+4. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) as the guide says ([macOS](https://rtcbook.org/d1a-setup#d1a-macos), steps 1 to 3). Expected: Docker Desktop shows **Engine running**, and VS Code opens.
+5. Install the extension from the Marketplace as the guide says (macOS, step 4): in VS Code's Extensions view (**View** > **Extensions**), search for `RTC Book D1a Link` and click **Install**. Expected: the extension installs as **RTC Book D1a Link** by rtc-book; Dev Containers is installed with it; and the setup page **Set up RTC Book D1a** opens.
 6. Check the extension's version in the Extensions view. Expected: 2.1.0.
 7. Quit Docker Desktop (the whale in the menu bar > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code starts Docker Desktop, waits for it, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in iCloud Drive's Desktop or Documents (with **Desktop & Documents Folders** on in iCloud settings). Expected: a warning that the folder is synced by iCloud Drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
@@ -82,7 +82,7 @@ Not tested in this plan unless the course has changed since the workspace was ma
 
 ## Removing the setup
 
-39. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the "Removing the setup" section of `docs/setup.md` for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
+39. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the guide's [Removing the setup](https://rtcbook.org/d1a-setup#d1a-removing) for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.
 
 Note any security or firewall prompt, the text of any error, and how long the first image download took.
 

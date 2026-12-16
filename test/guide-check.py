@@ -1,8 +1,10 @@
 """Checks that the messages the setup guide quotes are the ones the tools print.
 
-usage: python3 test/guide-check.py [--tools DIR] [--extension PATH] [GUIDE]
+usage: python3 test/guide-check.py [--tools DIR] [--extension PATH] GUIDE
 
-  GUIDE             the guide to check (default docs/setup.md)
+  GUIDE             the guide to check: A.3 of the book,
+                    chapters/target-system-hardware-setup/d1a-setup.md in
+                    rtc-book/real-time-computing-parody
   --tools DIR       the folder with myrio and rtcbook (default image/bin)
   --extension PATH  the extension's package.json (default
                     extension/package.json). The status bar texts are read
@@ -21,6 +23,10 @@ GitHub into one folder tree and names them with --tools and --extension.
   workspace". The workspace's tasks.json isn't in this repository, so those
   aren't checked, unless one matches a command's name in all but capitals.
 
+- The guide's line with "pnputil /delete-driver", the command that removes the
+  myRIO's driver on Windows, is test/windows/remove-driver.ps1 in the same
+  folder as PATH, which the extension's Windows test runs.
+
 A quote may leave out a variable part with "…", or show an example of it: a
 program's name such as lab0 or hello-world. Each piece between them must
 appear in the source. Prints each quote with ok or FAIL, and exits 1 if any failed.
@@ -34,8 +40,8 @@ import sys
 root = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(
     description="Checks that the messages the setup guide quotes are the ones the tools print.")
-parser.add_argument("guide", nargs="?", type=pathlib.Path, default=root / "docs/setup.md", metavar="GUIDE",
-                    help="the guide to check (default docs/setup.md)")
+parser.add_argument("guide", type=pathlib.Path, metavar="GUIDE",
+                    help="the guide to check: A.3 in a clone of the book")
 parser.add_argument("--tools", type=pathlib.Path, default=root / "image/bin", metavar="DIR",
                     help="the folder with myrio and rtcbook (default image/bin)")
 parser.add_argument("--extension", type=pathlib.Path, default=root / "extension/package.json", metavar="PATH",
@@ -105,5 +111,9 @@ for bold in re.findall(rf"\*\*((?:{prefix}): [^*]+)\*\*", text):
         continue  # a task's name
     quotes += 1
     report(bold in titles, f"**{bold}** is a command in {shown(args.extension)}")
+remove_path = args.extension.parent / "test/windows/remove-driver.ps1"
+remove = read(remove_path).strip()
+lines = [line.strip() for line in text.splitlines() if "pnputil /delete-driver" in line]
+report(lines == [remove], f"the guide's driver removal command is {shown(remove_path)}")
 report(quotes > 0, f"{quotes} quotes checked")
 sys.exit(1 if failed else 0)

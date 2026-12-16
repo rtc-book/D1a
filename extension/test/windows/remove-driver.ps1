@@ -1,0 +1,1 @@
+(pnputil /enum-drivers | Out-String) -split '\r?\n\s*\r?\n' | Where-Object { $_ -match 'rtcbook-myrio\.inf' } | ForEach-Object { if ($_ -match 'oem\d+\.inf') { pnputil /delete-driver $Matches[0] /uninstall /force } }; Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | Where-Object Subject -eq 'CN=RTC Book D1a myRIO driver' | Remove-Item
