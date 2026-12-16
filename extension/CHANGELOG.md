@@ -1,5 +1,9 @@
 # Changes
 
+## 2.6.0
+
+- The status bar shows where labs run, **Runs on: myRIO** or **Runs on: T1a twin**, and a click switches between them. The T1a twin is shown in the theme's warning color. The item appears with the development container D1a.2.6 or later.
+
 ## 2.1.0
 
 - The setup page, **Set up RTC Book D1a**, opens after the extension is installed.

@@ -33,6 +33,7 @@ import {
 import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
 import { anotherWindow, linkFailed, Status, statusFor, usbSupportFailed } from './status';
+import { otherTarget, parseTarget, Target, TARGET_FILE, targetStatus, TWIN_IN_IMAGE } from './target';
 
 const PORT = 3922;
 const IMAGE = 'ghcr.io/rtc-book/d1a';
@@ -123,8 +124,10 @@ export function activate(context: vscode.ExtensionContext): void {
   openSetupOnce(context, log).catch((e) => log(`can't open the setup page: ${e}`));
 
   void (async () => {
+    const folder = await d1aWorkspace();
+    if (!folder) return;
+    showTarget(context, folder, log).catch((e) => log(`can't show where labs run: ${e}`));
     if (!vscode.workspace.getConfiguration('d1aLink').get<boolean>('enabled', true)) return;
-    if (!(await isD1aWorkspace())) return;
     log(`D1a workspace: starting the USB link (${process.platform}, ${process.arch})`);
     await start();
   })().catch((e) => log(`can't start the link: ${e}`));
@@ -148,20 +151,81 @@ async function openSetupOnce(context: vscode.ExtensionContext, log: Log): Promis
   log('opened the setup page, Set up RTC Book D1a, as the extension started for the first time');
 }
 
-/** A dev container window whose devcontainer.json uses the D1a image. */
-async function isD1aWorkspace(): Promise<boolean> {
-  if (vscode.env.remoteName !== 'dev-container') return false;
+/**
+ * The status bar's "Runs on" item, which shows whether labs run on the myRIO or
+ * on the T1a twin, and switches between them with a click. Not shown if the
+ * container is a release without the twin.
+ */
+async function showTarget(context: vscode.ExtensionContext, folder: vscode.Uri, log: Log): Promise<void> {
+  try {
+    await vscode.workspace.fs.stat(folder.with({ path: TWIN_IN_IMAGE }));
+  } catch {
+    return;
+  }
+  const file = vscode.Uri.joinPath(folder, TARGET_FILE);
+  const read = async (): Promise<Target> => {
+    let bytes: Uint8Array;
+    try {
+      bytes = await vscode.workspace.fs.readFile(file);
+    } catch (e) {
+      if (e instanceof vscode.FileSystemError && e.code === 'FileNotFound') return parseTarget(undefined);
+      throw e;
+    }
+    return parseTarget(Buffer.from(bytes).toString('utf8'));
+  };
+  // To the left of the link's item, which has priority 100.
+  const item = vscode.window.createStatusBarItem('d1aLink.target', vscode.StatusBarAlignment.Left, 101);
+  item.name = 'RTC Book: Where Labs Run';
+  item.command = 'd1aLink.switchTarget';
+  const refresh = async () => {
+    const s = targetStatus(await read());
+    item.text = s.text;
+    item.tooltip = s.tooltip;
+    item.backgroundColor = s.warning ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    item.show();
+  };
+  const update = () => void refresh().catch((e) => log(`can't read ${TARGET_FILE}: ${e}`));
+  // The task RTC Book: use the T1a twin and the command myrio target write the file too.
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, TARGET_FILE));
+  context.subscriptions.push(
+    item,
+    watcher,
+    watcher.onDidCreate(update),
+    watcher.onDidChange(update),
+    watcher.onDidDelete(update),
+    // In case a change was missed, such as one made on the computer.
+    vscode.window.onDidChangeWindowState((w) => { if (w.focused) update(); }),
+    vscode.commands.registerCommand('d1aLink.switchTarget', async () => {
+      try {
+        const target = otherTarget(await read());
+        await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(file, '..'));
+        await vscode.workspace.fs.writeFile(file, Buffer.from(`${target}\n`));
+        log(`labs now run on ${target === 'twin' ? 'the T1a twin' : 'the myRIO'}`);
+        await refresh();
+      } catch (e) {
+        log(`can't write ${TARGET_FILE}: ${e}`);
+        void vscode.window.showErrorMessage(`Can't change where labs run: ${(e as Error).message}`);
+      }
+    }),
+  );
+  await vscode.commands.executeCommand('setContext', 'd1aLink.hasTwin', true);
+  await refresh();
+}
+
+/** The workspace folder of a dev container window whose devcontainer.json uses the D1a image. */
+async function d1aWorkspace(): Promise<vscode.Uri | undefined> {
+  if (vscode.env.remoteName !== 'dev-container') return undefined;
   for (const folder of vscode.workspace.workspaceFolders ?? []) {
     for (const path of ['.devcontainer/devcontainer.json', '.devcontainer.json']) {
       try {
         const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(folder.uri, path));
-        if (Buffer.from(bytes).toString('utf8').includes(IMAGE)) return true;
+        if (Buffer.from(bytes).toString('utf8').includes(IMAGE)) return folder.uri;
       } catch {
         // not there
       }
     }
   }
-  return false;
+  return undefined;
 }
 
 /** One-time setup of the board on this computer (the status bar's "needs driver" or "needs permission"). */

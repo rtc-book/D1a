@@ -37,9 +37,23 @@ The status bar shows the link's state:
 | D1a: board in use | Another program has the board open | Close that program, then run **D1a: Restart USB Link** |
 | D1a: link is in another window | Another VS Code window runs the link | Use that window, or close it and run **D1a: Restart USB Link** |
 
-Commands, in the Command Palette:
+## Where labs run
+
+Next to the link's item, the status bar shows where labs run and debug. Click it to switch. The development container has the T1a twin, a simulated target system, since D1a.2.6; the item isn't shown with an earlier one.
+
+| Status bar | Meaning |
+|---|---|
+| Runs on: myRIO | Labs run on the board |
+| Runs on: T1a twin, on the theme's warning color | Labs run on the simulated target system, also when a board is connected |
+
+The setting is kept in the workspace. The tasks **RTC Book: use the T1a twin** and **RTC Book: use the myRIO** change the same setting. A program that is already running isn't affected.
+
+## Commands
+
+In the Command Palette:
 
 - **RTC Book: Get the Workspace**
+- **RTC Book: Switch Between the myRIO and the T1a Twin**
 - **D1a: Show Link Log**
 - **D1a: Restart USB Link**
 - **D1a: Set Up the Board on This Computer**
