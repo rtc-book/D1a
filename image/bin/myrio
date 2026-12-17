@@ -682,7 +682,8 @@ case $cmd in
     out=$(on_board "$dir/check/check" 2>&1) && status=0 || status=$?
     check_lost $status
     [ -n "$libc" ] || libc=$(sed -n 's/^libc: //p' <<<"$out")
-    if [ $status -eq 0 ] && grep -qx 'fpga: open' <<<"$out"; then
+    visa=1; ! grep -qx 'visa: missing' <<<"$out" || visa=0
+    if [ $status -eq 0 ] && grep -qx 'fpga: open' <<<"$out" && [ $visa = 1 ]; then
       echo "myrio: the myRIO at $host is ready: $system, C library $libc, FPGA opened"
       exit 0
     fi
@@ -691,8 +692,10 @@ case $cmd in
       *"Could not load NiFpga library!"*)
         die "the myRIO at $host doesn't have NI's software for the myRIO. To install it, see rtcbook.org/t1a-setup" ;;
     esac
+    # NI-VISA, which the lab programs need to start, though the FPGA may open.
+    [ $visa = 1 ] || die "the myRIO at $host doesn't have NI-VISA, which the display needs. To install it, see rtcbook.org/t1a-setup"
     # What the program said, if anything, such as MyRio_Open's reason.
-    [ -z "$out" ] || sed '/^libc: /d; s/^/  /' <<<"$out" >&2
+    [ -z "$out" ] || sed '/^libc: /d; /^visa: /d; s/^/  /' <<<"$out" >&2
     die "the myRIO's FPGA didn't open. Restart the myRIO, wait 30 seconds, and run the check again. If it still doesn't open, see rtcbook.org/t1a-setup"
     ;;
   usb)
