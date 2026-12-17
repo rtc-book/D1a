@@ -95,6 +95,7 @@ Rules 1 to 3 make the program a deterministic discrete-event simulation. Waiting
 ### Consequences
 
 - At a breakpoint, every thread and the motor stop. On the board the motor keeps turning. The guide says so.
+- Opening and closing the FPGA session set the outputs to 0. A program that ends without closing it, as with Ctrl-C, leaves them as they are, so the motor keeps its last voltage. The T1a board does the same: seen on 2026-12-16, when lab 7 was stopped with Ctrl-C at 0 rpm and its last 0.9 V kept cancelling the amplifier's offset.
 - The board has two cores. With three or more busy threads, the twin runs them as if each had its own core.
 - `setitimer`, `alarm`, POSIX timers and `timerfd` run on the wall clock, and the program gets a note saying so. No lab uses them.
 - Threads' priorities can be set and read but make no difference.

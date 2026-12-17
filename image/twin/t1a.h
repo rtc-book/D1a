@@ -153,7 +153,7 @@ int t1a_read(T1a *s, int64_t t, uint32_t addr, uint32_t *value);
 int t1a_write(T1a *s, int64_t t, uint32_t addr, uint32_t value);
 void t1a_ack(T1a *s, int64_t t, uint32_t irqs);
 void t1a_open(T1a *s, int64_t t);     /* also resets the FPGA */
-void t1a_close(T1a *s, int64_t t);
+void t1a_close(T1a *s, int64_t t);    /* also resets it; a program that just ends does not */
 
 /* Queue an input for board time t (now, if that has passed). -1: queue full. */
 int t1a_post(T1a *s, int64_t t, int op, int a, double x, double y, double z);

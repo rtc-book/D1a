@@ -1138,8 +1138,7 @@ static int answer(int i, int64_t num, const uint64_t *a, uint64_t *ret, bool *do
       if (!in_order(i)) return 0;
       closing = 1;
       t1a_lock(hw);
-      t1a_close(hw, T[i].t);
-      t1a_forget_inputs(hw);
+      t1a_forget_inputs(hw);                     /* the FPGA goes on as it is, unless the program closed it */
       hw->pid = 0;
       t1a_unlock(hw);
       for (int k = 0; k < nthreads; k++) pthread_cond_broadcast(&T[k].turn);
@@ -1377,8 +1376,7 @@ static void start(void) {
     exit(1);
   }
   t1a_advance(hw, hw->grid * T1A_GRID);          /* programs start on the hardware's grid */
-  t1a_close(hw, hw->front);
-  t1a_forget_inputs(hw);
+  t1a_forget_inputs(hw);                         /* the FPGA is reset when the program opens it */
   begin = hw->started = hw->front;
   hw->pid = getpid();
   hw->runs++;

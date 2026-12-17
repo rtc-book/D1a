@@ -77,6 +77,26 @@ wait_gone "$first" 10 && pass "a new run stops the one before" || fail "a new ru
 sleep 1; wait_for '"Volts: ' && input 'type 1' >/dev/null
 wait_gone "$second" 15; assert_contains "$(cat /tmp/twin-second.log)" "499 periods took" "and runs"
 
+# A program that ends without closing its session leaves the FPGA as it is, as
+# on the board: the motor keeps its last voltage until a program opens a session.
+speed() { curl -s "$panel/state" | sed 's/.*"motor":{"speed":\([-0-9]*\).*/\1/'; }   # rad/s, rounded down
+for how in INT KILL return; do
+  volts=1; [ "$how" = return ] && volts=-1       # twin-demo returns early for less than 0 V
+  perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' myrio run twin-demo >/tmp/twin-left.log 2>&1 &
+  run_pid=$!
+  wait_for '"running":true'; wait_for '"Volts: '
+  wait_for '"speed":0,' && pass "with a new session, the motor stops ($how)" || fail "with a new session, the motor stops ($how)" "$(speed) rad/s"
+  input "type $volts" >/dev/null; wait_for "Motor at $volts.00 V"
+  [ "$how" = return ] || { sleep 0.5; kill -"$how" "$(cat build/current.pid)"; }
+  wait_gone "$run_pid" 10; wait_for '"running":false'; sleep 2
+  left=$(speed); [ "${left#-}" -gt 50 ] && pass "the motor keeps its voltage after a program ends by $how" || fail "the motor keeps its voltage after a program ends by $how" "$left rad/s"
+done
+myrio run twin-demo >/tmp/twin-closed.log 2>&1 &
+run_pid=$!
+wait_for '"running":true'; wait_for '"Volts: '; input 'type 1' >/dev/null
+wait_gone "$run_pid" 15; wait_for '"running":false'; sleep 3
+[ "$(speed)" = 0 ] && pass "closing the session stops the motor" || fail "closing the session stops the motor" "$(speed) rad/s"
+
 # The debugger.
 if start_debug debug-demo /tmp/twin-debug.log; then pass "debug starts the program on the twin for the debugger"
 else fail "debug starts the program on the twin for the debugger" "$(cat /tmp/twin-debug.log)"; fi

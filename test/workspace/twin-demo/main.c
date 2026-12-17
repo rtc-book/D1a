@@ -71,6 +71,8 @@ int main(int argc, char **argv)
 	timer.timerSet = IRQTIMERSETTIME;
 	Irq_RegisterTimerIrq(&timer, &irq, 2000);
 	Aio_Write(&CO0, volts);
+	if (volts < 0)
+		return 4;	/* without closing the session */
 	pthread_t thread;
 	pthread_create(&thread, NULL, periods, NULL);
 	next_interrupt();

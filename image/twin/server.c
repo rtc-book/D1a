@@ -87,8 +87,7 @@ static void keep_going(void) {
   last = now;
   if (d > 500000000LL) d = 500000000LL;
   t1a_lock(s);
-  if (s->pid && !alive(s->pid)) {                /* it was killed: the FPGA's session ends */
-    t1a_close(s, s->front);
+  if (s->pid && !alive(s->pid)) {                /* it was killed: the FPGA goes on as it is */
     t1a_forget_inputs(s);
     s->pid = 0;
     s->paused = 0;
