@@ -360,12 +360,12 @@ link_state() {
 
 link_up() {
   ip link show myrio0 >/dev/null 2>&1 && return
-  [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. Rebuild the container (Dev Containers: Rebuild Container)."
+  [ -c /dev/net/tun ] || die "this container has no /dev/net/tun. To rebuild the container, click Dev Container in the lower-left corner of the window and choose Rebuild Container."
   # CAP_NET_ADMIN (12), which devcontainer.json's --cap-add gives, makes myrio0.
   local caps
   caps=$(sed -n 's/^CapBnd:[[:space:]]*//p' /proc/self/status)
   (( (16#${caps:-0} >> 12) & 1 )) ||
-    die "this container wasn't started with the workspace's settings, so it can't make the USB link. Rebuild the container (Dev Containers: Rebuild Container)."
+    die "this container wasn't started with the workspace's settings, so it can't make the USB link. To rebuild the container, click Dev Container in the lower-left corner of the window and choose Rebuild Container."
   setsid -f sudo socat TUN:172.22.11.1/24,tun-name=myrio0,tun-type=tap,iff-no-pi,iff-up \
     "UDP:$link" </dev/null >/tmp/myrio-link.log 2>&1
   for _ in $(seq 20); do ip link show myrio0 >/dev/null 2>&1 && return; sleep 0.1; done
@@ -390,7 +390,7 @@ link_trouble() {
     none) die "no myRIO is on USB. Check that it's powered on and its USB cable is plugged in. If it just started, wait 30 seconds.$or_twin" ;;
     driver|permission) die "the board needs setup on this computer. Click \"D1a\" in VS Code's status bar." ;;
     busy) die "another program on this computer has the myRIO's USB connection open. Close it, then run \"D1a: Restart USB Link\" from VS Code's Command Palette." ;;
-    version:*) die "the RTC Book D1a Link extension uses link version ${1#version:}, and this container uses version 1. Update the RTC Book D1a Link extension in VS Code's Extensions view, then rebuild the container (Dev Containers: Rebuild Container)." ;;
+    version:*) die "the RTC Book D1a Link extension uses link version ${1#version:}, and this container uses version 1. Update the RTC Book D1a Link extension in VS Code's Extensions view, then click Dev Container in the lower-left corner of the window and choose Rebuild Container." ;;
   esac
 }
 

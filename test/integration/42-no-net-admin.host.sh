@@ -9,6 +9,6 @@ docker run --rm --name d1a-test-dev --network "$D1A_TEST_NET" --device /dev/net/
 pid=$!
 wait "$pid"; status=$?
 out=$(cat /tmp/d1a-no-net-admin.log)
-assert_contains "$out" "Rebuild Container" "without NET_ADMIN, myrio says to rebuild the container"
+assert_contains "$out" "click Dev Container in the lower-left corner of the window and choose Rebuild Container" "without NET_ADMIN, myrio says how to rebuild the container"
 [ $status -ne 0 ] && pass "without NET_ADMIN, usb fails" || fail "without NET_ADMIN, usb fails" "$out"
 docker exec "$D1A_TEST_BOARD" sh -c 'echo off > /tmp/link-state'

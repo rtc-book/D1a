@@ -278,7 +278,7 @@ course_image() {
   commit "image $1"
 }
 # reminder WANT HAVE: the line that says to rebuild.
-reminder() { echo "rtcbook: the course uses the development container $1, and this one is $2. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette."; }
+reminder() { echo "rtcbook: the course uses the development container $1, and this one is $2. To get it, click Dev Container in the lower-left corner of the window and choose Rebuild Container."; }
 said="the course uses the development container"
 course_image ghcr.io/rtc-book/d1a:2
 out=$(D1A_WORKSPACE=$rb D1A_VERSION=2.2 rtcbook update --start 2>&1)

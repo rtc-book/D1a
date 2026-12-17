@@ -126,7 +126,7 @@ reminder() {
     printf 'repository=/tmp/missing.git\nbranch=main\n' > /tmp/rb/.rtcbook/source &&
     out=$(D1A_WORKSPACE=/tmp/rb rtcbook update --start 2>&1) || return 1
   if [[ ${D1A_VERSION:-} =~ ^[0-9]+\.[0-9]+$ ]]; then
-    grep -qxF "rtcbook: the course uses the development container 0.1, and this one is $D1A_VERSION. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette." <<<"$out"
+    grep -qxF "rtcbook: the course uses the development container 0.1, and this one is $D1A_VERSION. To get it, click Dev Container in the lower-left corner of the window and choose Rebuild Container." <<<"$out"
   else
     [ -n "${D1A_VERSION:-}" ] && ! grep -qF "the course uses the development container" <<<"$out"
   fi

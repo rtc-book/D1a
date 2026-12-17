@@ -78,7 +78,7 @@ On a computer with NI's software for the myRIO, do these instead of steps 16 to 
 30. Open VS Code's Source Control view. Expected: it lists the same files, and shows no "dubious ownership" message. Run `git commit -m "First commit"` in the terminal. Expected: it commits (if Git asks who you are, set `user.name` and `user.email` with `git config --global`, and note that it asked).
 31. Run `gh auth login` and follow its prompts (GitHub.com, HTTPS, log in with a web browser). Expected: `gh auth status` shows you logged in.
 32. Run `gh repo create workspace --private --source . --push` (a scratch repository; delete it at the end). Expected: the repository is created and the commit is pushed. Note its URL.
-33. Run **Dev Containers: Rebuild Container** from the Command Palette. Expected: the workspace opens again in its container, with `rtcbook: the workspace is up to date`, and `gh auth status` still shows the login.
+33. Click **Dev Container: D1a myRIO** in the lower-left corner of the window and choose **Rebuild Container**. Expected: the workspace opens again in its container, with `rtcbook: the workspace is up to date`, and `gh auth status` still shows the login.
 34. In a terminal in VS Code, run `git config --global --show-origin user.name`. Expected: it prints the name Git used for the commit in step 30. Write down the file it names.
 
 ## Getting the workspace again

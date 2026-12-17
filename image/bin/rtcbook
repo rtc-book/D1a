@@ -215,7 +215,7 @@ remind_rebuild() {
     "$root/.devcontainer/devcontainer.json" 2>/dev/null)
   want=${image#ghcr.io/rtc-book/d1a:}
   [ "$want" != "$image" ] && [[ $want =~ $release && $have =~ $release ]] && [ "$want" != "$have" ] || return 0
-  say "the course uses the development container $want, and this one is $have. Rebuild it: choose Rebuild if VS Code offers it, or run Dev Containers: Rebuild Container from the Command Palette."
+  say "the course uses the development container $want, and this one is $have. To get it, click Dev Container in the lower-left corner of the window and choose Rebuild Container."
 }
 
 update() {
