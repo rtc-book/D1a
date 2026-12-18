@@ -246,8 +246,9 @@ const Bench = (() => {
   const boardNotice = (state) => state.target === 'board' && !state.running;
   // A number with a true minus sign, and no minus zero.
   const signed = (v, digits) => v.toFixed(digits).replace(/^-(0(\.0*)?)$/, '$1').replace('-', '\u2212');
-  // The motor's numbers as its can shows them: speed, position and current.
-  const motorStats = (m) => [`${signed(m.speed, 1)} rad/s`, `${signed(m.turns, Math.abs(m.turns) < 999.95 ? 1 : 0)} rev`, `${signed(m.current * 1000, 0)} mA`];
+  // The motor's numbers as its can shows them: speed in rpm, as a tachometer
+  // reads it, position and current.
+  const motorStats = (m) => [`${signed((m.speed * 60) / (2 * Math.PI), 0)} rpm`, `${signed(m.turns, Math.abs(m.turns) < 999.95 ? 1 : 0)} rev`, `${signed(m.current * 1000, 0)} mA`];
 
   // Each node's level, 1 high or 0 low, in the circuit view: the plain switch
   // (NO to A/DIO0, common to ground) or the debouncing flip-flop of figure 5.16

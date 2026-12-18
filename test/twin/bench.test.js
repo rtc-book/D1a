@@ -471,9 +471,11 @@ test('a held Print or Stop stays where it is', () => {
 });
 
 test("the motor's numbers, as the can shows them", () => {
-  assert.deepEqual(Bench.motorStats({ speed: 12.34, turns: -867.57, current: 0.0451 }), ['12.3 rad/s', '\u2212867.6 rev', '45 mA']);
-  assert.deepEqual(Bench.motorStats({ speed: -0.01, turns: 0, current: -0.0004 }), ['0.0 rad/s', '0.0 rev', '0 mA'], 'no minus zero');
-  assert.deepEqual(Bench.motorStats({ speed: -69.06, turns: 3, current: -0.017871 }), ['\u221269.1 rad/s', '3.0 rev', '\u221218 mA']);
+  // The speed in whole rpm: labs 4 and 7 read rpm, as a tachometer would.
+  assert.deepEqual(Bench.motorStats({ speed: 12.34, turns: -867.57, current: 0.0451 }), ['118 rpm', '\u2212867.6 rev', '45 mA']);
+  assert.deepEqual(Bench.motorStats({ speed: -0.01, turns: 0, current: -0.0004 }), ['0 rpm', '0.0 rev', '0 mA'], 'no minus zero');
+  assert.deepEqual(Bench.motorStats({ speed: -69.06, turns: 3, current: -0.017871 }), ['\u2212659 rpm', '3.0 rev', '\u221218 mA']);
+  assert.equal(Bench.motorStats({ speed: 300, turns: 0, current: 0 })[0], '2865 rpm');
   // From 1000 rev, whole turns: the can is narrow.
   assert.equal(Bench.motorStats({ speed: 0, turns: -1747.66, current: 0 })[1], '\u22121748 rev');
   assert.equal(Bench.motorStats({ speed: 0, turns: 999.94, current: 0 })[1], '999.9 rev');
