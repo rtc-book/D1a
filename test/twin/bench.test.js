@@ -374,12 +374,70 @@ test("the motor's views follow the shaft between states", () => {
   assert.equal(Bench.turnsAt([], 1000), null);
 });
 
-test("the motor's views keep the twin's time, not the network's", () => {
-  // Each state's board time t (s) and when it arrived (ms): the earliest arrival
-  // for its board time is the one with the least delay.
-  const got = [{ t: 10, arrived: 5000 }, { t: 10.08, arrived: 5110 }, { t: 10.16, arrived: 5162 }];
-  assert.equal(Bench.boardOffset(got), 5000 - 10000);
-  assert.equal(Bench.boardOffset([]), null);
+// The panel's motor views over `ms` of display time at 60 frames a second: states
+// sampled every 83 ms, arriving 15 to 35 ms later, board time boardAt(display ms).
+function simulate(boardAt, radPerSec, ms = 4500) {
+  const samples = [], perTurn = (2 * Math.PI) / radPerSec;
+  let clock = null, k = null, flips = 0, holds = 0, backs = 0, frames = 0;
+  const steps = [], pending = [];
+  for (let i = 0; i * 83 < ms; i++) {
+    const at = boardAt(i * 83);
+    pending.push({ at, arrived: i * 83 + 15 + ((i * 7) % 21), turns: at / 1000 / perTurn });
+  }
+  for (let now = 0; now < ms; now += 1000 / 60) {
+    while (pending.length && pending[0].arrived <= now) Bench.addSample(samples, pending.shift());
+    const was = clock;
+    clock = Bench.viewClock(clock, samples, now, 150);
+    if (!clock || !was) continue;
+    const step = clock.at - was.at, sweep = Bench.slopeAt(samples, clock.at) * step * 2 * Math.PI;
+    const band = !!k?.band;
+    k = Bench.knurl(Bench.turnsAt(samples, clock.at), Math.abs(sweep), 24, band);
+    if (now < 1000) continue;
+    frames++; steps.push(step);
+    if (!!k.band !== band) flips++;
+    if (step < 0) backs++;
+    if (step === 0 && boardAt(now) > boardAt(now - 17)) holds++;
+  }
+  const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+  return { flips, holds, backs, frames, spread: Math.max(...steps.map((x) => Math.abs(x - mean))) };
+}
+
+test("the motor's views go evenly at the twin's pace", () => {
+  for (const pace of [1, 0.8, 0.5, 0.3]) {
+    const r = simulate((ms) => ms * pace, 5);
+    assert.equal(r.holds, 0, `pace ${pace}: the shaft holds`);
+    assert.equal(r.backs, 0, `pace ${pace}: the shaft steps back`);
+    assert.equal(r.flips, 0, `pace ${pace}: the knurl flickers`);
+    assert.ok(r.spread < 1.5, `pace ${pace}: frames uneven by ${r.spread.toFixed(2)} ms`);
+  }
+  for (const [pace, speed] of [[0.5, 20], [0.3, 60], [1, 7.5]]) assert.equal(simulate((ms) => ms * pace, speed).flips, 0, `pace ${pace} at ${speed} rad/s`);
+});
+
+test("the motor's views stop with the twin and go on with it", () => {
+  // stopped from 1.5 s to 3 s, as at a breakpoint
+  const r = simulate((ms) => (ms < 1500 ? ms : ms < 3000 ? 1500 : ms - 1500), 5, 6000);
+  assert.equal(r.backs, 0);
+  assert.equal(r.flips, 0);
+});
+
+test('a twin that starts again starts the views again', () => {
+  const samples = [];
+  for (const at of [5000, 5083, 5166]) Bench.addSample(samples, { at, arrived: at, turns: at / 1000 });
+  Bench.addSample(samples, { at: 40, arrived: 5250, turns: 0.04 });
+  assert.equal(samples.length, 1, 'the states from before are dropped');
+  const clock = Bench.viewClock({ at: 5016, now: 5260 }, samples, 5266, 150);
+  assert.equal(clock.at, 40, 'the clock goes back with the twin');
+  for (let i = 0; i < 20; i++) Bench.addSample(samples, { at: 100 + i, arrived: 5300 + i, turns: 0 });
+  assert.equal(samples.length, 8, 'eight states are kept');
+});
+
+test('with less motion asked for, the knurl is still and the tick blurs to a ring as before', () => {
+  assert.deepEqual(Bench.knurl(0, 0.01, 24, false, true), { band: true }, 'turning: an even band');
+  assert.ok(Bench.knurl(0, 0, 24, false, true).lines, 'at rest: its lines');
+  assert.equal(Bench.motorBlur(0.17, 10, true), 2 * Math.PI, '10 rad/s: a ring, as when drawn with each state');
+  assert.equal(Bench.motorBlur(-0.08, -5, true), 0.08, '5 rad/s: turning');
+  assert.equal(Bench.motorBlur(-0.17, -10, false), 0.17);
+  assert.equal(Bench.motorBlur(9, 600, false), 2 * Math.PI);
 });
 
 test('the knurl stays a band until a frame moves it well under half its spacing', () => {
@@ -389,13 +447,27 @@ test('the knurl stays a band until a frame moves it well under half its spacing'
   assert.ok(Bench.knurl(0, 0.9 * half, 12, false).lines, 'from lines, just under: lines');
 });
 
-test('a held switch is ringed', () => {
+test('a held switch is ringed in a green that shows on the light boards in both schemes', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
   for (const sel of ['.tact.down', '.lever.down']) {
     const rule = new RegExp(`(^|\\n)${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(css);
     assert.ok(rule, `no ${sel} rule`);
-    assert.match(rule[2], /box-shadow:[^;]*var\(--active\)/, `${sel} has no ring in the selection color`);
+    assert.match(rule[2], /box-shadow:[^;]*var\(--held\)/, `${sel} has no ring in --held`);
   }
+  const held = [...css.matchAll(/--held:\s*(#[0-9a-f]{6})/gi)];
+  assert.equal(held.length, 1, '--held is the same in both schemes');
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  for (const board of ['#f2f3ee', '#eeebe2', '#f7f7f3']) assert.ok((lum(board) + 0.05) / (lum(held[0][1]) + 0.05) >= 3, `the ring on ${board}`);
+});
+
+test('a held Print or Stop stays where it is', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  const rule = /(^|\n)\.tact\.down \{([^}]*)\}/.exec(css)[2];
+  const t = /translate:\s*([^;]+);/.exec(rule);
+  assert.ok(!t || /^-50% calc\(-50% \+ \d+px\)$/.test(t[1].trim()), `.tact.down moves the switch: translate ${t?.[1]}`);
 });
 
 test("the motor's numbers, as the can shows them", () => {

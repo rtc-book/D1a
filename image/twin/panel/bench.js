@@ -164,9 +164,42 @@ const Bench = (() => {
     }
     return samples[samples.length - 1].turns;
   }
-  // Display time (ms) minus board time (ms) for states that arrived ({ t, arrived }):
-  // the least of them, the state that came with the least delay.
-  const boardOffset = (got) => (got.length ? Math.min(...got.map((g) => g.arrived - g.t * 1000)) : null);
+  // The shaft's speed at time t, in turns per ms of the twin's time: the slope
+  // between the states around t, or of the nearest two.
+  function slopeAt(samples, t) {
+    if (samples.length < 2) return 0;
+    let i = 1;
+    while (i < samples.length - 1 && t >= samples[i].at) i++;
+    const a = samples[i - 1], b = samples[i];
+    return b.at > a.at ? (b.turns - a.turns) / (b.at - a.at) : 0;
+  }
+  // Keeps the last `keep` states ({ at, arrived, turns }); a twin that started
+  // again, its time going back, drops those from before.
+  function addSample(samples, s, keep = 8) {
+    if (samples.length && s.at < samples[samples.length - 1].at) samples.length = 0;
+    samples.push(s);
+    while (samples.length > keep) samples.shift();
+    return samples;
+  }
+  // The motor's views have a clock of their own, in the twin's time (ms): `lag`
+  // display ms behind the newest state, going at the twin's pace over the states
+  // kept, and drawn gently toward that mark, so that a state that comes early or
+  // late makes the shaft neither jump nor hold. It never passes the newest state
+  // and never goes back, unless the twin started again.
+  function viewClock(prev, samples, now, lag) {
+    if (!samples.length) return null;
+    const a = samples[0], z = samples[samples.length - 1];
+    const pace = z.arrived > a.arrived ? Math.min(1.5, Math.max(0, (z.at - a.at) / (z.arrived - a.arrived))) : 0;
+    const mark = Math.min(z.at, z.at + pace * (now - z.arrived - lag));
+    if (!prev || prev.at > z.at || mark - prev.at > 1000) return { at: mark, now };
+    const dt = Math.max(0, now - prev.now), ahead = prev.at + pace * dt;
+    const at = ahead + Math.min(1, dt / 400) * (mark - ahead);
+    return { at: Math.min(z.at, Math.max(prev.at, at)), now };
+  }
+  // How far the end view's tick is blurred, from the shaft's turn this frame
+  // (rad) and its speed (rad/s). With less motion asked for, it's a ring from
+  // the speed at which it was one when drawn with each state, 12 times a second.
+  const motorBlur = (sweep, speed, still) => (still && Math.abs(speed) / 12 > 0.6 ? 2 * Math.PI : Math.min(Math.abs(sweep), 2 * Math.PI));
   // The knurl on the chuck's sleeve, seen from above: n lines around it, each
   // at x (0 to 1 across the sleeve) with its shade (1 facing the viewer, 0 at
   // the edge). The near side moves the way the end view's top point does: left
@@ -174,8 +207,9 @@ const Bench = (() => {
   // spacing would make them strobe; then they're an even band, as a camera
   // would see them. From a band, they're lines again under 3/4 of that, so
   // a speed near it doesn't flicker between the two.
-  function knurl(turns, swept, n, wasBand = false) {
-    if (swept > (wasBand ? 0.75 : 1) * Math.PI / n) return { band: true };
+  // With less motion asked for (still), it's a band whenever the shaft turns.
+  function knurl(turns, swept, n, wasBand = false, still = false) {
+    if (swept > (still ? 0 : (wasBand ? 0.75 : 1) * Math.PI / n)) return { band: true };
     const lines = [];
     for (let i = 0; i < n; i++) {
       const a = 2 * Math.PI * (i / n - turns), shade = Math.cos(a);
@@ -201,7 +235,6 @@ const Bench = (() => {
   // When labs run on the board and the twin runs nothing, the panel says so:
   // the twin isn't what's running the student's program.
   const boardNotice = (state) => state.target === 'board' && !state.running;
-  // The motor's drawer is open for the setups that use the motor.
   // A number with a true minus sign, and no minus zero.
   const signed = (v, digits) => v.toFixed(digits).replace(/^-(0(\.0*)?)$/, '$1').replace('-', '\u2212');
   // The motor's numbers as its can shows them: speed, position and current.
@@ -217,6 +250,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, boardOffset, knurl, fitSize, status, motorStats, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, slopeAt, addSample, viewClock, motorBlur, knurl, fitSize, status, motorStats, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

@@ -651,35 +651,36 @@ function drawShape() {
   $('shape').setAttribute('aria-label', `One period of a ${wave} wave: ${text}, ${volt(low)} to ${volt(high)}`);
 }
 
-// The chuck on the motor's shaft, seen from its end: the knurled sleeve, the
-// nose with its three jaws, and a mark that turns with the shaft. Faster than
-// the eye follows, the knurl, the jaws and the mark are a smear.
+// The chuck on the motor's shaft, seen from its end: the sleeve, the nose and
+// a mark that turns with the shaft. Faster than the eye follows, the mark is a
+// smear.
 function disk(g, x, y, radius, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill(); }
-// The motor's views turn at the display's frame rate, showing the shaft where
-// it was LAG ms ago in the twin's time, between the states around then: the
-// states come about 12 times a second, too few for the knurl's lines to be
-// seen turning. The twin's time, not the states' arrival, keeps the motion even.
+// The motor's views turn at the display's frame rate, on a clock of their own
+// in the twin's time, LAG display ms behind the newest state (Bench.viewClock):
+// the states come about 12 times a second, too few for the knurl's lines to be
+// seen turning. The knurl's band and the tick's blur go by the shaft's speed.
 const motorSamples = [], LAG = 150;
+let viewClock = null;
 function spin(now) {
-  // over the last half second: when the twin runs slower than real time, the offset drifts
-  const offset = Bench.boardOffset(motorSamples.slice(-6));
-  const turns = offset === null ? null : Bench.turnsAt(motorSamples, now - offset - LAG);
-  if (turns !== null) drawMotor(turns);
+  const was = viewClock;
+  viewClock = Bench.viewClock(viewClock, motorSamples, now, LAG);
+  if (viewClock) {
+    const slope = Bench.slopeAt(motorSamples, viewClock.at);                // turns per ms
+    const step = was && was.at <= viewClock.at ? viewClock.at - was.at : 0;
+    drawMotor(Bench.turnsAt(motorSamples, viewClock.at), slope * step * 2 * Math.PI, slope * 2000 * Math.PI);
+  }
   requestAnimationFrame(spin);
 }
 requestAnimationFrame(spin);
-let lastTurns = null, knurlNow = null;
-function drawMotor(turns) {
-  const m = state.motor;
+let knurlNow = null;
+// The shaft at `turns`, having turned `sweep` rad this frame, at `speed` rad/s.
+function drawMotor(turns, sweep, speed) {
   const [g, w, h] = canvas('wheel'), size = Math.min(w, h) / 2;
-  const delta = lastTurns === null ? 0 : turns - lastTurns;
-  let swept = Math.min(Math.abs(delta), 1) * 2 * Math.PI;
-  lastTurns = turns;
-  knurlNow = Bench.knurl(turns, swept, 24, !!knurlNow?.band);
+  knurlNow = Bench.knurl(turns, Math.abs(sweep), 24, !!knurlNow?.band, reduced.matches);
   drawKnurl(knurlNow);
   if (!size) return;
-  if (reduced.matches && swept > 0.6) swept = 2 * Math.PI;
-  const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(delta) * swept;
+  const swept = Bench.motorBlur(sweep, speed, reduced.matches);
+  const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(sweep) * swept;
   g.translate(w / 2, h / 2);
   g.scale(size, size);
   const turned = g.createConicGradient(0.5, 0, 0);   // the light on a turned face doesn't turn with it
@@ -983,9 +984,7 @@ async function frame(now) {
   try {
     await ask();
     misses = 0;
-    // about a second of states, in the twin's time
-    motorSamples.push({ at: state.t * 1000, t: state.t, arrived: performance.now(), turns: state.motor.turns });
-    if (motorSamples.length > 12) motorSamples.shift();
+    Bench.addSample(motorSamples, { at: state.t * 1000, arrived: performance.now(), turns: state.motor.turns });
     words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawSpeeds(); drawPins(); drawCircuit();
   } catch (e) {
     if (++misses > 3) {

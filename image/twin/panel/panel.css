@@ -11,6 +11,7 @@
   --active-ink: #ffffff;
   --warn: #fbb315;
   /* Screens and circuit boards: the same in both modes, as the real ones are. */
+  --held: #1d5a3c;   /* the ring around a held switch, on the light boards */
   --screen: #14201d;
   --screen-ink: #e3ebe7;
   --screen-quiet: #93a59d;
@@ -494,7 +495,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .tact.down {
   /* Held: the cap sinks and darkens, and a ring shows around the switch. */
   background: radial-gradient(circle, #0b0d0e 0 5.5px, #15181a 6px 8.8px, transparent 9.2px), linear-gradient(135deg, #b9bec1, #8c9295);
-  box-shadow: 0 0 0 3px var(--active), inset 0 1px 3px rgb(0 0 0 / 0.55); translate: 0 1px;
+  box-shadow: 0 0 0 3px var(--held), inset 0 1px 3px rgb(0 0 0 / 0.55); translate: -50% calc(-50% + 1px);
 }
 /* The Amp Input switch: a slide switch whose three positions are its radio buttons */
 .ampin { display: grid; grid-template-columns: repeat(3, 1fr); width: 68px; height: 18px; padding: 2px; border-radius: 2px; background: #1d2022; }
@@ -513,7 +514,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 }
 .breadboard[data-debounced] .lever { left: calc(50 / 284 * 100%); top: 121px; }
 .lever:hover { background: rgb(0 0 0 / 0.07); }
-.lever.down { background: rgb(0 0 0 / 0.22); box-shadow: 0 0 0 3px var(--active), inset 0 2px 6px rgb(0 0 0 / 0.4); }
+.lever.down { background: rgb(0 0 0 / 0.22); box-shadow: 0 0 0 3px var(--held), inset 0 2px 6px rgb(0 0 0 / 0.4); }
 .breadboard .clip { left: calc(276 / 284 * 100%); top: 138px; }
 .breadboard[data-debounced] .clip { top: 76px; }
 .bb-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 13px; }
