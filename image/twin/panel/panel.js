@@ -672,9 +672,13 @@ function spin(now) {
   requestAnimationFrame(spin);
 }
 requestAnimationFrame(spin);
-let knurlNow = null;
-// The shaft at `turns`, having turned `sweep` rad this frame, at `speed` rad/s.
+let knurlNow = null, drawn = null;
+// The shaft at `turns`, having turned `sweep` rad this frame, at `speed` rad/s;
+// not drawn again while nothing changes.
 function drawMotor(turns, sweep, speed) {
+  const c = $('wheel'), next = { turns, sweep, width: c.clientWidth, height: c.clientHeight, still: reduced.matches };
+  if (!Bench.redraw(drawn, next)) return;
+  drawn = next;
   const [g, w, h] = canvas('wheel'), size = Math.min(w, h) / 2;
   knurlNow = Bench.knurl(turns, Math.abs(sweep), 24, !!knurlNow?.band, reduced.matches);
   drawKnurl(knurlNow);
@@ -964,10 +968,7 @@ function showStart() {
 
 let misses = 0;
 async function ask() {
-  const q = new URLSearchParams({
-    a: view.a, b: view.b, aac: +view.aac, bac: +view.bac, div: view.div, on: view.on, rise: view.rise,
-    level: view.level, normal: +view.normal, chart: 10,
-  });
+  const q = Bench.stateQuery(view, !$('motor').hidden);
   const asked = view.div, before = settled, late = !posting && performance.now() > settled + 100;
   const r = await fetch('/state?' + q, { signal: AbortSignal.timeout(3000) });
   state = await r.json();
@@ -985,7 +986,7 @@ async function frame(now) {
     await ask();
     misses = 0;
     Bench.addSample(motorSamples, { at: state.t * 1000, arrived: performance.now(), turns: state.motor.turns });
-    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawSpeeds(); drawPins(); drawCircuit();
+    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); if (state.chart) drawSpeeds(); drawPins(); drawCircuit();
   } catch (e) {
     if (++misses > 3) {
       $('status').textContent = 'The twin isn\'t answering. Run a lab on the twin to start it.';

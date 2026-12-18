@@ -164,6 +164,15 @@ const Bench = (() => {
     }
     return samples[samples.length - 1].turns;
   }
+  // The query for the twin's state: the scope's settings, and the speed chart
+  // only while the motor's drawer is open.
+  const stateQuery = (view, drawerOpen) => new URLSearchParams({
+    a: view.a, b: view.b, aac: +view.aac, bac: +view.bac, div: view.div, on: view.on, rise: view.rise,
+    level: view.level, normal: +view.normal, chart: drawerOpen ? 10 : 0,
+  });
+  // Whether the motor's views need drawing again: the last frame's and this
+  // one's { turns, sweep, width, height, still }.
+  const redraw = (last, next) => !last || ['turns', 'sweep', 'width', 'height', 'still'].some((k) => last[k] !== next[k]);
   // The shaft's speed at time t, in turns per ms of the twin's time: the slope
   // between the states around t, or of the nearest two.
   function slopeAt(samples, t) {
@@ -250,6 +259,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, slopeAt, addSample, viewClock, motorBlur, knurl, fitSize, status, motorStats, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, slopeAt, addSample, viewClock, motorBlur, redraw, stateQuery, knurl, fitSize, status, motorStats, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

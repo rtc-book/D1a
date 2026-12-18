@@ -472,17 +472,23 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 /* The traces that reach the amplifier are live. */
 .em[data-ampin="dio3"] .trace.dio3, .em[data-ampin="ao0"] .trace.ao0, .em:is([data-ampin="dio3"], [data-ampin="ao0"]) .trace.out { stroke: #b8661f; stroke-width: 2.4; }
 .em > :is(button, canvas), .ampin { position: absolute; left: calc(var(--x) / 600 * 100%); top: calc(var(--y) / 372 * 100%); translate: -50% -50%; }
-/* The chuck's end and the speed, beside the board. */
+/* The chuck's end, beside the board. */
 #wheel { width: calc(60 / 600 * 100%); aspect-ratio: 1; }
-/* The motor's numbers, on its can below the band: a click opens its drawer. */
+/* The motor's can is a button that opens its drawer, with the motor's numbers
+   on a plate below the band. The plate is as wide as the can, or a little wider
+   when a number is long on a narrow screen: the can's dark color behind it
+   keeps it readable off the can. */
 .em { container-type: inline-size; }
 #motor-stats {
-  /* As wide as the can, or a little wider when a number is long on a narrow
-     screen: the can's dark color behind it keeps it readable off the can. */
-  display: grid; justify-items: center; min-width: calc(66 / 600 * 100%); width: max-content; padding: 1px 3px; border: 0; border-radius: 3px; background: #22272a;
-  color: #e8edef; font: 600 max(8px, 1.6cqw) / 1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  width: calc(60 / 600 * 100%); height: calc(154 / 372 * 100%); padding: 0 0 1cqw; border: 0; border-radius: 6px; background: none; cursor: pointer;
 }
-#motor-stats:hover, #motor-stats[aria-expanded="true"] { background: #353c40; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4); }
+#motor-stats .plate {
+  display: grid; justify-items: center; min-width: 100%; width: max-content; padding: 1px 3px; border-radius: 3px; background: #22272a;
+  color: #e8edef; font: 600 max(8px, 1.6cqw) / 1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#motor-stats:hover, #motor-stats[aria-expanded="true"] { outline: 2px solid var(--held); outline-offset: 2px; }
+#motor-stats:hover .plate { background: #353c40; }
 .aside { fill: var(--quiet); font-size: 9px; }
 /* The motor, part of the EM board, dims when the setup doesn't use it. */
 .em [data-dims].unused { opacity: 0.35; filter: grayscale(1); transition: opacity 0.2s; }

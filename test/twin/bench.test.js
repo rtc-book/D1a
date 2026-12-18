@@ -532,3 +532,26 @@ test('the closed drawer takes no room, and the myRIO spans the breadboard and ke
     assert.deepEqual(rowsOf(rows, 'myrio'), [...rowsOf(rows, 'bread'), ...rowsOf(rows, 'keys')], `${k}: the myRIO's subgrid`);
   }
 });
+
+test('the speed chart is asked for only while the drawer is open', () => {
+  const view = { a: 3, b: 0, aac: false, bac: true, div: 0.1, on: 'a', rise: true, level: 0.5, normal: true };
+  assert.equal(Bench.stateQuery(view, false).get('chart'), '0');
+  assert.equal(Bench.stateQuery(view, true).toString(), 'a=3&b=0&aac=0&bac=1&div=0.1&on=a&rise=true&level=0.5&normal=1&chart=10');
+});
+
+test("the motor's views are drawn only when they change", () => {
+  const at = { turns: 2.5, sweep: 0.01, width: 60, height: 60, still: false };
+  assert.equal(Bench.redraw(null, at), true, 'the first frame');
+  assert.equal(Bench.redraw(at, { ...at }), false, 'the same: not drawn again');
+  for (const [k, v] of [['turns', 2.51], ['sweep', 0], ['width', 0], ['height', 61], ['still', true]]) assert.equal(Bench.redraw(at, { ...at, [k]: v }), true, k);
+});
+
+test('the whole can opens the drawer, and its button is named for the motor', () => {
+  const html = page(), b = /<button type="button" id="motor-stats"[^>]*>(.*?)<\/button>/.exec(html);
+  assert.match(b[0], /style="--x: 480; --y: 205"/, 'centered on the can (450..510, 128..282)');
+  assert.match(b[1], /^<span class="sr-only">Motor<\/span>/);
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  const rule = /\n#motor-stats \{([^}]*)\}/.exec(css)[1];
+  assert.match(rule, /width: calc\(60 \/ 600 \* 100%\)/);
+  assert.match(rule, /height: calc\(154 \/ 372 \* 100%\)/);
+});
