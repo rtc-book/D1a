@@ -153,8 +153,13 @@ const Bench = (() => {
   }
   // Whether a program started since the panel last looked: a new run, not the first look.
   const started = (lastRuns, state) => typeof lastRuns === 'number' && !!state.running && state.runs !== lastRuns;
-  // A font size that fits a text `scroll` wide into `width`, from `size` down to `min`.
-  const fitSize = (size, min, width, scroll) => (!width || scroll <= width ? size : Math.max(min, (size * width) / scroll));
+  // A font size that fits a text `scroll` wide into `width`, from `size` down to
+  // `min`, with half a pixel to spare: text a fraction of a pixel too wide ends
+  // in an ellipsis.
+  function fitSize(size, min, width, scroll) {
+    const room = width - 0.5;
+    return !width || scroll <= room ? size : Math.max(min, (size * room) / scroll);
+  }
   // The status line: what the twin runs. In board mode it asks for no build,
   // since a build would run on the myRIO.
   function status(state, keys) {

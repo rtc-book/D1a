@@ -292,7 +292,7 @@ test('the board notice shows when labs run on the board and the twin runs nothin
 test("the chip's name shrinks to fit, but not below 8 px", () => {
   assert.equal(Bench.fitSize(11, 8, 62, 50), 11);
   assert.equal(Bench.fitSize(11, 8, 62, 124), 8);
-  assert.ok(Math.abs(Bench.fitSize(11, 8, 62, 70) - (11 * 62) / 70) < 1e-9);
+  assert.ok(Math.abs(Bench.fitSize(11, 8, 62, 70) - (11 * 61.5) / 70) < 1e-9);   // half a pixel to spare
   assert.equal(Bench.fitSize(11, 8, 0, 70), 11);   // not laid out yet
 });
 
@@ -325,4 +325,12 @@ test("below 900 px the chip is placed from the myRIO's name, so it never covers 
   const name = /\.myrio \.name \{ top: auto; bottom: (\d+)px; \}/.exec(narrow), chip = /\.cpu \{ top: calc\(100% - (\d+)px\); \}/.exec(narrow);
   assert.ok(name && chip, 'the name from the bottom of the box, the chip from its bottom too');
   assert.ok(Number(chip[1]) < Number(name[1]), 'the chip starts below the name and its mark');
+});
+
+test('a name that fits is never cut short by rounding', () => {
+  // Widths are laid out to fractions of a pixel: "no program" is 66.2 px at 11 px.
+  for (let scroll = 62.01; scroll < 90; scroll += 0.07) {
+    const size = Bench.fitSize(11, 8, 62, scroll);
+    if (size > 8) assert.ok((scroll * size) / 11 <= 61.6, `${scroll.toFixed(2)} px at 11 px is ${((scroll * size) / 11).toFixed(2)} px at ${size.toFixed(2)} px`);
+  }
 });

@@ -859,7 +859,10 @@ function showChip() {
   prog.textContent = c.program;
   $('cpu-st').textContent = c.status;
   prog.style.fontSize = '';
-  prog.style.fontSize = `${Bench.fitSize(11, 8, prog.clientWidth, prog.scrollWidth)}px`;
+  // The text's own width, to a fraction of a pixel (scrollWidth is whole pixels).
+  const range = document.createRange();
+  range.selectNodeContents(prog);
+  prog.style.fontSize = `${Bench.fitSize(11, 8, prog.clientWidth, range.getBoundingClientRect().width)}px`;
   // Cut short, the whole name is in its tooltip.
   prog.title = prog.scrollWidth > prog.clientWidth ? c.program : '';
 }
