@@ -43,6 +43,8 @@ The status of `myrio run` is the program's. Files that the program writes, such 
 
 A simulated T1a starts with the Amp Input switch at AO0. With it at DIO3, C/DIO3 high gives the motor 0.056 A, as measured on a board.
 
+The panel's oscilloscope can show the EM board's Amp jack, which carries the amplifier's input: C/AO0's voltage with the switch at AO0, about 0.94 V while C/DIO3 is high with it at DIO3, and 0 V at NC. The 0.94 V is from the measured current; the board's jack hasn't been measured.
+
 When a program named `lab0` to `lab8` starts (a name such as `lab4-final` counts as `lab4`) and it's a different lab from the last one, the twin sets the Amp Input switch for it: DIO3 for lab 4, AO0 for labs 7 and 8. Running the same lab again leaves the switch where it is. A script's `ampin` comes after this, so it can move the switch again. A run with `T1A_UNPACED=1` starts with no last lab.
 
 A file can have 1024 inputs. `type` is one input for each key.
@@ -55,6 +57,7 @@ A file can have 1024 inputs. `type` is one input for each key.
 | `test/twin/run.sh crowd files` | Some of the clock's cases, by name (`test/twin/clock/clock.c`) |
 | `test/run.sh 80-twin` | `myrio` with the twin: run, stop, debug, pause, the panel's server |
 | `node --test test/twin/bench.test.js` | The panel's bench data (`image/twin/panel/bench.js`): its parts, pins, lab setups, cables and how the panel follows the twin's last lab |
+| `node --test test/twin/breadboard.test.js` | The breadboard's debouncing circuit in `image/twin/panel/index.html` is the book's flip-flop, with Q* on A/DIO0 |
 | `test/twin/panel.sh` | Not a test: starts a twin with its panel on `127.0.0.1:4770` (or `PORT`), running a program that sleeps, for checking the panel in a browser. `IMG` names the image (default `d1a:test`). Stop it with `docker stop` and the name it prints. |
 
 `T1A_STATS=1` makes the program print the board time, the computer's time and the number of register accesses when it ends. `T1A_TRACE=FILE` writes each register access with its board time to a file.

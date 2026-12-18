@@ -126,9 +126,13 @@ const Cables = (() => {
     if (!front) { front = el('svg', { class: 'cables front' }); root.append(front); }
     const tip = root.querySelector('.cable-tip');
     if (tip) tip.hidden = true;
+    // The layers cover the bench. They count in its size, so they're emptied
+    // first: otherwise they'd keep a wider or taller bench's size.
+    for (const svg of [layer, front]) { svg.setAttribute('width', 0); svg.setAttribute('height', 0); }
+    const w = root.scrollWidth, h = root.scrollHeight;
     for (const svg of [layer, front]) {
-      svg.setAttribute('width', root.scrollWidth);
-      svg.setAttribute('height', root.scrollHeight);
+      svg.setAttribute('width', w);
+      svg.setAttribute('height', h);
       svg.replaceChildren();
     }
     const routes = el('g', { class: 'routes' }, front);
@@ -138,8 +142,11 @@ const Cables = (() => {
       .sort((p, q) => ends.get(p)[1].x - ends.get(q)[1].x);
     let arms = null;
     for (const c of cables) {
+      try { drawOne(c); } catch (e) { console.error(`twin panel: the cable ${c.id} isn't drawn`, e); }
+    }
+    function drawOne(c) {
       const [a, b] = ends.get(c);
-      if (!a || !b) continue;
+      if (!a || !b) return;
       const dim = Bench.dimmed(setupId, c), band = c.channel ? `var(--${c.channel === 1 ? 'one' : 'two'})` : null;
       const [fromPlug, toPlug, look, width] = KINDS[c.kind] || KINDS.bnc;
       const attrs = { class: `cable ${c.kind}${dim ? ' dim' : ''}`, 'data-cable': c.id };
@@ -147,7 +154,8 @@ const Cables = (() => {
       let from;
       if (onY.includes(c)) {
         arms ??= yAdapter(frontG, a);
-        const arm = arms[onY.length > 1 ? onY.indexOf(c) : 1];
+        // Two arms: a third cable, with both scope channels on the generator, shares the right one.
+        const arm = arms[onY.length > 1 ? Math.min(onY.indexOf(c), arms.length - 1) : 1];
         const g = el('g', { transform: `translate(${f(arm.x)} ${f(arm.y)}) rotate(${turn(arm.d)})`, class: 'plug' }, frontG);
         PLUGS.bnc.draw(g, band);
         from = { g, tail: along(arm, PLUGS.bnc.length) };

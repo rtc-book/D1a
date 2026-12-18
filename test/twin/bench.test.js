@@ -79,7 +79,10 @@ test('choosing lab 4 posts it, and shows it until the twin has it', () => {
   assert.equal(r.post, 'lab lab4');
   assert.equal(r.setup, 'lab4');
   assert.deepEqual(r.preset, setup('lab4').scope);
-  assert.equal(Bench.follow(r.local, 7).setup, 'lab4');
+  const stale = Bench.follow(r.local, 7);  // the twin hasn't had the choice yet
+  assert.equal(stale.setup, 'lab4');
+  assert.equal(stale.preset, null);
+  assert.equal(stale.local.scopeLab, 4);
   const now = Bench.follow(r.local, 4);
   assert.equal(now.setup, 'lab4');
   assert.equal(now.preset, null);

@@ -55,7 +55,9 @@ const Bench = (() => {
     if (twinLab !== local.seen) { local.seen = twinLab; local.override = null; }
     const lab = setupOf(twinLab);
     let preset = null;
-    if (lab && twinLab !== local.scopeLab) { preset = byId(lab).scope; local.scopeLab = twinLab; }
+    // A choice from the menu holds until the twin's lab changes: the states in
+    // between still carry the old lab, and mustn't set the scope up for it.
+    if (lab && twinLab !== local.scopeLab && !local.override) { preset = byId(lab).scope; local.scopeLab = twinLab; }
     return { local, setup: local.override ?? lab ?? 'all', preset };
   }
   function choose(kept, id) {
@@ -86,7 +88,7 @@ const Bench = (() => {
     ];
     if (debounced) list.push(
       cable('vdd', 'jumper', ['myrio', 'A/+5V'], ['breadboard', 'vdd'], 'A/+5V, pin 1, to Vdd on the breadboard', { color: 'red' }),
-      cable('dio0', 'jumper', ['myrio', 'A/DIO0'], ['breadboard', 'q'], "A/DIO0, pin 11, to the flip-flop's output", { color: 'yellow' }),
+      cable('dio0', 'jumper', ['myrio', 'A/DIO0'], ['breadboard', 'q'], "A/DIO0, pin 11, to the flip-flop's Q* output", { color: 'yellow' }),
       cable('dgnd', 'jumper', ['myrio', 'A/DGND'], ['breadboard', 'gnd'], 'A/DGND, pin 12, to ground on the breadboard', { color: 'black' }));
     else list.push(
       cable('dio0', 'jumper', ['myrio', 'A/DIO0'], ['breadboard', 'no'], "A/DIO0, pin 11, to the switch's NO contact", { color: 'yellow' }),

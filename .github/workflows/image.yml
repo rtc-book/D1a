@@ -35,7 +35,7 @@ jobs:
       - name: The T1a twin's model and clock
         run: test/twin/run.sh
       - name: The T1a twin panel's bench data
-        run: node --test test/twin/bench.test.js
+        run: node --test test/twin/bench.test.js test/twin/breadboard.test.js
       - name: Integration tests against the stand-in board
         run: test/run.sh
       - run: node test/ci-tags.js
