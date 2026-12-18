@@ -192,10 +192,13 @@ Found along the way, for Rico to decide:
 - Lab 5's text says to use connector A's +5 V (pin 1) as Vdd, but its figures show +3.3 V.
 - Lab 6's setup section and its parts table differ on the keypad and display.
 
+## Decided after review
+
+- **Lab 5's Vdd is +5 V**, from connector A's `+5V` pin (pin 1), since the SN7438 is a 5 V TTL chip. The book's figure for the debounced circuit shows +3.3 V; that's an erratum (Rico, 2026-12-17). So the red jumper goes to A's pin 1, and A/DIO0 is 5 V high with the debouncing circuit. With the switch alone, A/DIO0 is pulled up inside the myRIO, to 3.3 V. The twin gives 5 V in both cases now. The lab 5 preset's 2.5 V trigger works with both.
+
 ## Open questions
 
-1. **Lab 5's Vdd.** The text says to use connector A's +5 V (pin 1) as Vdd; the figures show +3.3 V (pin 33). The SN7438 is a 5 V part, which points to +5 V. This decides the red jumper's pin and the high level of A/DIO0 with the debouncing circuit. Without it, A/DIO0 is pulled up inside the myRIO, to 3.3 V, so the switch alone gives 3.3 V high (the twin gives 5 V now). The lab 5 preset's 2.5 V trigger works with either.
-2. **The amplifier's gain for DIO3.** The ESCON configuration (`T1a_v2.edc`) scales AI1, the set value, at what reads as 0.06 A/V, the twin's gain for AO0. With the switch, DIO3 reaches the amplifier through the same input, so DIO3 high (3.3 V) would give about 0.2 A. The book and the twin use 0.05 A. The supply's voltage also limits the motor's speed, and the twin assumes 12 V. A board measurement would settle both: the motor's current or steady speed at a few lab 4 duty cycles. Until then the twin keeps the book's values, and only the switch changes.
+1. **The amplifier's gain for DIO3.** The amplifier's configuration (`T1a_v2.edc`, which A.1 has you load with ESCON Studio) sets its set-value input, AI1, to 0.06 A/V with no offset (1 V gives 60 mA), and its current limit to 0.6 A. Amp Trim's input, AI2, is 0.006 A/V. AO0 and DIO3 both reach AI1 through the switch, so DIO3 high (3.3 V) gives about 0.2 A. Lab 4's text and the twin use 0.05 A. The difference shows at low duty cycles: by the twin's model, at 20 % the motor turns at about 30 rpm with 0.05 A and about 1300 rpm with 0.2 A. At 40 % and above, both come out near 1300 to 1500 rpm, because the supply's 12 V limits the speed. A run of lab 4 at 20 % on a board settles it. If the board agrees with 0.2 A, the twin uses 0.06 A/V for whichever input the switch selects, and lab 4's "0.05 amps" is an erratum. Until then the twin keeps the book's values, and only the switch changes.
 
 ## References
 
