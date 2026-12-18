@@ -24,9 +24,7 @@ async function post(line) {
 
 // ---- The oscilloscope's settings, kept in this browser ----
 
-const SIGNALS = [
-  ['-1', 'Off'], ['0', 'C/AI0, generator'], ['1', 'C/AO0, motor'], ['2', 'C/AO1, filter'], ['3', 'C/DIO3, motor PWM'], ['4', 'A/DIO0, switch'],
-];
+const SIGNALS = Bench.SIGNALS;
 const VOLTS = ['0.1', '0.2', '0.5', '1', '2', '5'].map((v) => [v, v]);
 const TIMES = [['0.0001', '100 µs'], ['0.0002', '200 µs'], ['0.0005', '500 µs'], ['0.001', '1 ms'], ['0.002', '2 ms'], ['0.005', '5 ms'],
   ['0.01', '10 ms'], ['0.02', '20 ms'], ['0.05', '50 ms'], ['0.1', '100 ms'], ['0.2', '200 ms'], ['0.5', '500 ms']];
@@ -66,7 +64,7 @@ choices('wave', [['off', 'Off'], ...[['sine', 'M2 8C6-2 11-2 15 8s9 10 13 0'], [
 // A control shows v: a group of choices, a checkbox or a field.
 function show(e, v) {
   if (e.type === 'checkbox') e.checked = !!v;
-  else if (e.matches('.choices')) { for (const i of e.querySelectorAll('input')) i.checked = i.value === String(v); } else if (e.value !== String(v)) e.value = v;
+  else if (e.matches('.choices, .ampin')) { for (const i of e.querySelectorAll('input')) i.checked = i.value === String(v); } else if (e.value !== String(v)) e.value = v;
 }
 const nameOf = (options, value) => options.find((o) => o[0] === value)[1];
 function showView() {
@@ -199,6 +197,8 @@ for (const id of ['print', 'stop', 'switch']) {
   b.addEventListener('blur', release);
 }
 $('debounce').addEventListener('change', (e) => post('debounce ' + (e.target.checked ? 'on' : 'off')));
+// The EM board's Amp Input switch: what reaches the amplifier.
+$('ampin').addEventListener('change', (e) => post('ampin ' + e.target.value));
 
 // ---- Function generator and motor ----
 
@@ -616,6 +616,15 @@ function drawMotor() {
   face(g, 0.5, () => disk(g, 0, 0, 0.22, '#b9c0c3'));
   tube(g, 0.5, 0.72, 0.09, STEEL);
   face(g, 0.72, () => disk(g, 0, 0, 0.09, '#dde2e4'));
+  // Where the leads and the encoder's cable leave the motor, for the cables.
+  const at = (x, y, z) => flat(x, y, z).map((v, k) => (k ? h / 2 - 0.2 * size : w / 2 + 0.83 * size) + v * size);
+  placeJack(motorJacks[0], at(-2.3, 0.62, -0.25));
+  placeJack(motorJacks[1], at(-2.85, 0.1, 0));
+}
+const motorJacks = ['motor.leads', 'motor.encoder'].map((j) => document.querySelector(`[data-jack="${j}"]`));
+function placeJack(e, [x, y]) {
+  const left = `${x.toFixed(1)}px`, top = `${y.toFixed(1)}px`;
+  if (e.style.left !== left || e.style.top !== top) { e.style.left = left; e.style.top = top; }
 }
 
 let stripAt = null;          // where the pointer is on the speed chart, 0 to 1
@@ -682,6 +691,9 @@ function words() {
   $('notice').hidden = !notes.length;
   for (const id of ['print', 'stop', 'switch']) $(id).classList.toggle('down', !!state[id]);
   follow($('debounce'), state.debounce);
+  $('breadboard').toggleAttribute('data-debounced', !!state.debounce);
+  follow($('ampin'), state.ampin);
+  $('em').dataset.ampin = state.ampin;
   $('edges').textContent = state.edges ? `A/DIO0: ${state.edges} edge${state.edges > 1 ? 's' : ''}` : '';
   KEYS.forEach((k, i) => keyButtons[i].classList.toggle('down', state.key === i));
   follow($('wave'), state.gen.wave);
