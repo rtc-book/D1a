@@ -13,7 +13,7 @@
 #include <pthread.h>
 #include <stdint.h>
 
-#define T1A_VERSION 1
+#define T1A_VERSION 2
 #define T1A_SHM "/dev/shm/t1a-twin"
 
 #define PS_NS 1000LL
@@ -30,8 +30,12 @@
 #define T1A_EVENTS 1024
 #define T1A_REGS 0x140                /* registers 0x18000 to 0x1827E, every 2 */
 
-/* Signals an oscilloscope probe can be on, in millivolts. */
-enum { SIG_AI0, SIG_AO0, SIG_AO1, SIG_PWM, SIG_SWITCH, SIG_N };
+/* Signals an oscilloscope probe can be on, in millivolts. SIG_AMP is the EM
+ * board's Amp jack: the amplifier's input, after the Amp Input switch. */
+enum { SIG_AI0, SIG_AO0, SIG_AO1, SIG_PWM, SIG_SWITCH, SIG_AMP, SIG_N };
+
+/* The EM board's Amp Input switch, left to right. */
+enum { AMPIN_DIO3, AMPIN_NC, AMPIN_AO0 };
 
 /* Inputs from the panel or a script, applied at a board time. */
 enum {
@@ -48,7 +52,8 @@ enum {
   EV_BUTTON,      /* a = 1 pressed: the myRIO's Button0 */
   EV_EDGE,        /* a = level at A/DIO0: one bounce of lab 5's switch */
   EV_KEYNEXT,     /* the keypad's next press or release */
-  EV_LCD          /* a = a character arriving at the display, x = 0: garbled */
+  EV_LCD,         /* a = a character arriving at the display, x = 0: garbled */
+  EV_AMPIN        /* a = AMPIN_DIO3, AMPIN_NC or AMPIN_AO0: the Amp Input switch */
 };
 enum { GEN_OFF, GEN_SINE, GEN_SQUARE, GEN_TRIANGLE };
 
@@ -102,6 +107,9 @@ typedef struct {
   uint8_t lcd_row, lcd_col, lcd_on, lcd_light, lcd_cursor, lcd_skip;
   uint32_t lcd_chars;
 
+  /* The EM board's Amp Input switch: what the amplifier's input is. */
+  uint8_t ampin;
+
   /* Switches. */
   uint8_t sw_print, sw_stop, sw_pressed, sw_debounced, sw_level, button;
   uint32_t sw_presses, sw_edges;
@@ -126,9 +134,11 @@ typedef struct {
 } T1a;
 
 /* The motor, amplifier and supply: the book's T1a values (Appendix A.1). */
-#define T1A_KA 0.06                   /* amplifier, A/V from C/AO0 */
-#define T1A_KPWM 0.01515              /* amplifier, A/V from C/DIO3 */
-#define T1A_VHIGH 3.3                 /* C/DIO3 high, V */
+#define T1A_KA 0.06                   /* amplifier, A/V at its input (T1a_v2.edc) */
+#define T1A_VHIGH 3.3                 /* C/DIO3 high at its pin, V */
+/* C/DIO3 high, as it reaches the amplifier and the Amp jack: measured on a
+ * board, 2026-12-17 (0.056 A to the motor). */
+#define T1A_DIO3_AMP 0.94             /* V */
 #define T1A_KM 0.0698                 /* motor constant, N m/A */
 #define T1A_R 23.8                    /* armature resistance, ohm */
 #define T1A_VCC 12.0                  /* supply, V */

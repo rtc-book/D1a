@@ -142,23 +142,24 @@ static void motor(void) {
 }
 
 static void pwm_pin(void) {
-  /* Lab 4: C/DIO3 high is 0.05 A. Toggling it half the time is half that on average. */
-  fresh(); cmd(0, "friction off");
+  /* Lab 4, with the Amp Input switch at DIO3: C/DIO3 high is 0.056 A. Toggling it
+   * half the time is half that on average. */
+  fresh(); cmd(0, "friction off"); cmd(0, "ampin dio3");
   wr(0x180F6, 8); wr(0x180FE, 8);
-  run(MS(1)); NEAR(s->current, 0.01515 * 3.3, 1e-9);
+  run(MS(1)); NEAR(s->current, T1A_KA * T1A_DIO3_AMP, 1e-9);
   CHECK(rd(0x180FA) & 8, "the pin reads low");
-  fresh(); cmd(0, "friction off");
+  fresh(); cmd(0, "friction off"); cmd(0, "ampin dio3");
   for (int k = 0; k < 100; k++) {
     wr(0x180F6, 8); wr(0x180FE, k & 1 ? 8 : 0);
     run((k + 1) * MS(5));
   }
-  double half = 0.5 * 0.01515 * 3.3 * T1A_KM;
+  double half = 0.5 * T1A_KA * T1A_DIO3_AMP * T1A_KM;
   NEAR(s->speed, half / T1A_B * (1 - exp(-T1A_B * 0.5 / T1A_J)), 2);
   /* The FPGA's PWM: 10 kHz, 30 % (Appendix C). */
-  fresh(); cmd(0, "friction off");
+  fresh(); cmd(0, "friction off"); cmd(0, "ampin dio3");
   wr(0x181F2, 4); wr(0x181FA, 3); wr(0x181FE, 999); wr(0x181EE, 300); wr(0x18262, 4);
   run(MS(1000));
-  double tq = 0.3 * 0.01515 * 3.3 * T1A_KM;
+  double tq = 0.3 * T1A_KA * T1A_DIO3_AMP * T1A_KM;
   NEAR(s->speed, tq / T1A_B * (1 - exp(-T1A_B / T1A_J)), 0.05);
   int high = 0;
   for (int k = 0; k < 1000; k++) { run(MS(1000) + (k + 1) * 1100 * PS_NS); high += rd(0x180FA) >> 3 & 1; }
@@ -288,8 +289,38 @@ static void bad_register(void) {
   CHECK(bit >= 0 && !strcmp(t1a_unsimulated(bit), "I2C"), "I2C isn't reported");
 }
 
+/* The EM board's Amp Input switch: the amplifier's input is C/DIO3, nothing, or C/AO0. */
+static void amp_input(void) {
+  fresh();
+  CHECK(s->ampin == AMPIN_AO0, "a fresh T1a's switch is at %d", s->ampin);
+  wr(0x18072, 205); wr(0x1807A, 1);                  /* AO0 about 1 V */
+  wr(0x180F6, 8); wr(0x180FE, 8);                    /* DIOC_70DIR, DIOC_70OUT: C/DIO3 out, high */
+  run(MS(1));
+  NEAR(s->current, 205 * T1A_LSB * T1A_KA, 1e-9);    /* AO0 only: not the sum */
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_AMP] == (int16_t)floor(205 * T1A_LSB * 1000 + 0.5), "Amp at AO0");
+  CHECK(cmd(1, "ampin dio3") == 0, "ampin dio3");
+  run(MS(2));
+  NEAR(s->current, T1A_KA * T1A_DIO3_AMP, 1e-9);     /* 0.0564 A */
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_AMP] == 940, "Amp at DIO3");
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_PWM] == 3300, "DIO3's pin is still 3.3 V");
+  CHECK(cmd(2, "ampin nc") == 0, "ampin nc");
+  run(MS(3));
+  NEAR(s->current, 0, 1e-12);
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_AMP] == 0, "Amp at NC");
+  CHECK(cmd(3, "ampin dio4") == -1 && cmd(3, "ampin") == -1, "a position that isn't one");
+}
+
+/* A/DIO0 high: the myRIO's 3.3 V pullup with the switch alone, Vdd (5 V) through the debouncing circuit. */
+static void switch_levels(void) {
+  fresh();
+  run(MS(1));
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_SWITCH] == 3300, "the switch alone: the myRIO's 3.3 V pullup");
+  cmd(1, "debounce on"); run(MS(2));
+  CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_SWITCH] == 5000, "debounced: Vdd, 5 V");
+}
+
 int main(void) {
-  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register();
+  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register(); amp_input(); switch_levels();
   printf("model: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

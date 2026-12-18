@@ -38,6 +38,9 @@ The status of `myrio run` is the program's. Files that the program writes, such 
 | `load M` | Friction torque of a hand on the shaft, in mN·m, 0 to 40. The motor's torque at the most current is 35 mN·m. |
 | `friction off` | No dry friction in the motor, or `on` |
 | `button on` | The myRIO's own button, or `off` |
+| `ampin dio3` | The EM board's Amp Input switch: `dio3`, `nc` or `ao0`. It chooses what the amplifier's input is: C/DIO3, nothing, or C/AO0. |
+
+A simulated T1a starts with the Amp Input switch at AO0. With it at DIO3, C/DIO3 high gives the motor 0.056 A, as measured on a board.
 
 A file can have 1024 inputs. `type` is one input for each key.
 

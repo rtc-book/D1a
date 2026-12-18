@@ -180,6 +180,12 @@ void t1a_ack(T1a *s, int64_t t, uint32_t irqs) {
 
 static double sign(double x) { return x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0; }
 
+/* The Amp jack and the amplifier's input, V, with C/DIO3 at level dio3 (0 to 1,
+ * or the PWM's average). */
+static double amp_volts(const T1a *s, double dio3) {
+  return s->ampin == AMPIN_AO0 ? s->ao[0] * T1A_LSB : s->ampin == AMPIN_DIO3 ? T1A_DIO3_AMP * dio3 : 0.0;
+}
+
 /* From s->at to t, with constant inputs. C/DIO3's PWM counts as its average. */
 static void motor_to(T1a *s, int64_t t) {
   if (t <= s->at) return;
@@ -187,7 +193,7 @@ static void motor_to(T1a *s, int64_t t) {
   if (pwm_on(s)) duty = (double)(pwm_high(s, t, NULL) - pwm_high(s, s->at, NULL)) / (double)(t - s->at);
   else duty = pin_c3(s, t);
   double w = s->speed;
-  double i = T1A_KA * (s->ao[0] * T1A_LSB) + T1A_KPWM * T1A_VHIGH * duty;
+  double i = T1A_KA * amp_volts(s, duty);
   double hi = (T1A_VCC - T1A_KM * w) / T1A_R, lo = (-T1A_VCC - T1A_KM * w) / T1A_R;
   if (i > hi) i = hi;
   if (i < lo) i = lo;
@@ -218,7 +224,8 @@ static void sample(T1a *s) {                     /* at grid point s->grid, with 
   f[SIG_AO0] = (int16_t)floor(s->ao[0] * T1A_LSB * 1000 + 0.5);
   f[SIG_AO1] = (int16_t)floor(s->ao[1] * T1A_LSB * 1000 + 0.5);
   f[SIG_PWM] = pin_c3(s, s->at) ? 3300 : 0;
-  f[SIG_SWITCH] = pins_a(s) & 1 ? 5000 : 0;
+  f[SIG_SWITCH] = pins_a(s) & 1 ? (s->sw_debounced ? 5000 : 3300) : 0;   /* Vdd, or the myRIO's pullup */
+  f[SIG_AMP] = (int16_t)floor(amp_volts(s, pin_c3(s, s->at)) * 1000 + 0.5);
   if (s->grid % T1A_SLOW_STEPS == 0) {
     int64_t k = s->grid / T1A_SLOW_STEPS & (T1A_SLOW - 1);
     s->slow[k].speed = (float)s->speed;
@@ -377,6 +384,7 @@ static int apply(T1a *s, const T1aEvent *e) {    /* returns 1 if an interrupt wa
     case EV_LOAD: s->load = e->x; break;
     case EV_LCD: lcd(s, e->a, e->x != 0); break;
     case EV_FRICTION: s->friction = !!e->a; break;
+    case EV_AMPIN: s->ampin = (uint8_t)e->a; break;   /* the motor is already at e->t */
     case EV_BUTTON:
       if (s->button == !!e->a) break;
       s->button = !!e->a;
@@ -549,6 +557,10 @@ int t1a_command(T1a *s, int64_t t, const char *line) {
       int v = on_off(w[1]);
       return v < 0 ? -1 : t1a_post(s, t, on[i].op, v, 0, 0, 0);
     }
+  if (!strcmp(w[0], "ampin")) {
+    int p = !strcmp(w[1], "dio3") ? AMPIN_DIO3 : !strcmp(w[1], "nc") ? AMPIN_NC : !strcmp(w[1], "ao0") ? AMPIN_AO0 : -1;
+    return p < 0 ? -1 : t1a_post(s, t, EV_AMPIN, p, 0, 0, 0);
+  }
   if (!strcmp(w[0], "load")) {                   /* mN m */
     char *end; double v = strtod(w[1], &end);
     if (*end || !(v >= 0 && v <= T1A_HAND * 1e3)) return -1;
@@ -583,6 +595,7 @@ void t1a_init(T1a *s) {
   s->lcd_cursor = 2;
   s->sw_level = 1;
   s->friction = 1;
+  s->ampin = AMPIN_AO0;
   s->gen = GEN_OFF; s->gen_amp = 5; s->gen_freq = 8;
   s->size = sizeof *s;
   s->version = T1A_VERSION;
