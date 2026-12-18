@@ -355,8 +355,27 @@ static void switch_mid_run(void) {
   CHECK(a > 0 && s->speed > a, "the motor doesn't speed up: %g %g", a, s->speed);
 }
 
+/* The myRIO's pins as the panel shows them. */
+static void pin_states(void) {
+  fresh();
+  cmd(0, "ampin dio3"); cmd(0, "gen sine 2 10");
+  run(MS(1));
+  wr(0x180F6, 8); wr(0x180FE, 8);                    /* C/DIO3 out, high */
+  wr(0x18072, 205); wr(0x1807A, 1);                  /* AO0 about 1 V */
+  T1aPins p;
+  t1a_pins(s, s->front, &p);
+  CHECK(p.c & 8, "C/DIO3 doesn't read high: %x", p.c);
+  CHECK(p.a & 1, "A/DIO0 isn't pulled up: %x", p.a);
+  NEAR(p.amp, T1A_DIO3_AMP, 1e-9);
+  NEAR(p.ao[0], 205 * T1A_LSB, 1e-9);
+  NEAR(p.ai[0], t1a_gen(s, s->front), 1e-9);
+  cmd(1, "debounce on"); cmd(1, "switch on"); run(MS(50));
+  t1a_pins(s, s->front, &p);
+  CHECK(!(p.a & 1), "A/DIO0 isn't low with the switch pressed: %x", p.a);
+}
+
 int main(void) {
-  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register(); amp_input(); switch_levels(); lab_start(); switch_mid_run();
+  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register(); amp_input(); switch_levels(); lab_start(); switch_mid_run(); pin_states();
   printf("model: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

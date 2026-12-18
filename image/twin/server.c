@@ -199,6 +199,11 @@ static void state(Text *t, const View *v) {
       s->gen_freq, s->gen_offset);
   add(t, ",\"motor\":{\"speed\":%.6g,\"turns\":%.4f,\"current\":%.5g,\"torque\":%.5g,\"load\":%.5g,\"friction\":%d}",
       s->speed, s->pos / T1A_CPR, s->current, s->torque, s->load, s->friction);
+  static const char *const ampins[] = {"dio3", "nc", "ao0"};
+  T1aPins p;
+  t1a_pins(s, s->front, &p);
+  add(t, ",\"ampin\":\"%s\",\"lab\":%d,\"pins\":{\"a\":%u,\"b\":%u,\"c\":%u,\"ao\":[%.4f,%.4f],\"ai\":[%.4f,%.4f],\"amp\":%.4f}",
+      ampins[s->ampin % 3], s->last_lab, p.a, p.b, p.c, p.ao[0], p.ao[1], p.ai[0], p.ai[1], p.amp);
   scope(t, v);
   if (v->chart > 0) chart(t, v->chart);
   t1a_unlock(s);
@@ -265,7 +270,8 @@ static const char *header(const char *in, const char *name, char *value, size_t 
 static void send_file(Client *c, const char *name, int head) {
   static const struct { const char *name, *type; } files[] = {
     {"index.html", "text/html; charset=utf-8"}, {"panel.js", "text/javascript; charset=utf-8"},
-    {"panel.css", "text/css; charset=utf-8"}, {"icon.svg", "image/svg+xml"}};
+    {"panel.css", "text/css; charset=utf-8"}, {"icon.svg", "image/svg+xml"},
+    {"bench.js", "text/javascript; charset=utf-8"}, {"cables.js", "text/javascript; charset=utf-8"}};
   for (unsigned i = 0; i < sizeof files / sizeof *files; i++) {
     if (strcmp(name, files[i].name)) continue;
     char path[600];

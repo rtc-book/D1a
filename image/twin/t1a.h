@@ -186,6 +186,11 @@ void t1a_lab_starts(T1a *s, int64_t t, const char *name);
 int t1a_command(T1a *s, int64_t t, const char *line);
 
 double t1a_gen(const T1a *s, int64_t t);      /* generator output, V */
+
+/* The myRIO's pins at board time t, for the panel: DIO0 to DIO7 of A, B and C
+ * as they read, C/AO0 and AO1 and C/AI0 and AI1 in V, and the Amp jack in V. */
+typedef struct { uint8_t a, b, c; double ao[2], ai[2], amp; } T1aPins;
+void t1a_pins(const T1a *s, int64_t t, T1aPins *p);
 double t1a_pos(const T1a *s, int64_t t);      /* encoder position, counts */
 const char *t1a_unsimulated(int bit);         /* the part's name, or NULL */
 

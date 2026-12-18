@@ -68,6 +68,13 @@ wait_for 'Motor at 2.00 V' && pass "keys from the panel reach the program" || fa
 wait_gone "$run_pid" 10 && pass "the program ends" || fail "the program ends"
 assert_contains "$(cat /tmp/twin.log)" "499 periods took 1004." "the timing is the same in real time"
 wait_for '"running":false' && pass "the panel says no program is running" || fail "the panel says no program is running"
+# The bench: the Amp Input switch, the last lab and the myRIO's pins.
+[ "$(input 'ampin dio3')" = 204 ] && wait_for '"ampin":"dio3"' && pass "the state has the switch" || fail "the state has the switch" "$(curl -s "$panel/state" | head -c 400)"
+[ "$(input 'lab lab7')" = 204 ] && wait_for '"lab":7' && wait_for '"ampin":"ao0"' && pass "the state has the last lab" || fail "the state has the last lab" "$(curl -s "$panel/state" | head -c 400)"
+curl -s "$panel/state" | grep -q '"pins":{"a":' && pass "the state has the pins" || fail "the state has the pins" "$(curl -s "$panel/state" | head -c 400)"
+[ "$(input 'ampin left')" = 400 ] && pass "a position that isn't one is refused" || fail "a position that isn't one is refused"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$panel/bench.js")" = 200 ] && pass "bench.js is served" || fail "bench.js is served"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$panel/cables.js")" = 200 ] && pass "cables.js is served" || fail "cables.js is served"
 
 # Ctrl-C at the prompt, and a run that replaces one that's still going.
 perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV' myrio run twin-demo >/tmp/twin-int.log 2>&1 &

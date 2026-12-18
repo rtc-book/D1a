@@ -218,6 +218,18 @@ double t1a_pos(const T1a *s, int64_t t) {
   return s->pos + s->speed * seconds(t - s->at) * (T1A_CPR / 6.283185307179586);
 }
 
+void t1a_pins(const T1a *s, int64_t t, T1aPins *p) {
+  double ai = t1a_gen(s, t);
+  p->a = pins_a(s);
+  p->b = pins_b(s);
+  p->c = pins_c(s, t);
+  p->ao[0] = s->ao[0] * T1A_LSB;
+  p->ao[1] = s->ao[1] * T1A_LSB;
+  p->ai[0] = ai < -10 ? -10 : ai > 10 ? 10 : ai;
+  p->ai[1] = 0;                                  /* the AI1 jack, open: 100 kOhm to ground */
+  p->amp = amp_volts(s, pin_c3(s, t));
+}
+
 static void sample(T1a *s) {                     /* at grid point s->grid, with the motor there */
   int16_t *f = s->fast[s->grid & (T1A_FAST - 1)];
   double ai = t1a_gen(s, s->at);
