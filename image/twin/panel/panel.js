@@ -85,6 +85,7 @@ function setView(changes) {
   keep('view', view);
   showView();
   mark = null;
+  cablesSoon();
 }
 for (const k of Object.keys(DEFAULTS))
   $(k).addEventListener('change', (e) => {
@@ -624,8 +625,16 @@ function drawMotor() {
 const motorJacks = ['motor.leads', 'motor.encoder'].map((j) => document.querySelector(`[data-jack="${j}"]`));
 function placeJack(e, [x, y]) {
   const left = `${x.toFixed(1)}px`, top = `${y.toFixed(1)}px`;
-  if (e.style.left !== left || e.style.top !== top) { e.style.left = left; e.style.top = top; }
+  if (e.style.left !== left || e.style.top !== top) { e.style.left = left; e.style.top = top; cablesSoon(); }
 }
+
+// ---- Cables ----
+
+// The cables follow the scope's channels and the debouncing circuit; the
+// setup dims the ones its lab doesn't use.
+let setupId = 'all', debounced = false;
+const drawCables = () => Cables.draw($('cables'), Bench.cables(view, debounced), setupId);
+const cablesSoon = Cables.watch($('bench'), drawCables);
 
 let stripAt = null;          // where the pointer is on the speed chart, 0 to 1
 function drawSpeeds() {
@@ -692,6 +701,7 @@ function words() {
   for (const id of ['print', 'stop', 'switch']) $(id).classList.toggle('down', !!state[id]);
   follow($('debounce'), state.debounce);
   $('breadboard').toggleAttribute('data-debounced', !!state.debounce);
+  if (debounced !== !!state.debounce) { debounced = !!state.debounce; cablesSoon(); }
   follow($('ampin'), state.ampin);
   $('em').dataset.ampin = state.ampin;
   $('edges').textContent = state.edges ? `A/DIO0: ${state.edges} edge${state.edges > 1 ? 's' : ''}` : '';

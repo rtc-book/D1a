@@ -23,6 +23,7 @@
   --mask: #1a6140;
   --purple: #432a57;
   --bezel: #16191a;
+  --cable-edge: #3a4044;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -34,6 +35,7 @@
     --field: #1e2522;
     --active: #7cc49b;
     --active-ink: #10241a;
+    --cable-edge: #8d979c;
   }
 }
 * { box-sizing: border-box; }
@@ -79,7 +81,7 @@ h2 button::before {
 h2 button:hover::before { border-top-color: var(--ink); }
 .folded h2 button:hover::before { border-top-color: transparent; border-left-color: var(--ink); }
 .case.folded { flex: none; padding-bottom: 9px; }
-.case.folded > :not(.head, .shaft), .case.folded .head > :not(h2), .case.folded .shaft > :not(h2) { display: none; }
+.case.folded > :not(.head, .shaft), .case.folded .head > :not(h2, .bnc, .inputs), .case.folded .shaft > :not(h2) { display: none; }
 .screen { border-radius: 4px; background: var(--screen); color: var(--screen-ink); overflow: clip; }
 .plot { position: relative; touch-action: pan-y; }
 .plot:focus-visible { outline-offset: -2px; }
@@ -232,6 +234,7 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 }
 @media (min-width: 900px) {
   .bench {
+    row-gap: 28px;
     grid-template-columns: 284px 80px 284px minmax(0, 1fr);
     grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" "gen   scope    scope  scope";
   }
@@ -252,6 +255,31 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 
 /* A cable's end: where the cable layer draws it. */
 .jack { position: absolute; width: 0; height: 0; }
+
+/* The cables: their bodies behind the parts, their plugs and the jumpers in front */
+.bench > :not(.cables, .cable-tip) { position: relative; z-index: 1; }
+.cables { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; pointer-events: none; }
+.cables.front { z-index: 2; }
+.breadboard, .em { background: var(--bench); }
+.cables path { fill: none; stroke-linecap: round; }
+.cables .edge { stroke: var(--cable-edge); }
+.cables .core { stroke: #1b1e20; }
+.cables .usb-wire { stroke: #8f989d; }
+.cables .encoder-wire { stroke: #5e666b; }
+.cables .probe-wire { stroke: #6f777c; }
+.cables .nickel { fill: #c7cbc9; stroke: #7f8582; stroke-width: 0.8; }
+.cables .boot { fill: #1b1e20; stroke: var(--cable-edge); stroke-width: 0.8; }
+.cables .probe { fill: #5d656a; stroke: #3c4246; stroke-width: 0.8; }
+.cables .plug { pointer-events: auto; cursor: help; outline: none; }
+.cables .dim { opacity: 0.3; }
+.cables .routes path { display: none; }
+.cables .routes path.hot { display: inline; stroke: var(--one); stroke-width: 2; stroke-dasharray: 5 4; }
+.cables .cable.hot .core { stroke-width: 6; }
+.cables .cable.hot .plug, .cables .plug:focus-visible { filter: drop-shadow(0 0 2px var(--one)) drop-shadow(0 0 2px var(--one)); }
+.cable-tip {
+  position: absolute; z-index: 3; padding: 4px 9px; pointer-events: none; white-space: nowrap; translate: -50% 0;
+  border: 1px solid var(--quiet); border-radius: 4px; background: var(--case); color: var(--ink); font-size: 13px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.2);
+}
 
 /* The computer, off the panel's top edge, and the power supply */
 .computer { align-self: start; justify-self: center; margin: 0; white-space: nowrap; color: var(--quiet); font-size: 12px; position: relative; }
@@ -328,7 +356,7 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .breadboard .debounced, .breadboard[data-debounced] .simple { display: none; }
 .breadboard[data-debounced] .debounced { display: inline; }
 .lever {
-  position: absolute; left: calc(227 / 284 * 100%); top: 109px; width: 60px; height: 32px; translate: -50% -50%; padding: 0;
+  position: absolute; left: calc(155 / 284 * 100%); top: 109px; width: 60px; height: 32px; translate: -50% -50%; padding: 0;
   border: 0; border-radius: 4px; background: transparent; touch-action: none;
 }
 .breadboard[data-debounced] .lever { left: calc(49 / 284 * 100%); }
