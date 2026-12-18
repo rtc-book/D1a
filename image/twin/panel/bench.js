@@ -73,7 +73,7 @@ const Bench = (() => {
     0: { at: ['generator', 'y'], kind: 'bnc', name: 'Function generator' },
     1: { at: ['em', 'AO0'], kind: 'bnc', name: 'C/AO0' },
     2: { at: ['em', 'AO1'], kind: 'bnc', name: 'C/AO1' },
-    3: { at: ['em', 'J7/DIO3'], kind: 'probe', name: 'C/DIO3 on header J7' },
+    3: { at: ['em', 'DIO3'], kind: 'probe', name: 'C/DIO3 at the Amp Input switch' },
     4: { at: ['breadboard', 'dio0'], kind: 'clip', name: 'A/DIO0 on the breadboard' },
     5: { at: ['em', 'Amp'], kind: 'bnc', name: 'The Amp jack' },
   };

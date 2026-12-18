@@ -99,7 +99,7 @@ test("lab 6's cables", () => {
 });
 
 test('each scope signal is measured where the spec says', () => {
-  const at = { 0: 'generator.y bnc', 1: 'em.AO0 bnc', 2: 'em.AO1 bnc', 3: 'em.J7/DIO3 probe', 4: 'breadboard.dio0 clip', 5: 'em.Amp bnc' };
+  const at = { 0: 'generator.y bnc', 1: 'em.AO0 bnc', 2: 'em.AO1 bnc', 3: 'em.DIO3 probe', 4: 'breadboard.dio0 clip', 5: 'em.Amp bnc' };
   for (const [sig, want] of Object.entries(at)) {
     const c = Bench.cables({ a: sig, b: '-1' }, false).find((x) => x.channel === 1);
     assert.equal(`${c.from.join('.')} ${c.kind}`, want, sig);
@@ -176,8 +176,8 @@ test('the USB cable goes to the development computer', () => {
 test("the EM board shows none of the parts the labs don't use", () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/index.html'), 'utf8');
   const em = html.slice(html.indexOf('id="em"'), html.indexOf('</section>', html.indexOf('id="em"')));
-  for (const gone of ['4 A fuse', '4A Fuse', 'Aux', 'E-stop', 'Capacitor']) assert.ok(!em.includes(gone), `${gone} is still drawn`);
-  for (const kept of ['Enable jumper', 'Vin', 'ESCON', 'Amp Trim', 'Amp Input']) assert.ok(em.includes(kept), `${kept} is missing`);
+  for (const gone of ['4 A fuse', '4A Fuse', 'Aux', 'E-stop', 'Capacitor', 'Header J7', '>DIO7<', '>GNDA<', 'Amp Trim', 'Enable', 'ENC1']) assert.ok(!em.includes(gone), `${gone} is still drawn`);
+  for (const kept of ['Vin', 'ESCON', 'Amp Input', 'ENC0', '>Print<', '>Stop<', 'Motor terminals']) assert.ok(em.includes(kept), `${kept} is missing`);
 });
 
 test('the chip names the source, else the name, and the state', () => {
@@ -332,5 +332,21 @@ test('a name that fits is never cut short by rounding', () => {
   for (let scroll = 62.01; scroll < 90; scroll += 0.07) {
     const size = Bench.fitSize(11, 8, 62, scroll);
     if (size > 8) assert.ok((scroll * size) / 11 <= 61.6, `${scroll.toFixed(2)} px at 11 px is ${((scroll * size) / 11).toFixed(2)} px at ${size.toFixed(2)} px`);
+  }
+});
+
+test("C/DIO3's probe hooks the Amp Input switch", () => {
+  const html = page();
+  // C/DIO3's probe hooks the Amp Input switch's DIO3 pin, where its trace ends.
+  assert.match(html, /<path class="trace dio3" d="M7 122H179\.3V136"\/>/);
+  assert.match(html, /<circle data-jack="em\.DIO3" data-out="up" cx="179\.3" cy="136"/);
+});
+
+test('cables show up to the EM board', () => {
+  // The board's box is wider and taller than the white board (the motor hangs
+  // off it): filled, it would hide a cable well before the board.
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  for (const [, sel, body] of css.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+    if (/background/.test(body)) for (const s of sel.split(',')) assert.ok(!/^\s*\.em\s*$/.test(s), `.em has a background: ${body.trim()}`);
   }
 });

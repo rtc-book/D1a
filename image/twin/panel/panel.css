@@ -290,7 +290,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .bench > :not(.cables, .cable-tip, .carry) { position: relative; z-index: 1; }
 .cables { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; pointer-events: none; }
 .cables.front { z-index: 2; }
-.breadboard, .em { background: var(--bench); }
+.breadboard { background: var(--bench); }
 .cables path { fill: none; stroke-linecap: round; }
 .cables .edge { stroke: var(--cable-edge); }
 /* Jumpers cross the white breadboard and the bench: a dark edge inside a light halo shows on both, in both modes. */
