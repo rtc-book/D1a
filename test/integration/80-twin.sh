@@ -38,6 +38,15 @@ assert_contains "$out" "myrio: crash crashed: Segmentation fault (signal 11)" "a
 [ $status -eq 139 ] && pass "and exits with 139" || fail "and exits with 139" "exit $status"
 out=$(timeout 30 myrio run fails 2>&1); status=$?
 [ $status -ne 0 ] && [ $status -lt 128 ] && pass "a failing program's status is the run's" || fail "a failing program's status is the run's" "exit $status: $out"
+# A lab program sets the Amp Input switch for its lab when it starts.
+counts() { sed -n 's/^the motor turned \(-\{0,1\}[0-9]*\) counts$/\1/p' <<<"$1"; }
+out=$(env -u T1A_SCRIPT timeout 60 myrio run lab4 2>&1)
+[ "$(counts "$out")" -gt 10000 ] 2>/dev/null && pass "lab 4 starts with the switch at DIO3" || fail "lab 4 starts with the switch at DIO3" "$out"
+out=$(env -u T1A_SCRIPT timeout 60 myrio run dio3-high 2>&1)
+[ "$(counts "$out")" = 0 ] && pass "another program finds the switch at AO0" || fail "another program finds the switch at AO0" "$out"
+printf '0 ampin ao0\n' > /tmp/ampin
+out=$(T1A_SCRIPT=/tmp/ampin timeout 60 myrio run lab4 2>&1)
+[ "$(counts "$out")" = 0 ] && pass "a script's ampin comes after the lab's setting" || fail "a script's ampin comes after the lab's setting" "$out"
 unset T1A_UNPACED
 ls /dev/shm/t1a-twin-* >/dev/null 2>&1 && fail "a fast run's T1a is gone afterward" "$(ls /dev/shm)" || pass "a fast run's T1a is gone afterward"
 # In real time with a script; the rest of it doesn't reach the next program.

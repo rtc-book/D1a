@@ -1385,6 +1385,7 @@ static void start(void) {
   hw->unsimulated = 0;
   hw->paused = 0;
   snprintf(hw->name, sizeof hw->name, "%s", name ? name : "a program");
+  t1a_lab_starts(hw, hw->front, name);          /* before the script's inputs, which may move the switch again */
   if (script) load_script(script);
   t1a_unlock(hw);
   uart_free = begin;

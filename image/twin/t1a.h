@@ -53,7 +53,8 @@ enum {
   EV_EDGE,        /* a = level at A/DIO0: one bounce of lab 5's switch */
   EV_KEYNEXT,     /* the keypad's next press or release */
   EV_LCD,         /* a = a character arriving at the display, x = 0: garbled */
-  EV_AMPIN        /* a = AMPIN_DIO3, AMPIN_NC or AMPIN_AO0: the Amp Input switch */
+  EV_AMPIN,       /* a = AMPIN_DIO3, AMPIN_NC or AMPIN_AO0: the Amp Input switch */
+  EV_LAB          /* a = 0 to 8: set up for that lab (the panel's Lab setup menu) */
 };
 enum { GEN_OFF, GEN_SINE, GEN_SQUARE, GEN_TRIANGLE };
 
@@ -109,6 +110,7 @@ typedef struct {
 
   /* The EM board's Amp Input switch: what the amplifier's input is. */
   uint8_t ampin;
+  int8_t last_lab;                    /* the last lab set up for, 0 to 8, or -1 */
 
   /* Switches. */
   uint8_t sw_print, sw_stop, sw_pressed, sw_debounced, sw_level, button;
@@ -171,6 +173,14 @@ int t1a_post(T1a *s, int64_t t, int op, int a, double x, double y, double z);
 /* Forget the inputs still to come. Done when a program starts and when it ends,
  * so a script's inputs don't outlive its program. */
 void t1a_forget_inputs(T1a *s);
+
+/* The lab a program's name says, 0 to 8: "lab4", "Lab4", "lab4-final". -1: none. */
+int t1a_lab_of(const char *name);
+
+/* A program called name starts at board time t. If it's a lab other than the
+ * last one, set up for it: lab 4 moves the Amp Input switch to DIO3, labs 7
+ * and 8 to AO0. Running the same lab again leaves the switch as it is. */
+void t1a_lab_starts(T1a *s, int64_t t, const char *name);
 
 /* "key 5", "gen sine 5 8", ... as an input for board time t. -1: not one. */
 int t1a_command(T1a *s, int64_t t, const char *line);

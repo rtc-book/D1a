@@ -39,8 +39,11 @@ The status of `myrio run` is the program's. Files that the program writes, such 
 | `friction off` | No dry friction in the motor, or `on` |
 | `button on` | The myRIO's own button, or `off` |
 | `ampin dio3` | The EM board's Amp Input switch: `dio3`, `nc` or `ao0`. It chooses what the amplifier's input is: C/DIO3, nothing, or C/AO0. |
+| `lab lab4` | Set up for a lab, `lab0` to `lab8`, as the panel's Lab setup menu does: lab 4 moves the Amp Input switch to DIO3, labs 7 and 8 to AO0 |
 
 A simulated T1a starts with the Amp Input switch at AO0. With it at DIO3, C/DIO3 high gives the motor 0.056 A, as measured on a board.
+
+When a program named `lab0` to `lab8` starts (a name such as `lab4-final` counts as `lab4`) and it's a different lab from the last one, the twin sets the Amp Input switch for it: DIO3 for lab 4, AO0 for labs 7 and 8. Running the same lab again leaves the switch where it is. A script's `ampin` comes after this, so it can move the switch again. A run with `T1A_UNPACED=1` starts with no last lab.
 
 A file can have 1024 inputs. `type` is one input for each key.
 

@@ -319,8 +319,44 @@ static void switch_levels(void) {
   CHECK(s->fast[(s->grid - 1) & (T1A_FAST - 1)][SIG_SWITCH] == 5000, "debounced: Vdd, 5 V");
 }
 
+/* A lab program sets the switch for its lab when it starts, unless it's the last lab run again. */
+static void lab_start(void) {
+  CHECK(t1a_lab_of("lab4") == 4 && t1a_lab_of("Lab4") == 4 && t1a_lab_of("lab4-final") == 4 && t1a_lab_of("lab0") == 0, "lab names");
+  CHECK(t1a_lab_of("lab45") == -1 && t1a_lab_of("lab9") == -1 && t1a_lab_of("labs") == -1 && t1a_lab_of("twin-demo") == -1 && t1a_lab_of(NULL) == -1, "not lab names");
+  fresh();
+  CHECK(s->last_lab == -1, "a fresh T1a has no last lab");
+  t1a_lab_starts(s, s->front, "lab4");
+  CHECK(s->last_lab == 4 && s->ampin == AMPIN_DIO3, "lab 4 starts: %d %d", s->last_lab, s->ampin);
+  cmd(0, "ampin nc"); run(MS(1));
+  t1a_lab_starts(s, s->front, "lab4");
+  CHECK(s->ampin == AMPIN_NC, "the same lab again keeps the student's position");
+  t1a_lab_starts(s, s->front, "lab5");
+  CHECK(s->last_lab == 5 && s->ampin == AMPIN_NC, "lab 5 leaves the switch");
+  t1a_lab_starts(s, s->front, "lab7");
+  CHECK(s->ampin == AMPIN_AO0, "lab 7 sets AO0");
+  t1a_lab_starts(s, s->front, "sandbox");
+  CHECK(s->last_lab == 7 && s->ampin == AMPIN_AO0, "another program changes nothing");
+  CHECK(cmd(1, "lab lab4") == 0, "lab lab4"); run(MS(2));
+  CHECK(s->last_lab == 4 && s->ampin == AMPIN_DIO3, "the menu's lab 4");
+  cmd(2, "ampin ao0"); cmd(3, "lab lab4"); run(MS(4));
+  CHECK(s->ampin == AMPIN_DIO3, "choosing lab 4 again moves the switch back");
+  CHECK(cmd(4, "lab lab9") == -1 && cmd(4, "lab 4") == -1, "not a lab");
+}
+
+/* Moving the switch while a program runs changes the motor's current at once. */
+static void switch_mid_run(void) {
+  fresh(); cmd(0, "friction off");
+  wr(0x180F6, 8); wr(0x180FE, 8);                    /* C/DIO3 high, the switch at AO0 */
+  run(MS(100));
+  CHECK(s->speed == 0, "DIO3 moved the motor with the switch at AO0: %g", s->speed);
+  cmd(100, "ampin dio3");
+  run(MS(150)); double a = s->speed;
+  run(MS(200));
+  CHECK(a > 0 && s->speed > a, "the motor doesn't speed up: %g %g", a, s->speed);
+}
+
 int main(void) {
-  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register(); amp_input(); switch_levels();
+  keypad(); timer(); converters(); motor(); pwm_pin(); encoder(); digital_irq(); lcd(); grid(); forgetting(); bad_register(); amp_input(); switch_levels(); lab_start(); switch_mid_run();
   printf("model: %d checks, %d failed\n", checks, failed);
   return failed != 0;
 }

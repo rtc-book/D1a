@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -331,6 +332,26 @@ static void bounce(T1a *s, int64_t t, int level) {
   }
 }
 
+/* ---- each lab's setup ---- */
+
+int t1a_lab_of(const char *name) {
+  if (!name || strncasecmp(name, "lab", 3) || name[3] < '0' || name[3] > '8') return -1;
+  return name[4] >= '0' && name[4] <= '9' ? -1 : name[3] - '0';
+}
+
+/* The Amp Input switch as each lab needs it; the others leave it. */
+static void lab_setup(T1a *s, int64_t t, int lab) {
+  motor_to(s, t);
+  s->last_lab = (int8_t)lab;
+  if (lab == 4) s->ampin = AMPIN_DIO3;
+  if (lab == 7 || lab == 8) s->ampin = AMPIN_AO0;
+}
+
+void t1a_lab_starts(T1a *s, int64_t t, const char *name) {
+  int lab = t1a_lab_of(name);
+  if (lab >= 0 && lab != s->last_lab) lab_setup(s, t, lab);
+}
+
 static int apply(T1a *s, const T1aEvent *e) {    /* returns 1 if an interrupt was asserted */
   switch (e->op) {
     case EV_KEY:
@@ -385,6 +406,7 @@ static int apply(T1a *s, const T1aEvent *e) {    /* returns 1 if an interrupt wa
     case EV_LCD: lcd(s, e->a, e->x != 0); break;
     case EV_FRICTION: s->friction = !!e->a; break;
     case EV_AMPIN: s->ampin = (uint8_t)e->a; break;   /* the motor is already at e->t */
+    case EV_LAB: lab_setup(s, e->t, e->a); break;
     case EV_BUTTON:
       if (s->button == !!e->a) break;
       s->button = !!e->a;
@@ -557,6 +579,10 @@ int t1a_command(T1a *s, int64_t t, const char *line) {
       int v = on_off(w[1]);
       return v < 0 ? -1 : t1a_post(s, t, on[i].op, v, 0, 0, 0);
     }
+  if (!strcmp(w[0], "lab")) {
+    int lab = t1a_lab_of(w[1]);
+    return lab < 0 || strlen(w[1]) != 4 ? -1 : t1a_post(s, t, EV_LAB, lab, 0, 0, 0);
+  }
   if (!strcmp(w[0], "ampin")) {
     int p = !strcmp(w[1], "dio3") ? AMPIN_DIO3 : !strcmp(w[1], "nc") ? AMPIN_NC : !strcmp(w[1], "ao0") ? AMPIN_AO0 : -1;
     return p < 0 ? -1 : t1a_post(s, t, EV_AMPIN, p, 0, 0, 0);
@@ -596,6 +622,7 @@ void t1a_init(T1a *s) {
   s->sw_level = 1;
   s->friction = 1;
   s->ampin = AMPIN_AO0;
+  s->last_lab = -1;
   s->gen = GEN_OFF; s->gen_amp = 5; s->gen_freq = 8;
   s->size = sizeof *s;
   s->version = T1A_VERSION;
