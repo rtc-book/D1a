@@ -288,3 +288,41 @@ test('the board notice shows when labs run on the board and the twin runs nothin
   assert.equal(Bench.boardNotice({ target: 'twin', running: false }), false);
   assert.equal(Bench.boardNotice({ running: false }), false);                   // a server without --workspace
 });
+
+test("the chip's name shrinks to fit, but not below 8 px", () => {
+  assert.equal(Bench.fitSize(11, 8, 62, 50), 11);
+  assert.equal(Bench.fitSize(11, 8, 62, 124), 8);
+  assert.ok(Math.abs(Bench.fitSize(11, 8, 62, 70) - (11 * 62) / 70) < 1e-9);
+  assert.equal(Bench.fitSize(11, 8, 0, 70), 11);   // not laid out yet
+});
+
+test("the end view's speed isn't announced on every frame", () => {
+  const tag = /<(\w+) id="wheel-speed"([^>]*)>/.exec(page());
+  assert.ok(tag, 'no speed by the end view');
+  assert.notEqual(tag[1], 'output', 'an output is a live region');
+  assert.match(tag[2], /aria-hidden="true"/, 'the drawer says the speed');
+});
+
+test('the start token is out of the bench grid', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  // .bench's children are lifted above the cables (specificity 0,2,0); the token must not be one of them.
+  const lifted = /\.bench > :not\(([^)]*)\) \{[^}]*position: relative/.exec(css);
+  assert.ok(lifted, 'the rule that lifts the bench parts');
+  assert.match(lifted[1], /\.carry/, 'the token would become a grid item, stretched to its column');
+});
+
+test('in board mode, the status line asks for no build', () => {
+  const idle = { running: false };
+  assert.match(Bench.status({ ...idle, target: 'twin' }, 'Ctrl-Shift-B'), /^No program is running on the twin\. To run a lab, open its main\.c and press Ctrl-Shift-B\.$/);
+  assert.equal(Bench.status({ ...idle, target: 'board' }, 'Ctrl-Shift-B'), 'No program is running on the twin.');
+  assert.equal(Bench.status({ running: true, name: 'lab4', target: 'board' }, 'Ctrl-Shift-B'), 'lab4 is running on the twin.');
+  assert.equal(Bench.status({ running: true, paused: true, name: 'lab4' }, 'Ctrl-Shift-B'), "lab4 is stopped in the debugger, and so are the twin's motor and clock.");
+});
+
+test("below 900 px the chip is placed from the myRIO's name, so it never covers the TWIN mark", () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  const narrow = /@media \(max-width: 899px\) \{([^\n]*)\}\n/.exec(css)[1];
+  const name = /\.myrio \.name \{ top: auto; bottom: (\d+)px; \}/.exec(narrow), chip = /\.cpu \{ top: calc\(100% - (\d+)px\); \}/.exec(narrow);
+  assert.ok(name && chip, 'the name from the bottom of the box, the chip from its bottom too');
+  assert.ok(Number(chip[1]) < Number(name[1]), 'the chip starts below the name and its mark');
+});

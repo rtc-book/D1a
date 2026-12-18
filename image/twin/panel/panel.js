@@ -773,9 +773,8 @@ function pace() {
   return now - w0 > 0.7 ? (state.t - t0) / (now - w0) : null;
 }
 function words() {
-  const { name, running, paused, motor: m } = state;
-  $('status').textContent = !running ? `No program is running on the twin. To run a lab, open its main.c and press ${mac ? 'Cmd-Shift-B' : 'Ctrl-Shift-B'}.`
-    : paused ? `${name} is stopped in the debugger, and so are the twin's motor and clock.` : `${name} is running on the twin.`;
+  const { running, paused, motor: m } = state;
+  $('status').textContent = Bench.status(state, mac ? 'Cmd-Shift-B' : 'Ctrl-Shift-B');
   // Where labs run: when it's the board, the twin isn't running them.
   const board = Bench.boardNotice(state);
   $('mode').hidden = !board;
@@ -860,8 +859,12 @@ function showChip() {
   prog.textContent = c.program;
   $('cpu-st').textContent = c.status;
   prog.style.fontSize = '';
-  if (prog.scrollWidth > prog.clientWidth) prog.style.fontSize = `${(11 * prog.clientWidth) / prog.scrollWidth}px`;
+  prog.style.fontSize = `${Bench.fitSize(11, 8, prog.clientWidth, prog.scrollWidth)}px`;
+  // Cut short, the whole name is in its tooltip.
+  prog.title = prog.scrollWidth > prog.clientWidth ? c.program : '';
 }
+// The chip is narrower below 900 px: fit the name again.
+addEventListener('resize', () => { chipShown = ''; });
 $('cpu').addEventListener('click', () => $('pins-key').click());
 
 // A program that starts goes from the development computer along the USB cable

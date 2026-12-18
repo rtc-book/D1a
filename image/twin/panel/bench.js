@@ -153,6 +153,16 @@ const Bench = (() => {
   }
   // Whether a program started since the panel last looked: a new run, not the first look.
   const started = (lastRuns, state) => typeof lastRuns === 'number' && !!state.running && state.runs !== lastRuns;
+  // A font size that fits a text `scroll` wide into `width`, from `size` down to `min`.
+  const fitSize = (size, min, width, scroll) => (!width || scroll <= width ? size : Math.max(min, (size * width) / scroll));
+  // The status line: what the twin runs. In board mode it asks for no build,
+  // since a build would run on the myRIO.
+  function status(state, keys) {
+    const { name, running, paused } = state;
+    if (!running) return boardNotice(state) ? 'No program is running on the twin.'
+      : `No program is running on the twin. To run a lab, open its main.c and press ${keys}.`;
+    return paused ? `${name} is stopped in the debugger, and so are the twin's motor and clock.` : `${name} is running on the twin.`;
+  }
   // When labs run on the board and the twin runs nothing, the panel says so:
   // the twin isn't what's running the student's program.
   const boardNotice = (state) => state.target === 'board' && !state.running;
@@ -169,6 +179,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, drawerOpen, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, fitSize, status, drawerOpen, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;
