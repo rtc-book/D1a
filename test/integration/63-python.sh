@@ -22,6 +22,7 @@ PY
 }
 mkwheel rtc-probe 1.0
 mkwheel rtc-probe 2.0
+mkwheel rtc-probe 1.0.0
 mkwheel rtc-probe-extra 1.0
 export PIP_NO_INDEX=1 PIP_FIND_LINKS=/tmp/wheels
 py=/opt/d1a/python/bin/python
@@ -56,6 +57,12 @@ out=$(rtcbook update --start 2>&1); status=$?
 assert_contains "$out" "rtcbook: installing the course's Python packages: rtc-probe 1.0" "a package the course names is installed"
 [ "$(probe)" = 1.0 ] && [ $status -eq 0 ] && pass "at the version named" || fail "at the version named" "exit $status: $(probe)"
 
+# 3a. 1.0.0 is 1.0.
+/opt/d1a/python/bin/pip install -q --disable-pip-version-check --force-reinstall --no-deps /tmp/wheels/rtc_probe-1.0.0-py3-none-any.whl >/dev/null 2>&1
+[ "$(probe)" = 1.0.0 ] || fail "1.0.0 is installed for the PEP 440 case" "$(probe)"
+out=$(rtcbook update --start 2>&1)
+assert_not_contains "$out" "installing" "1.0.0 is installed when the file says 1.0 (PEP 440)"
+
 # 3. Again.
 out=$(rtcbook update --start 2>&1)
 assert_not_contains "$out" "installing" "at that version already, nothing is installed"
@@ -76,11 +83,19 @@ $py -c "import rtc_probe_extra" 2>/dev/null && pass "a package the student insta
 set_req 'rtc-probe==3.0\n'
 out=$(rtcbook update --start 2>&1); status=$?
 assert_contains "$out" "rtcbook: couldn't install the course's Python packages. Python works with the ones the container has. Run rtcbook update to try again." "with --start, a package that can't be installed is said"
+assert_contains "$out" "rtcbook: installing the course's Python packages: rtc-probe 3.0" "the installing line comes first"
 [ $status -eq 0 ] && pass "and the exit status is 0" || fail "and the exit status is 0" "exit $status"
 out=$(rtcbook update 2>&1 >/dev/null); status=$?
 assert_contains "$out" "rtcbook: couldn't install the course's Python packages." "without --start, it says so on stderr"
 assert_not_contains "$out" "Run rtcbook update to try again" "without --start, with pip's error instead of the advice"
+assert_contains "$out" "rtc-probe==3.0" "and pip's error line is shown"
 [ $status -eq 1 ] && pass "and the exit status is 1" || fail "and the exit status is 1" "exit $status"
+
+# Two packages at once, with a BOM on the first line.
+set_req '\xef\xbb\xbfrtc-probe==2.0\nrtc-probe-extra==1.0\n'
+/opt/d1a/python/bin/pip uninstall -y -q rtc-probe-extra >/dev/null 2>&1
+out=$(rtcbook update --start 2>&1)
+assert_contains "$out" "installing the course's Python packages: rtc-probe 2.0, rtc-probe-extra 1.0" "two packages are joined with a comma, after a BOM"
 
 # 8. A line without ==.
 set_req 'rtc-probe>=1\nrtc-probe==2.0\n'
