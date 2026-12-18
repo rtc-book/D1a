@@ -155,6 +155,9 @@ const Cables = (() => {
       const to = plug(frontG, b, toPlug, band);
       const into = c.kind === 'jumper' ? frontG : backG;
       const wire = (d, extra) => {
+        // A jumper crosses the white breadboard and the bench: a light halo
+        // outside its dark edge keeps it distinct on both.
+        if (c.kind === 'jumper') el('path', { d, class: 'halo', 'stroke-width': width + 4 }, into);
         el('path', { d, class: 'edge', 'stroke-width': width + 2 }, into);
         el('path', { d, class: `core ${look}`, 'stroke-width': width, ...extra }, into);
       };

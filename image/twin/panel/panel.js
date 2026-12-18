@@ -343,7 +343,9 @@ function handOf(part) {
   const m = FULL_HAND * (part / 100) ** 2;
   return part === 0 ? 0 : m < 4 ? Math.max(0.1, Math.round(m * 10) / 10) : m < 10 ? Math.round(m * 2) / 2 : Math.round(m);
 }
-$('load').addEventListener('input', (e) => { const m = handOf(+e.target.value); $('loadv').textContent = `${m} mN·m`; post('load ' + m); });
+// The slider's label names the readout, so the slider is named and valued itself.
+const showHand = (text) => { $('loadv').textContent = text; $('load').setAttribute('aria-valuetext', text); };
+$('load').addEventListener('input', (e) => { const m = handOf(+e.target.value); showHand(`${m} mN·m`); post('load ' + m); });
 $('friction').addEventListener('change', (e) => post('friction ' + (e.target.checked ? 'on' : 'off')));
 // Show a setting made elsewhere, such as in another panel, but not while it's being changed here,
 // nor from a state that a change made here may not have reached.
@@ -758,8 +760,30 @@ function placeJack(e, [x, y]) {
 // The cables follow the scope's channels and the debouncing circuit; the
 // setup dims the ones its lab doesn't use.
 let setupId = 'all', debounced = false;
-const drawCables = () => Cables.draw($('cables'), Bench.cables(view, debounced), setupId);
+const drawCables = () => { Cables.draw($('cables'), Bench.cables(view, debounced), setupId); describeParts(); };
 const cablesSoon = Cables.watch($('bench'), drawCables);
+
+// Each part is named as Bench.PARTS says, and described with what it is, its
+// connections and whether the selected lab uses it, which the eye gets from the
+// cables and the dimming.
+const about = document.createElement('div');
+about.hidden = true;
+document.body.append(about);
+for (const e of document.querySelectorAll('[data-part]')) {
+  const d = document.createElement('p');
+  d.id = `about-${e.dataset.part}`;
+  about.append(d);
+  if (e.tagName !== 'P') e.setAttribute('aria-label', Bench.PARTS[e.dataset.part].name);
+  e.setAttribute('aria-describedby', d.id);
+}
+function describeParts() {
+  const name = Bench.SETUPS.find((x) => x.id === setupId).name;
+  for (const e of document.querySelectorAll('[data-part]')) {
+    const unused = e.classList.contains('unused') ? ` ${name} doesn't use it.` : '';
+    const text = Bench.describe(e.dataset.part, view, debounced);
+    $(`about-${e.dataset.part}`).textContent = (e.tagName === 'P' ? text : text.slice(Bench.PARTS[e.dataset.part].name.length + 2)) + unused;
+  }
+}
 
 let stripAt = null;          // where the pointer is on the speed chart, 0 to 1
 function drawSpeeds() {
@@ -837,7 +861,7 @@ function words() {
   follow($('friction'), m.friction);
   if (document.activeElement !== $('load') && fresh && handOf(+$('load').value) !== +(m.load * 1000).toFixed(1)) {
     $('load').value = 100 * Math.sqrt((m.load * 1000) / FULL_HAND);
-    $('loadv').textContent = `${+(m.load * 1000).toFixed(1)} mN·m`;
+    showHand(`${+(m.load * 1000).toFixed(1)} mN·m`);
   }
   $('rpm').textContent = `${signed((m.speed * 60) / (2 * Math.PI), 0)} rpm`;
   $('rads').textContent = `${signed(m.speed, 1)} rad/s`;

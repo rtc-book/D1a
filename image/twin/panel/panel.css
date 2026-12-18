@@ -18,12 +18,13 @@
   --screen-axis: #465a52;
   --one: #338ced;
   --two: #e76624;
-  --chip-one: #1f6fc9;
-  --chip-two: #c24e12;
+  --chip-one: #1a5fae;
+  --chip-two: #ad4410;
   --mask: #1a6140;
   --purple: #432a57;
   --bezel: #16191a;
   --cable-edge: #3a4044;
+  --veil: 0.1;  /* over a part the selected lab doesn't use: its text keeps 4.5:1 */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -36,6 +37,7 @@
     --active: #7cc49b;
     --active-ink: #10241a;
     --cable-edge: #8d979c;
+    --veil: 0.14;
   }
 }
 * { box-sizing: border-box; }
@@ -253,15 +255,19 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
   dd { font-size: 17px; }
 }
 
-/* A part the selected lab doesn't use is dimmed. It still works, and is shown
-   whole while it's pointed at or used. */
+/* A part the selected lab doesn't use is dimmed: its colors drained and a light
+   veil over it, light enough that its words stay readable, since it still works.
+   It's shown whole while it's pointed at or used. */
+.bench [data-part] { transition: filter 0.15s; }
 .bench [data-part]::after {
   content: ""; position: absolute; inset: -1px; z-index: 5; border-radius: inherit; pointer-events: none;
   background: var(--bench); opacity: 0; transition: opacity 0.15s;
 }
-.bench [data-part].unused::after { opacity: 0.55; }
+.bench [data-part].unused { filter: grayscale(1); }
+.bench [data-part].unused::after { opacity: var(--veil); }
+.bench [data-part].unused:is(:hover, :focus-within) { filter: none; }
 .bench [data-part].unused:is(:hover, :focus-within)::after { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .bench [data-part]::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bench [data-part], .bench [data-part]::after { transition: none; } }
 
 /* A cable's end: where the cable layer draws it. */
 .jack { position: absolute; width: 0; height: 0; }
@@ -273,6 +279,9 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .breadboard, .em { background: var(--bench); }
 .cables path { fill: none; stroke-linecap: round; }
 .cables .edge { stroke: var(--cable-edge); }
+/* Jumpers cross the white breadboard and the bench: a dark edge inside a light halo shows on both, in both modes. */
+.cables .jumper .edge { stroke: #2c3134; }
+.cables .halo { fill: none; stroke: #c9d0d3; }
 .cables .core { stroke: #1b1e20; }
 .cables .usb-wire { stroke: #8f989d; }
 .cables .encoder-wire { stroke: #5e666b; }
@@ -281,7 +290,7 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .cables .boot { fill: #1b1e20; stroke: var(--cable-edge); stroke-width: 0.8; }
 .cables .probe { fill: #5d656a; stroke: #3c4246; stroke-width: 0.8; }
 .cables .plug { pointer-events: auto; cursor: help; outline: none; }
-.cables .dim { opacity: 0.3; }
+.cables .dim { opacity: 0.7; filter: grayscale(1); }
 .cables .routes path { display: none; }
 .cables .routes path.hot { display: inline; stroke: var(--one); stroke-width: 2; stroke-dasharray: 5 4; }
 .cables .cable.hot .core { stroke-width: 6; }
