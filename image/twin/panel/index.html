@@ -19,7 +19,7 @@
 <main class="bench" id="bench">
   <svg class="cables" id="cables" aria-hidden="true"></svg>
   <div class="cable-tip" role="tooltip" hidden></div>
-  <p class="part computer" data-part="computer"><span class="jack" data-jack="computer.usb" data-out="down"></span>To the computer</p>
+  <p class="part computer" data-part="computer"><span class="jack" data-jack="computer.usb" data-out="down"></span>To the development computer</p>
 
   <section class="part breadboard" id="breadboard" data-part="breadboard" aria-label="Breadboard: lab 5's interrupt switch">
     <svg class="bb" viewBox="0 0 284 182" aria-hidden="true">
@@ -34,18 +34,18 @@
 <rect x="9.5" y="35.5" width="261" height="45" fill="url(#bb-hole)"/><rect x="9.5" y="97.5" width="261" height="45" fill="url(#bb-hole)"/>
 <rect x="9" y="84" width="266" height="10" rx="2" fill="#dcd7c9"/>
 <g class="simple">
-<g><title>The interrupt switch: common, NC and NO</title><rect x="138.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="156.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="174.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="128" y="102" width="54" height="20" rx="2" fill="#26292b"/><rect x="150" y="96" width="10" height="7" rx="1" fill="#c5342c"/><path d="M132 101 L184 93" stroke="#b7bdc0" stroke-width="2.4" stroke-linecap="round"/></g>
+<g><title>The interrupt switch, a pushbutton: its pins are common, NC and NO</title><rect x="138.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="156.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="174.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="130" y="101" width="56" height="22" rx="2.5" fill="#2b2f31"/><rect x="131" y="102" width="54" height="2" rx="1" fill="#41474a"/><circle cx="158" cy="112" r="8.5" fill="#121415" stroke="#50575b"/><circle cx="156" cy="110" r="3" fill="#2a2e30"/></g>
 <circle data-jack="breadboard.com" data-out="down" cx="140" cy="138" r="1.5" fill="#6d695e"/><circle data-jack="breadboard.no" data-out="down" cx="176" cy="138" r="1.5" fill="#6d695e"/>
 </g>
 <g class="debounced">
-<g><title>The interrupt switch: common, NC and NO</title><rect x="30.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="48.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="66.5" y="120" width="3" height="11" fill="#9aa0a3"/><rect x="22" y="102" width="54" height="20" rx="2" fill="#26292b"/><rect x="44" y="96" width="10" height="7" rx="1" fill="#c5342c"/><path d="M26 101 L78 93" stroke="#b7bdc0" stroke-width="2.4" stroke-linecap="round"/></g>
-<g><title>Common to ground</title><path d="M32 138V167" fill="none" stroke="#2a2d2f" stroke-width="2.6" stroke-linecap="round"/></g>
+<g><title>The interrupt switch, a pushbutton: its pins are common, NC and NO</title><rect x="30.5" y="129" width="3" height="11" fill="#9aa0a3"/><rect x="48.5" y="129" width="3" height="11" fill="#9aa0a3"/><rect x="66.5" y="129" width="3" height="11" fill="#9aa0a3"/><rect x="22" y="113" width="56" height="22" rx="2.5" fill="#2b2f31"/><rect x="23" y="114" width="54" height="2" rx="1" fill="#41474a"/><circle cx="50" cy="124" r="8.5" fill="#121415" stroke="#50575b"/><circle cx="48" cy="122" r="3" fill="#2a2e30"/></g>
+<g><title>Common to ground</title><path d="M32 102C19 102 17 110 17 122V167" fill="none" stroke="#2a2d2f" stroke-width="2.6" stroke-linecap="round"/></g>
 <g><title>Pullup on NC</title><path d="M95 13V49" stroke="#9aa0a3" stroke-width="1.4"/><rect x="91.5" y="22.0" width="7" height="18" rx="3" fill="#d9c08c"/><rect x="91.5" y="25.0" width="7" height="1.8" fill="#6b3e1f"/><rect x="91.5" y="29.0" width="7" height="1.8" fill="#1d1d1d"/><rect x="91.5" y="33.0" width="7" height="1.8" fill="#d0702a"/><rect x="91.5" y="37.0" width="7" height="1.8" fill="#b38f2e"/></g>
 <g><title>Pullup on NO</title><path d="M113 13V49" stroke="#9aa0a3" stroke-width="1.4"/><rect x="109.5" y="22.0" width="7" height="18" rx="3" fill="#d9c08c"/><rect x="109.5" y="25.0" width="7" height="1.8" fill="#6b3e1f"/><rect x="109.5" y="29.0" width="7" height="1.8" fill="#1d1d1d"/><rect x="109.5" y="33.0" width="7" height="1.8" fill="#d0702a"/><rect x="109.5" y="37.0" width="7" height="1.8" fill="#b38f2e"/></g>
 <g><title>Pullup on the flip-flop's Q output</title><path d="M230 13V49" stroke="#9aa0a3" stroke-width="1.4"/><rect x="226.5" y="22.0" width="7" height="18" rx="3" fill="#d9c08c"/><rect x="226.5" y="25.0" width="7" height="1.8" fill="#6b3e1f"/><rect x="226.5" y="29.0" width="7" height="1.8" fill="#1d1d1d"/><rect x="226.5" y="33.0" width="7" height="1.8" fill="#d0702a"/><rect x="226.5" y="37.0" width="7" height="1.8" fill="#b38f2e"/></g>
 <g><title>Pullup on the flip-flop's Q* output</title><path d="M248 13V49" stroke="#9aa0a3" stroke-width="1.4"/><rect x="244.5" y="22.0" width="7" height="18" rx="3" fill="#d9c08c"/><rect x="244.5" y="25.0" width="7" height="1.8" fill="#6b3e1f"/><rect x="244.5" y="29.0" width="7" height="1.8" fill="#1d1d1d"/><rect x="244.5" y="33.0" width="7" height="1.8" fill="#d0702a"/><rect x="244.5" y="37.0" width="7" height="1.8" fill="#b38f2e"/></g>
-<g><title>NC to pin 10, an input of gate β</title><path d="M50 111C50 90 95 96 95 76" fill="none" stroke="#2f6fd0" stroke-width="2.6" stroke-linecap="round"/><path d="M95 67H176" fill="none" stroke="#2f6fd0" stroke-width="2.6" stroke-linecap="round"/></g>
-<g><title>NO to pin 13, an input of gate α</title><path d="M68 111C68 92 113 98 113 76" fill="none" stroke="#e07b24" stroke-width="2.6" stroke-linecap="round"/><path d="M113 58H149" fill="none" stroke="#e07b24" stroke-width="2.6" stroke-linecap="round"/></g>
+<g><title>NC to pin 10, an input of gate β</title><path d="M50 102C50 88 95 92 95 76" fill="none" stroke="#2f6fd0" stroke-width="2.6" stroke-linecap="round"/><path d="M95 67H176" fill="none" stroke="#2f6fd0" stroke-width="2.6" stroke-linecap="round"/></g>
+<g><title>NO to pin 13, an input of gate α</title><path d="M68 102C68 90 113 94 113 76" fill="none" stroke="#e07b24" stroke-width="2.6" stroke-linecap="round"/><path d="M113 58H149" fill="none" stroke="#e07b24" stroke-width="2.6" stroke-linecap="round"/></g>
 
 
 <g><title>SN7438: four NAND gates, two of them the flip-flop</title>
@@ -120,14 +120,12 @@
 <text class="silk" x="184" y="34" text-anchor="middle">Print</text><text class="silk" x="232" y="34" text-anchor="middle">Stop</text>
 <g><title>Enable jumper</title><rect class="black" x="287" y="13" width="10" height="16" rx="1"/><rect x="289" y="16" width="6" height="4" fill="#3b3f42"/></g>
 <text class="silk small" x="292" y="40" text-anchor="middle">Enable</text>
-<g><title>4 A fuse</title><rect x="308" y="13" width="64" height="16" rx="2" fill="#3f8f4a"/><rect x="314" y="16.5" width="52" height="9" rx="4" fill="#e9eef0" stroke="#aab4b8"/><rect x="314" y="16.5" width="8" height="9" rx="2" fill="#b9bfc2"/><rect x="358" y="16.5" width="8" height="9" rx="2" fill="#b9bfc2"/></g>
-<text class="silk small" x="340" y="40" text-anchor="middle">4A Fuse</text>
+
 <g><title>Vin: the power supply's jack</title><rect class="black" x="392" y="10" width="40" height="32" rx="2.5"/><circle cx="412" cy="26" r="7" fill="#101213"/><circle cx="412" cy="26" r="2" fill="#b9bfc2"/></g>
 <circle data-jack="em.power" data-out="up" cx="412" cy="12" r="1" fill="none"/>
 <text class="silk small" x="412" y="53" text-anchor="middle">Vin</text>
-<g><title>Aux and E-stop terminals</title><rect x="318" y="58" width="80" height="18" rx="1.5" fill="#2a86c8"/><circle cx="328" cy="67" r="5" fill="#c9cdd0" stroke="#8b9195"/><path d="M324.5 67h7" stroke="#6c7276" stroke-width="1.4"/><circle cx="348" cy="67" r="5" fill="#c9cdd0" stroke="#8b9195"/><path d="M344.5 67h7" stroke="#6c7276" stroke-width="1.4"/><circle cx="368" cy="67" r="5" fill="#c9cdd0" stroke="#8b9195"/><path d="M364.5 67h7" stroke="#6c7276" stroke-width="1.4"/><circle cx="388" cy="67" r="5" fill="#c9cdd0" stroke="#8b9195"/><path d="M384.5 67h7" stroke="#6c7276" stroke-width="1.4"/></g>
-<text class="silk small" x="338" y="88" text-anchor="middle">Aux</text><text class="silk small" x="378" y="88" text-anchor="middle">E-stop</text>
-<g><title>Capacitor</title><circle cx="280" cy="84" r="9" fill="#b8272a"/><circle cx="280" cy="84" r="6" fill="#c9cdd0"/><path d="M276 84h8M280 80v8" stroke="#9aa0a4" stroke-width="1"/></g>
+
+
 <g><title>ESCON Module 24/2: the current amplifier. Its set value is the Amp Input.</title>
 <rect x="300" y="104" width="110" height="82" rx="2.5" fill="#276b3c"/>
 <g class="gold"><circle cx="306" cy="109" r="1.4"/><circle cx="306" cy="181" r="1.4"/><circle cx="313" cy="109" r="1.4"/><circle cx="313" cy="181" r="1.4"/><circle cx="320" cy="109" r="1.4"/><circle cx="320" cy="181" r="1.4"/><circle cx="327" cy="109" r="1.4"/><circle cx="327" cy="181" r="1.4"/><circle cx="334" cy="109" r="1.4"/><circle cx="334" cy="181" r="1.4"/><circle cx="341" cy="109" r="1.4"/><circle cx="341" cy="181" r="1.4"/><circle cx="348" cy="109" r="1.4"/><circle cx="348" cy="181" r="1.4"/><circle cx="355" cy="109" r="1.4"/><circle cx="355" cy="181" r="1.4"/><circle cx="362" cy="109" r="1.4"/><circle cx="362" cy="181" r="1.4"/><circle cx="369" cy="109" r="1.4"/><circle cx="369" cy="181" r="1.4"/><circle cx="376" cy="109" r="1.4"/><circle cx="376" cy="181" r="1.4"/><circle cx="383" cy="109" r="1.4"/><circle cx="383" cy="181" r="1.4"/><circle cx="390" cy="109" r="1.4"/><circle cx="390" cy="181" r="1.4"/><circle cx="397" cy="109" r="1.4"/><circle cx="397" cy="181" r="1.4"/><circle cx="404" cy="109" r="1.4"/><circle cx="404" cy="181" r="1.4"/></g>

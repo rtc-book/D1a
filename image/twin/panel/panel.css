@@ -435,10 +435,10 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .breadboard .debounced, .breadboard[data-debounced] .simple { display: none; }
 .breadboard[data-debounced] .debounced { display: inline; }
 .lever {
-  position: absolute; left: calc(155 / 284 * 100%); top: 109px; width: 60px; height: 32px; translate: -50% -50%; padding: 0;
+  position: absolute; left: calc(158 / 284 * 100%); top: 109px; width: 60px; height: 32px; translate: -50% -50%; padding: 0;
   border: 0; border-radius: 4px; background: transparent; touch-action: none;
 }
-.breadboard[data-debounced] .lever { left: calc(49 / 284 * 100%); }
+.breadboard[data-debounced] .lever { left: calc(50 / 284 * 100%); top: 121px; }
 .lever:hover { background: rgb(0 0 0 / 0.07); }
 .lever.down { background: rgb(0 0 0 / 0.14); }
 .breadboard .clip { left: calc(276 / 284 * 100%); top: 138px; }

@@ -50,7 +50,8 @@ function circuit() {
       at(97).forEach((x, k) => { pins[k + 1] = `bottom ${x}`; });    // notch on the left: pin 1 at the bottom left
       at(75).forEach((x, k) => { pins[14 - k] = `top ${x}`; });
     } else if (/interrupt switch/.test(title)) {
-      const xs = [...body.matchAll(/<rect x="([\d.]+)" y="120"/g)].map((m) => Number(m[1]) + 1.5).sort((a, b) => a - b);
+      const xs = [...body.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="3"/g)].map((m) => Number(m[1]) + 1.5).sort((a, b) => a - b);
+      assert.equal(xs.length, 3, 'the switch has three pins');
       ['common', 'NC', 'NO'].forEach((n, k) => { sw[n] = `bottom ${xs[k]}`; });
     } else if (/^Pullup/.test(title)) {
       const [a, b] = ends(/<path d="([^"]+)"/.exec(body)[1]);

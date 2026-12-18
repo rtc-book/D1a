@@ -165,3 +165,17 @@ test('a pin shows high or low for DIO, volts for AO and AI, nothing for the rest
   assert.equal(Bench.pinState(at('C', 'AI0+'), pins), '1.23 V');
   for (const [conn, name] of [['C', 'AI0−'], ['C', '+5V'], ['B', 'UART.TX'], ['A', 'DGND']]) assert.equal(Bench.pinState(at(conn, name), pins), '');
 });
+
+test('the USB cable goes to the development computer', () => {
+  assert.equal(Bench.PARTS.computer.name, 'Development computer');
+  const usb = Bench.cables({ a: '-1', b: '-1' }, false).find((c) => c.id === 'usb');
+  assert.equal(usb.label, "myRIO's USB to the development computer");
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/index.html'), 'utf8'), />To the development computer</);
+});
+
+test("the EM board shows none of the parts the labs don't use", () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/index.html'), 'utf8');
+  const em = html.slice(html.indexOf('id="em"'), html.indexOf('</section>', html.indexOf('id="em"')));
+  for (const gone of ['4 A fuse', '4A Fuse', 'Aux', 'E-stop', 'Capacitor']) assert.ok(!em.includes(gone), `${gone} is still drawn`);
+  for (const kept of ['Enable jumper', 'Vin', 'ESCON', 'Amp Trim', 'Amp Input']) assert.ok(em.includes(kept), `${kept} is missing`);
+});

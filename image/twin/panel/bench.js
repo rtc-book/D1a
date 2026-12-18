@@ -21,7 +21,7 @@ const Bench = (() => {
     supply: { name: 'Power supply', what: 'The 12 V supply for the EM board.' },
     generator: { name: 'Function generator', what: 'The function generator, with a Y-adapter on its output.' },
     scope: { name: 'Oscilloscope', what: 'The oscilloscope.' },
-    computer: { name: 'Computer', what: 'The computer, connected by USB.' },
+    computer: { name: 'Development computer', what: 'The development computer, where you write and build the program, connected by USB.' },
   };
 
   const ALWAYS = ['myrio', 'computer', 'keypad'];
@@ -84,7 +84,7 @@ const Bench = (() => {
       cable('leads', 'leads', ['em', 'J11'], ['motor', 'leads'], "EM board's motor terminals to the motor"),
       cable('encoder', 'encoder', ['motor', 'encoder'], ['em', 'ENC0'], "The motor's encoder to ENC0: C/DIO0 and C/DIO2"),
       cable('power', 'power', ['supply', 'out'], ['em', 'power'], 'Power supply, 12 V, to the EM board'),
-      cable('usb', 'usb', ['myrio', 'usb'], ['computer', 'usb'], "myRIO's USB to the computer"),
+      cable('usb', 'usb', ['myrio', 'usb'], ['computer', 'usb'], "myRIO's USB to the development computer"),
     ];
     if (debounced) list.push(
       cable('vdd', 'jumper', ['myrio', 'A/+5V'], ['breadboard', 'vdd'], 'A/+5V, pin 1, to Vdd on the breadboard', { color: 'red' }),

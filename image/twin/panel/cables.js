@@ -137,9 +137,11 @@ const Cables = (() => {
     }
     const routes = el('g', { class: 'routes' }, front);
     const ends = new Map(cables.map((c) => [c, [end(root, box, c.from), end(root, box, c.to)]]));
-    // The generator's cables leave by the Y-adapter's arms, the one to the left by the left arm.
-    const onY = cables.filter((c) => c.from.join('.') === 'generator.y' && ends.get(c)[0] && !ends.get(c)[0].folded && ends.get(c)[1])
+    // Two or more cables on the generator leave by a Y-adapter's arms, the one to
+    // the left by the left arm; one cable plugs straight into the generator.
+    let onY = cables.filter((c) => c.from.join('.') === 'generator.y' && ends.get(c)[0] && !ends.get(c)[0].folded && ends.get(c)[1])
       .sort((p, q) => ends.get(p)[1].x - ends.get(q)[1].x);
+    if (onY.length < 2) onY = [];
     let arms = null;
     for (const c of cables) {
       try { drawOne(c); } catch (e) { console.error(`twin panel: the cable ${c.id} isn't drawn`, e); }
@@ -155,7 +157,7 @@ const Cables = (() => {
       if (onY.includes(c)) {
         arms ??= yAdapter(frontG, a);
         // Two arms: a third cable, with both scope channels on the generator, shares the right one.
-        const arm = arms[onY.length > 1 ? Math.min(onY.indexOf(c), arms.length - 1) : 1];
+        const arm = arms[Math.min(onY.indexOf(c), arms.length - 1)];
         const g = el('g', { transform: `translate(${f(arm.x)} ${f(arm.y)}) rotate(${turn(arm.d)})`, class: 'plug' }, frontG);
         PLUGS.bnc.draw(g, band);
         from = { g, tail: along(arm, PLUGS.bnc.length) };
