@@ -737,6 +737,15 @@ function drawKnurl(k) {
 
 // ---- Cables ----
 
+// Under 900 px the boards and the myRIO scale by --fit, so the bench keeps its
+// arrangement at any width (Bench.fit).
+function fitBench() {
+  const b = $('bench'), f = Bench.fit(b.clientWidth).toFixed(4);
+  if (b.style.getPropertyValue('--fit') !== f) b.style.setProperty('--fit', f);
+}
+new ResizeObserver(fitBench).observe($('bench'));
+fitBench();
+
 // The cables follow the setup, the scope's channels and the debouncing circuit;
 // the setup dims a scope cable when its lab doesn't use the scope.
 let setupId = 'all', debounced = false;
@@ -940,10 +949,12 @@ function showChip() {
   prog.textContent = c.program;
   $('cpu-st').textContent = c.status;
   prog.style.fontSize = '';
-  // The text's own width, to a fraction of a pixel (scrollWidth is whole pixels).
-  const range = document.createRange();
+  // The text's own width, to a fraction of a pixel (scrollWidth is whole pixels),
+  // in the chip's pixels: under 900 px the myRIO is zoomed, and a range's box is
+  // on the screen's.
+  const range = document.createRange(), zoom = prog.getBoundingClientRect().width / prog.offsetWidth || 1;
   range.selectNodeContents(prog);
-  prog.style.fontSize = `${Bench.fitSize(11, 8, prog.clientWidth, range.getBoundingClientRect().width)}px`;
+  prog.style.fontSize = `${Bench.fitSize(11, 8, prog.clientWidth, range.getBoundingClientRect().width / zoom)}px`;
   // Cut short, the whole name is in its tooltip.
   prog.title = prog.scrollWidth > prog.clientWidth ? c.program : '';
 }

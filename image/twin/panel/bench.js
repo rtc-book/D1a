@@ -172,8 +172,9 @@ const Bench = (() => {
   // the EM board's and the can's boxes ({ left, top, right, bottom }): right of
   // the board, level with the can and tied to it by a line, when the bench has
   // room there; otherwise under the chuck and the end view, its right edge on
-  // the board's, with a notch under the can. It grows out of the can (origin,
-  // in the card's own pixels).
+  // the board's, with a notch under the can, reaching left over the myRIO when
+  // the board is narrower than the card. It grows out of the can (origin, in
+  // the card's own pixels).
   const SPEED_WIDE = 300, SPEED_GAP = 16;
   function speedPlace({ bench, em, can }) {
     const middle = (can.top + can.bottom) / 2, center = (can.left + can.right) / 2;
@@ -181,9 +182,14 @@ const Bench = (() => {
       const left = em.right + SPEED_GAP, top = can.top - 8;
       return { side: 'right', left, top, width: SPEED_WIDE, origin: [0, middle - top], tether: [can.right, middle, left, middle], notch: null };
     }
-    const width = Math.min(SPEED_WIDE, em.right - em.left), left = em.right - width;
+    const width = Math.min(SPEED_WIDE, em.right - bench.left), left = em.right - width;
     return { side: 'below', left, top: em.top + (350 / 372) * (em.bottom - em.top), width, origin: [center - left, 0], tether: null, notch: center - left };
   }
+  // Under 900 px the bench keeps its arrangement: the breadboard, the keypad,
+  // the myRIO, the power supply and the computer's label scale together by this
+  // factor, and the EM board takes the rest of a bench `width` px wide, at least
+  // 480/844 of it: its least share before the rest shrinks. 28 is two gaps.
+  const fit = (width) => Math.min(1, (width - 28) / (284 + 80 + 480));
   // The query for the twin's state: the scope's settings, and the speed chart
   // only while the motor's speed card is open.
   const stateQuery = (view, drawerOpen) => new URLSearchParams({
@@ -280,6 +286,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, slopeAt, addSample, viewClock, motorBlur, redraw, stateQuery, speedPlace, knurl, fitSize, status, motorStats, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, slopeAt, addSample, viewClock, motorBlur, redraw, stateQuery, speedPlace, fit, knurl, fitSize, status, motorStats, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

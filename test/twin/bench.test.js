@@ -332,6 +332,9 @@ test('the motor speed is a card tied to the can, not a drawer', () => {
   assert.match(css, /\.bench > :not\(\.cables, \.cable-tip, \.carry, \.speed, \.tether\) \{ position: relative; z-index: 1; \}/, 'out of the grid');
   assert.match(/\n\.bench \.speed \{([^}]*)\}/.exec(css)[1], /position: absolute;/);
   assert.ok(!css.includes('data-drawer'), 'the layouts no longer change when it opens');
+  // As narrow as a narrow EM board: its contents shrink with it.
+  assert.match(/\n\.bench \.speed \{([^}]*)\}/.exec(css)[1], /grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(/\n\.speed \.now \{([^}]*)\}/.exec(css)[1], /min-width: 0;[^}]*text-overflow: ellipsis;/);
   // It grows out of the can, unless less motion is asked for.
   assert.match(/\n\.bench \.speed \{([^}]*)\}/.exec(css)[1], /transform-origin: var\(--origin\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.bench \.speed[^\n]*scale: 1;/);
@@ -347,6 +350,18 @@ test('the speed card shrinks back into the can when it closes', () => {
   assert.match(closed[0][2], /transition: opacity [^;]*scale [^;]*visibility[^;]*filter/);
 });
 
+test("the can's ring is drawn behind its plate, which can be wider than the can", () => {
+  // An outline paints over the element's own content, so it would cross a plate that overhangs the can.
+  const css = cssText();
+  assert.doesNotMatch(css, /#motor-stats:hover[^{]*\{[^}]*outline/);
+  assert.match(/\n#motor-stats \{([^}]*)\}/.exec(css)[1], /isolation: isolate;/);
+  const ring = /\n#motor-stats::before \{([^}]*)\}/.exec(css)[1];
+  assert.match(ring, /position: absolute;/);
+  assert.match(ring, /z-index: -1;/);
+  assert.match(ring, /border: 2px solid var\(--held\);/);
+  assert.match(css, /#motor-stats:is\(:hover, \[aria-expanded="true"\]\)::before \{ opacity: 1; \}/);
+});
+
 test('the speed card goes right of the EM board when the bench has room, else under the motor', () => {
   // The EM board at 1:1 (600 x 372), its can at 450..510 x 128..282.
   const em = { left: 392, top: 80, right: 992, bottom: 452 }, can = { left: 842, top: 208, right: 902, bottom: 362 };
@@ -357,9 +372,12 @@ test('the speed card goes right of the EM board when the bench has room, else un
   // No room: under the chuck and the end view, its right edge on the board's.
   assert.deepEqual(Bench.speedPlace({ bench: bench(1307), em, can }),
     { side: 'below', left: 692, top: 430, width: 300, origin: [180, 0], tether: null, notch: 180 });
-  // A narrow board: the card is no wider than the board.
+  // A board narrower than the card: the card keeps its width and reaches left, over the myRIO.
   const small = Bench.speedPlace({ bench: bench(520), em: { left: 200, top: 50, right: 480, bottom: 224 }, can: { left: 410, top: 110, right: 438, bottom: 182 } });
-  assert.deepEqual([small.side, small.left, small.top, small.width, small.notch], ['below', 200, 50 + (350 / 372) * 174, 280, 224]);
+  assert.deepEqual([small.side, small.left, small.top, small.width, small.notch], ['below', 180, 50 + (350 / 372) * 174, 300, 244]);
+  // A bench narrower than the card (a phone): as wide as the bench.
+  const phone = Bench.speedPlace({ bench: bench(250), em: { left: 120, top: 50, right: 250, bottom: 131 }, can: { left: 210, top: 70, right: 223, bottom: 103 } });
+  assert.deepEqual([phone.left, phone.width, phone.notch], [0, 250, 216.5]);
 });
 
 test('the board notice shows when labs run on the board and the twin runs nothing', () => {
@@ -396,12 +414,26 @@ test('in board mode, the status line asks for no build', () => {
   assert.equal(Bench.status({ running: true, paused: true, name: 'lab4' }, 'Ctrl-Shift-B'), "lab4 is stopped in the debugger, and so are the twin's motor and clock.");
 });
 
-test("below 900 px the chip is placed from the myRIO's name, so it never covers the TWIN mark", () => {
-  const css = require('fs').readFileSync(require('path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
-  const narrow = /@media \(max-width: 899px\) \{([^\n]*)\}\n/.exec(css)[1];
-  const name = /\.myrio \.name \{ top: auto; bottom: (\d+)px; \}/.exec(narrow), chip = /\.cpu \{ top: calc\(100% - (\d+)px\); \}/.exec(narrow);
-  assert.ok(name && chip, 'the name from the bottom of the box, the chip from its bottom too');
-  assert.ok(Number(chip[1]) < Number(name[1]), 'the chip starts below the name and its mark');
+// panel.css's @media blocks, by brace counting: [{ query, rules: [[selector, body], ...] }].
+function mediaBlocks() {
+  const css = cssText().replace(/\/\*[\s\S]*?\*\//g, ''), out = [];
+  for (let i = css.indexOf('@media'); i >= 0; i = css.indexOf('@media', i + 1)) {
+    const open = css.indexOf('{', i);
+    let depth = 1, j = open + 1;
+    while (depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++; }
+    const inner = css.slice(open + 1, j - 1);
+    out.push({ query: css.slice(i + 6, open).trim(), rules: [...inner.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]) });
+  }
+  return out;
+}
+
+test('the myRIO is drawn the same at every width: under 900 px it only scales', () => {
+  for (const { query, rules } of mediaBlocks().filter((b) => /max-width/.test(b.query))) {
+    for (const [sel, body] of rules) {
+      const zoomOnly = body.trim() === 'zoom: var(--fit, 1);';
+      for (const part of ['.myrio', '.cpu', '.leds', '.msp', '.conn-', '.computer', '.usb']) assert.ok(!sel.includes(part) || zoomOnly, `${query}: ${sel} { ${body.trim()} }`);
+    }
+  }
 });
 
 test('a name that fits is never cut short by rounding', () => {
@@ -592,6 +624,51 @@ function benchAreas() {
   return out;
 }
 const rowsOf = (rows, area) => rows.flatMap((r, i) => (r.includes(area) ? [i] : []));
+
+test('the bench has a layout from 0, 520, 900 and 1150 px', () => {
+  assert.deepEqual(Object.keys(benchAreas()).sort((a, b) => a - b), ['0', '520', '900', '1150']);
+});
+
+test('the EM board is right of the myRIO at every width', () => {
+  for (const [k, rows] of Object.entries(benchAreas())) {
+    for (const r of rows.filter((x) => x.includes('em'))) {
+      assert.ok(r.includes('myrio') && r.indexOf('em') > r.indexOf('myrio'), `${k}: ${r.join(' ')}`);
+    }
+    assert.ok(rows.some((r) => r.includes('em')), `${k}: an EM board`);
+  }
+});
+
+test('under 900 px the generator is under the EM board from 520 px, and the scope is under all', () => {
+  const t = benchAreas(), last = (rows, a) => Math.max(...rowsOf(rows, a));
+  const beside = t['520'].find((r) => r.includes('keys'));
+  assert.equal(beside[beside.indexOf('myrio') + 1], 'gen', '520: the generator beside the keypad, under the EM board');
+  assert.ok(t['0'].find((r) => r.includes('keys')).every((a) => a !== 'gen'), '0: the generator under the keypad row');
+  for (const k of ['0', '520']) {
+    assert.ok(rowsOf(t[k], 'scope')[0] > Math.max(last(t[k], 'keys'), last(t[k], 'gen')), `${k}: the scope under all`);
+    assert.deepEqual(t[k].find((r) => r.includes('scope')), ['scope', 'scope', 'scope'], `${k}: the scope's full width`);
+  }
+});
+
+test('under 900 px the boards and the myRIO scale together, and the EM board takes the rest', () => {
+  assert.equal(Bench.fit(1000), 1);
+  assert.equal(Bench.fit(872), 1, '284 + 80 + 480 and two 14 px gaps');
+  assert.equal(Bench.fit(28 + 422), 0.5);
+  assert.equal(Bench.fit(28 + 633), 0.75);
+  const narrow = new Map(mediaBlocks().find((b) => b.query === '(max-width: 899px)').rules);
+  assert.match(narrow.get('.bench'), /grid-template-columns: calc\(284px \* var\(--fit, 1\)\) calc\(80px \* var\(--fit, 1\)\) minmax\(0, 1fr\);/);
+  assert.equal(narrow.get('.bench > :is(.breadboard, .board, .myrio, .supply, .computer)').trim(), 'zoom: var(--fit, 1);');
+  // The supply's jack over Vin (412 of the board's 600, the jack 82 px into the supply), in a rule
+  // that outranks .supply's own, which comes later.
+  assert.equal(narrow.get('.bench > .supply').trim(), 'margin-left: max(0px, calc(412 / 600 * 100% - 82px));');
+});
+
+test("the EM board's switches are sized in its own units, so they stay on its drawing", () => {
+  const css = cssText();
+  const rule = (sel) => new RegExp(`\\n${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(css)[1];
+  assert.match(rule('.tact'), /width: calc\(26 \/ 600 \* 100cqw\); height: calc\(26 \/ 600 \* 100cqw\);/);
+  assert.match(rule('.ampin'), /width: calc\(68 \/ 600 \* 100cqw\); height: calc\(18 \/ 600 \* 100cqw\);/);
+  for (const sel of ['.tact', '.tact:hover', '.tact.down']) assert.doesNotMatch(rule(sel), /radial-gradient\([^)]*\dpx/, `${sel}: its cap in px`);
+});
 
 test('from 900 px the scope is under the EM board, with the generator to its left', () => {
   const t = benchAreas();
