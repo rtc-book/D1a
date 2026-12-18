@@ -101,7 +101,6 @@ function setUp(r) {
   for (const p of document.querySelectorAll('[data-part]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.part));
   for (const p of document.querySelectorAll('[data-dims]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.dims));
   setupId = s.id;
-  folds.motor(!Bench.drawerOpen(s.id));
   cablesSoon();
   markPins();
 }
@@ -129,14 +128,12 @@ function showMeasures(on) {
 }
 $('measure').addEventListener('click', () => { const on = $('measures').hidden; showMeasures(on); keep('measure', on); });
 
-// An instrument folds away to its name, and stays that way. The motor's drawer
-// follows the lab setup instead: open for a setup that uses the motor, and as
-// clicked until the setup changes.
+// An instrument folds away to its name, and stays that way.
 const folded = kept('folded', []), folds = {};
-for (const id of ['generator', 'scope', 'motor']) {
+for (const id of ['generator', 'scope']) {
   const b = $(id).querySelector('h2 button');
   folds[id] = (on) => { $(id).classList.toggle('folded', on); b.setAttribute('aria-expanded', !on); };
-  if (id !== 'motor') folds[id](folded.includes(id));
+  folds[id](folded.includes(id));
   b.addEventListener('click', () => {
     folds[id](!$(id).classList.contains('folded'));
     keep('folded', ['generator', 'scope'].filter((x) => $(x).classList.contains('folded')));
@@ -674,7 +671,6 @@ requestAnimationFrame(spin);
 let lastTurns = null, knurlNow = null;
 function drawMotor(turns) {
   const m = state.motor;
-  $('wheel-speed').textContent = `${signed(m.speed, 0)} rad/s`;
   const [g, w, h] = canvas('wheel'), size = Math.min(w, h) / 2;
   const delta = lastTurns === null ? 0 : turns - lastTurns;
   let swept = Math.min(Math.abs(delta), 1) * 2 * Math.PI;
@@ -741,6 +737,20 @@ function drawKnurl(k) {
 let setupId = 'all', debounced = false;
 const drawCables = () => { Cables.draw($('cables'), Bench.cables(view, debounced), setupId); describeParts(); };
 const cablesSoon = Cables.watch($('bench'), drawCables);
+
+// The motor's drawer, under the EM board: closed until the motor's can is
+// clicked, and kept as it was left. Its name closes it. Closed, it takes no
+// room: the bench's grid has its row only while it's open.
+function showDrawer(open) {
+  $('motor').hidden = !open;
+  $('motor-stats').setAttribute('aria-expanded', open);
+  $('motor').querySelector('h2 button').setAttribute('aria-expanded', open);
+  if (open) $('bench').dataset.drawer = 'open'; else delete $('bench').dataset.drawer;
+  cablesSoon();
+}
+$('motor-stats').addEventListener('click', () => { const open = $('motor').hidden; showDrawer(open); keep('drawer', open); });
+$('motor').querySelector('h2 button').addEventListener('click', () => { showDrawer(false); keep('drawer', false); $('motor-stats').focus(); });
+showDrawer(kept('drawer', false));
 
 // Each part is named as Bench.PARTS says, and described with what it is, its
 // connections and whether the selected lab uses it, which the eye gets from the
@@ -851,6 +861,8 @@ function words() {
   $('rads').textContent = `${signed(m.speed, 1)} rad/s`;
   $('turns').textContent = `${signed(m.turns, 2)} rev`;
   $('current').textContent = `${signed(m.current * 1000, 1)} mA`;
+  const stats = Bench.motorStats(m);
+  ['can-speed', 'can-turns', 'can-current'].forEach((id, i) => { $(id).textContent = stats[i]; });
 }
 
 // ---- The breadboard's circuit view ----

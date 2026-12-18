@@ -194,9 +194,8 @@ test('a start is a new run, not the first look', () => {
   assert.equal(Bench.started(3, { running: false, runs: 4 }), false);
 });
 
-test('the drawer opens for the setups that use the motor', () => {
-  for (const id of ['lab4', 'lab7', 'lab8', 'all']) assert.equal(Bench.drawerOpen(id), true, id);
-  for (const id of ['labs0-3', 'lab5', 'lab6']) assert.equal(Bench.drawerOpen(id), false, id);
+test('no setup opens the drawer: a click on the motor does', () => {
+  assert.equal(Bench.drawerOpen, undefined);
 });
 
 test("the circuit's levels follow the switch and DIO0", () => {
@@ -296,11 +295,8 @@ test("the chip's name shrinks to fit, but not below 8 px", () => {
   assert.equal(Bench.fitSize(11, 8, 0, 70), 11);   // not laid out yet
 });
 
-test("the end view's speed isn't announced on every frame", () => {
-  const tag = /<(\w+) id="wheel-speed"([^>]*)>/.exec(page());
-  assert.ok(tag, 'no speed by the end view');
-  assert.notEqual(tag[1], 'output', 'an output is a live region');
-  assert.match(tag[2], /aria-hidden="true"/, 'the drawer says the speed');
+test('the end view has no speed label: the can says the speed', () => {
+  assert.ok(!page().includes('id="wheel-speed"'));
 });
 
 test('the start token is out of the bench grid', () => {
@@ -400,4 +396,23 @@ test('a held switch is ringed', () => {
     assert.ok(rule, `no ${sel} rule`);
     assert.match(rule[2], /box-shadow:[^;]*var\(--active\)/, `${sel} has no ring in the selection color`);
   }
+});
+
+test("the motor's numbers, as the can shows them", () => {
+  assert.deepEqual(Bench.motorStats({ speed: 12.34, turns: -867.57, current: 0.0451 }), ['12.3 rad/s', '\u2212867.6 rev', '45 mA']);
+  assert.deepEqual(Bench.motorStats({ speed: -0.01, turns: 0, current: -0.0004 }), ['0.0 rad/s', '0.0 rev', '0 mA'], 'no minus zero');
+  assert.deepEqual(Bench.motorStats({ speed: -69.06, turns: 3, current: -0.017871 }), ['\u221269.1 rad/s', '3.0 rev', '\u221218 mA']);
+  // From 1000 rev, whole turns: the can is narrow.
+  assert.equal(Bench.motorStats({ speed: 0, turns: -1747.66, current: 0 })[1], '\u22121748 rev');
+  assert.equal(Bench.motorStats({ speed: 0, turns: 999.94, current: 0 })[1], '999.9 rev');
+});
+
+test('the can shows the motor\'s numbers and opens the drawer', () => {
+  const html = page(), em = html.slice(html.indexOf('id="em"'), html.indexOf('</section>', html.indexOf('id="em"')));
+  const button = /<button type="button" id="motor-stats"[^>]*>(.*?)<\/button>/.exec(em);
+  assert.ok(button, 'a button on the can, on the EM board');
+  assert.match(button[0], /aria-controls="motor"/);
+  assert.match(button[0], /aria-expanded="false"/);
+  for (const id of ['can-speed', 'can-turns', 'can-current']) assert.ok(button[1].includes(`id="${id}"`), id);
+  assert.match(html, /<section class="case motor" id="motor" data-part="motor" hidden>/, 'closed until clicked');
 });

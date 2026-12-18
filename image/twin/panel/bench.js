@@ -202,7 +202,10 @@ const Bench = (() => {
   // the twin isn't what's running the student's program.
   const boardNotice = (state) => state.target === 'board' && !state.running;
   // The motor's drawer is open for the setups that use the motor.
-  const drawerOpen = (setupId) => !!byId(setupId)?.inUse.includes('motor');
+  // A number with a true minus sign, and no minus zero.
+  const signed = (v, digits) => v.toFixed(digits).replace(/^-(0(\.0*)?)$/, '$1').replace('-', '\u2212');
+  // The motor's numbers as its can shows them: speed, position and current.
+  const motorStats = (m) => [`${signed(m.speed, 1)} rad/s`, `${signed(m.turns, Math.abs(m.turns) < 999.95 ? 1 : 0)} rev`, `${signed(m.current * 1000, 0)} mA`];
 
   // Each node's level, 1 high or 0 low, in the circuit view: the plain switch
   // (NO to A/DIO0, common to ground) or the debouncing flip-flop of figure 5.16
@@ -214,6 +217,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, boardOffset, knurl, fitSize, status, drawerOpen, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, boardOffset, knurl, fitSize, status, motorStats, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

@@ -227,7 +227,7 @@
     <button type="button" class="tact" id="print" style="--x: 184; --y: 52" aria-label="Print, C/DIO1" title="Print: press and hold"></button>
     <button type="button" class="tact" id="stop" style="--x: 232; --y: 52" aria-label="Stop, C/DIO5" title="Stop: press and hold"></button>
     <canvas id="wheel" data-dims="motor" role="img" aria-label="The chuck on the motor's shaft, seen from its end: its mark turns with the shaft" style="--x: 563; --y: 315"></canvas>
-    <span id="wheel-speed" data-dims="motor" aria-hidden="true" style="--x: 563; --y: 354"></span>
+    <button type="button" id="motor-stats" data-dims="motor" aria-controls="motor" aria-expanded="false" title="The motor's speed, position and current. Click for its speed over time, and to put a hand on the shaft." style="--x: 480; --y: 251"><span id="can-speed"></span><span id="can-turns"></span><span id="can-current"></span></button>
     <div class="ampin" id="ampin" role="radiogroup" aria-label="Amp Input switch" style="--x: 202; --y: 145">
       <label title="C/DIO3 to the amplifier"><input type="radio" name="ampin" value="dio3" aria-label="DIO3"></label>
       <label title="Nothing to the amplifier"><input type="radio" name="ampin" value="nc" aria-label="NC"></label>
@@ -235,7 +235,7 @@
     </div>
   </section>
 
-  <section class="case motor" id="motor" data-part="motor">
+  <section class="case motor" id="motor" data-part="motor" hidden>
     <div class="head">
       <h2><button type="button">Motor</button></h2>
       <dl class="readouts">
