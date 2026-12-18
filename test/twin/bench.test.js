@@ -1,0 +1,151 @@
+// Tests of the twin panel's bench data (image/twin/panel/bench.js): node --test test/twin/bench.test.js
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Bench = require('../../image/twin/panel/bench.js');
+
+const setup = (id) => Bench.SETUPS.find((s) => s.id === id);
+const fresh = () => ({ scopeLab: null, seen: null, override: null });
+const find = (cables, from, to) => cables.find((c) => c.from.join('.') === from && c.to.join('.') === to);
+
+test('the signals keep their values, and Amp is 5', () => {
+  assert.deepEqual(Bench.SIGNALS.map((s) => s[0]), ['-1', '0', '1', '2', '3', '4', '5']);
+  assert.match(Bench.SIGNALS[6][1], /^Amp, /);
+});
+
+test('lab 4 measures Amp, and triggers below its 0.94 V high', () => {
+  const s = setup('lab4').scope;
+  assert.equal(s.a, '5');
+  assert.ok(+s.level > 0 && +s.level < 0.94, s.level);
+});
+
+test('labs 7 and 8 and 0 to 3 turn both channels off', () => {
+  for (const id of ['labs0-3', 'lab7', 'lab8']) {
+    assert.equal(setup(id).scope.a, '-1', id);
+    assert.equal(setup(id).scope.b, '-1', id);
+  }
+});
+
+test("every setup's switch is the spec's", () => {
+  const want = { 'labs0-3': null, lab4: 'dio3', lab5: null, lab6: null, lab7: 'ao0', lab8: 'ao0', all: null };
+  assert.deepEqual(Object.fromEntries(Bench.SETUPS.map((s) => [s.id, s.ampin])), want);
+  assert.deepEqual(Bench.SETUPS.map((s) => s.name), ['Labs 0 to 3', 'Lab 4', 'Lab 5', 'Lab 6', 'Lab 7', 'Lab 8', 'All parts']);
+});
+
+test('each lab is in one setup', () => {
+  assert.equal(Bench.setupOf(0), 'labs0-3');
+  assert.equal(Bench.setupOf(3), 'labs0-3');
+  assert.equal(Bench.setupOf(4), 'lab4');
+  assert.equal(Bench.setupOf(8), 'lab8');
+  assert.equal(Bench.setupOf(-1), null);
+  assert.equal(Bench.setupOf(9), null);
+});
+
+test('a fresh twin shows all parts', () => {
+  const r = Bench.follow(fresh(), -1);
+  assert.equal(r.setup, 'all');
+  assert.equal(r.preset, null);
+});
+
+test('a new lab sets the scope once', () => {
+  const r = Bench.follow(fresh(), 4);
+  assert.equal(r.setup, 'lab4');
+  assert.deepEqual(r.preset, setup('lab4').scope);
+  const again = Bench.follow(r.local, 4);
+  assert.equal(again.setup, 'lab4');
+  assert.equal(again.preset, null);
+});
+
+test('a kept old lab name is ignored', () => {
+  const r = Bench.follow({ scopeLab: 'lab4', seen: null, override: null }, 4);
+  assert.deepEqual(r.preset, setup('lab4').scope);
+  assert.equal(Bench.follow(null, 4).setup, 'lab4');
+});
+
+test('All parts holds until the twin runs another lab', () => {
+  let r = Bench.follow(fresh(), 4);
+  r = Bench.choose(r.local, 'all');
+  assert.equal(r.post, null);
+  assert.equal(r.preset, null);
+  assert.equal(Bench.follow(r.local, 4).setup, 'all');
+  r = Bench.follow(r.local, 7);
+  assert.equal(r.setup, 'lab7');
+  assert.deepEqual(r.preset, setup('lab7').scope);
+});
+
+test('choosing lab 4 posts it, and shows it until the twin has it', () => {
+  let r = Bench.follow(fresh(), 7);
+  r = Bench.choose(r.local, 'lab4');
+  assert.equal(r.post, 'lab lab4');
+  assert.equal(r.setup, 'lab4');
+  assert.deepEqual(r.preset, setup('lab4').scope);
+  assert.equal(Bench.follow(r.local, 7).setup, 'lab4');
+  const now = Bench.follow(r.local, 4);
+  assert.equal(now.setup, 'lab4');
+  assert.equal(now.preset, null);
+  assert.equal(Bench.choose(fresh(), 'labs0-3').post, 'lab lab0');
+});
+
+test("lab 6's cables", () => {
+  const c = Bench.cables({ a: '0', b: '2' }, false);
+  const one = find(c, 'generator.y', 'scope.ch1');
+  assert.ok(one && one.kind === 'bnc' && one.channel === 1);
+  const two = c.find((x) => x.label === 'C/AO1 to oscilloscope channel 2');
+  assert.ok(two && two.from.join('.') === 'em.AO1' && two.channel === 2);
+  assert.ok(find(Bench.cables({ a: '-1', b: '-1' }, false), 'generator.y', 'em.AI0'), 'the generator is always on AI0');
+});
+
+test('each scope signal is measured where the spec says', () => {
+  const at = { 0: 'generator.y bnc', 1: 'em.AO0 bnc', 2: 'em.AO1 bnc', 3: 'em.J7/DIO3 probe', 4: 'breadboard.dio0 clip', 5: 'em.Amp bnc' };
+  for (const [sig, want] of Object.entries(at)) {
+    const c = Bench.cables({ a: sig, b: '-1' }, false).find((x) => x.channel === 1);
+    assert.equal(`${c.from.join('.')} ${c.kind}`, want, sig);
+  }
+});
+
+test('the jumpers follow the debouncing circuit', () => {
+  const jumpers = (d) => Bench.cables({ a: '-1', b: '-1' }, d).filter((c) => c.kind === 'jumper');
+  const on = jumpers(true), off = jumpers(false);
+  assert.equal(on.length, 3);
+  assert.ok(on.some((c) => c.color === 'red' && c.from.join('.') === 'myrio.A/+5V'));
+  assert.equal(off.length, 2);
+  assert.ok(!off.some((c) => c.color === 'red'));
+});
+
+test('an off channel has no cable, and two channels on one jack make two cables', () => {
+  assert.equal(Bench.cables({ a: '-1', b: '-1' }, false).filter((c) => c.channel).length, 0);
+  const both = Bench.cables({ a: '2', b: '2' }, false).filter((c) => c.channel);
+  assert.deepEqual(both.map((c) => c.channel), [1, 2]);
+  assert.notEqual(both[0].id, both[1].id);
+});
+
+test("lab 4 dims the generator's cables", () => {
+  const gen = find(Bench.cables({ a: '-1', b: '-1' }, false), 'generator.y', 'em.AI0');
+  assert.equal(Bench.dimmed('lab4', gen), true);
+  assert.equal(Bench.dimmed('lab6', gen), false);
+  assert.equal(Bench.dimmed('all', gen), false);
+});
+
+test("a part's description names its connections", () => {
+  const d = Bench.describe('generator', { a: '0', b: '-1' }, false);
+  assert.match(d, /^Function generator/);
+  assert.match(d, /C\/AI0/);
+  assert.match(d, /oscilloscope channel 1/);
+});
+
+test('the pins are unique and complete', () => {
+  const keys = Bench.PINS.map((p) => `${p.conn}${p.pin}`);
+  assert.equal(new Set(keys).size, keys.length);
+  const names = (conn) => Bench.PINS.filter((p) => p.conn === conn).map((p) => p.name);
+  for (const n of ['+5V', 'DIO0', 'DGND']) assert.ok(names('A').includes(n), `A ${n}`);
+  for (const n of ['DIO0', 'DIO1', 'DIO2', 'DIO3', 'DIO4', 'DIO5', 'DIO6', 'DIO7', 'UART.TX']) assert.ok(names('B').includes(n), `B ${n}`);
+  for (const n of ['AI0+', 'AI0−', 'AI1+', 'AI1−', 'AO0', 'AO1', 'AGND', 'DIO0', 'DIO1', 'DIO2', 'DIO3', 'DIO5', '+5V', '+15V', '−15V', 'DGND'])
+    assert.ok(names('C').includes(n), `C ${n}`);
+  const pin = (conn, name) => Bench.PINS.find((p) => p.conn === conn && p.name === name).pin;
+  assert.equal(pin('A', '+5V'), 1);
+  assert.equal(pin('A', 'DIO0'), 11);
+  assert.equal(pin('B', 'UART.TX'), 14);
+  assert.equal(pin('C', 'DIO3'), 14);
+  assert.equal(pin('C', 'DIO0'), 11);
+  assert.equal(pin('C', 'AO0'), 4);
+});

@@ -34,6 +34,8 @@ jobs:
         run: test/image-smoke.sh d1a:test
       - name: The T1a twin's model and clock
         run: test/twin/run.sh
+      - name: The T1a twin panel's bench data
+        run: node --test test/twin/bench.test.js
       - name: Integration tests against the stand-in board
         run: test/run.sh
       - run: node test/ci-tags.js
