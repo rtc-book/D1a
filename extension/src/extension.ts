@@ -34,6 +34,7 @@ import { LinkController } from './link';
 import { listenAddresses, Relay } from './relay';
 import { anotherWindow, linkFailed, Status, statusFor, usbSupportFailed } from './status';
 import { otherTarget, parseTarget, Target, TARGET_FILE, targetStatus, TWIN_IN_IMAGE } from './target';
+import { computerZone, isZoneName, TIMEZONE_FILE, timezoneToWrite } from './timezone';
 
 const PORT = 3922;
 const IMAGE = 'ghcr.io/rtc-book/d1a';
@@ -126,6 +127,7 @@ export function activate(context: vscode.ExtensionContext): void {
   void (async () => {
     const folder = await d1aWorkspace();
     if (!folder) return;
+    writeTimezone(folder, log).catch((e) => log(`can't write ${TIMEZONE_FILE}: ${e}`));
     showTarget(context, folder, log).catch((e) => log(`can't show where labs run: ${e}`));
     if (!vscode.workspace.getConfiguration('d1aLink').get<boolean>('enabled', true)) return;
     log(`D1a workspace: starting the USB link (${process.platform}, ${process.arch})`);
@@ -210,6 +212,31 @@ async function showTarget(context: vscode.ExtensionContext, folder: vscode.Uri, 
   );
   await vscode.commands.executeCommand('setContext', 'd1aLink.hasTwin', true);
   await refresh();
+}
+
+/**
+ * Writes the computer's time zone to the workspace's .myrio/timezone, where the
+ * container (D1a.2.15 and later) sets its own zone from it (timezone.ts). Only
+ * when the file says something else, so a window that starts changes nothing.
+ */
+async function writeTimezone(folder: vscode.Uri, log: Log): Promise<void> {
+  const file = vscode.Uri.joinPath(folder, TIMEZONE_FILE);
+  let current: string | undefined;
+  try {
+    current = Buffer.from(await vscode.workspace.fs.readFile(file)).toString('utf8');
+  } catch (e) {
+    if (!(e instanceof vscode.FileSystemError && e.code === 'FileNotFound')) throw e;
+  }
+  const zone = computerZone();
+  if (zone === undefined || !isZoneName(zone)) {
+    log(`the computer's time zone, ${zone}, isn't a zone name, so the container's stays as it is`);
+    return;
+  }
+  const text = timezoneToWrite(zone, current);
+  if (text === undefined) return;
+  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(file, '..'));
+  await vscode.workspace.fs.writeFile(file, Buffer.from(text));
+  log(`wrote the computer's time zone, ${zone}, to ${TIMEZONE_FILE}, for the container`);
 }
 
 /** The workspace folder of a dev container window whose devcontainer.json uses the D1a image. */

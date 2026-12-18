@@ -1,5 +1,9 @@
 # Changes
 
+## 2.15.0
+
+- The development container uses the computer's time zone, so the time a program is built (`__TIME__`), Python's `datetime.now()` and the time in a terminal are the computer's, not UTC. The extension writes the zone to the workspace's `.myrio/timezone`, and the container (D1a.2.15 or later) sets its zone from it.
+
 ## 2.6.0
 
 - The status bar shows where labs run, **Runs on: myRIO** or **Runs on: T1a twin**, and a click switches between them. The T1a twin is shown in the theme's warning color. The item appears with the development container D1a.2.6 or later.
