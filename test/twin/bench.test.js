@@ -149,3 +149,16 @@ test('the pins are unique and complete', () => {
   assert.equal(pin('C', 'DIO0'), 11);
   assert.equal(pin('C', 'AO0'), 4);
 });
+
+test('a pin shows high or low for DIO, volts for AO and AI, nothing for the rest', () => {
+  const at = (conn, name) => Bench.PINS.find((p) => p.conn === conn && p.name === name);
+  const pins = { a: 0, b: 32, c: 8, ao: [-2.5, -0.001], ai: [1.234, 0], amp: 0.94 };
+  assert.equal(Bench.pinState(at('C', 'DIO3'), pins), 'high');
+  assert.equal(Bench.pinState(at('C', 'DIO0'), pins), 'low');
+  assert.equal(Bench.pinState(at('B', 'DIO5'), pins), 'high');
+  assert.equal(Bench.pinState(at('A', 'DIO0'), pins), 'low');
+  assert.equal(Bench.pinState(at('C', 'AO0'), pins), '−2.50 V');
+  assert.equal(Bench.pinState(at('C', 'AO1'), pins), '0.00 V');
+  assert.equal(Bench.pinState(at('C', 'AI0+'), pins), '1.23 V');
+  for (const [conn, name] of [['C', 'AI0−'], ['C', '+5V'], ['B', 'UART.TX'], ['A', 'DGND']]) assert.equal(Bench.pinState(at(conn, name), pins), '');
+});

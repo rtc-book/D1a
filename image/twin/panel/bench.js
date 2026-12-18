@@ -136,6 +136,15 @@ const Bench = (() => {
     pin('C', 20, '+5V', 'Print, Stop and the encoder', MOTOR),
   ];
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS };
+  // What a pin shows in the myRIO's pins view, from /state's pins: high or low
+  // for DIO, volts for AO and AI (AIn+ carries the input's volts), else nothing.
+  function pinState(p, pins) {
+    const dio = /^DIO(\d)$/.exec(p.name), ao = /^AO(\d)$/.exec(p.name), ai = /^AI(\d)\+$/.exec(p.name);
+    if (dio) return (pins[p.conn.toLowerCase()] >> dio[1]) & 1 ? 'high' : 'low';
+    const v = ao ? pins.ao[ao[1]] : ai ? pins.ai[ai[1]] : null;
+    return v === null ? '' : `${v.toFixed(2).replace(/^-(0\.00)$/, '$1').replace('-', '−')} V`;
+  }
+
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

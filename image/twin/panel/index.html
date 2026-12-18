@@ -93,6 +93,7 @@
       <div class="mxp b" title="Connector B, holding the keypad and display board"></div>
       <b class="conn-b" aria-hidden="true">B</b>
     </div>
+    <button type="button" class="pins-key" id="pins-key" aria-expanded="false" aria-controls="pins" aria-label="The myRIO's pins"><span class="pins-hint" aria-hidden="true">Pins</span></button>
   </section>
 
   <div class="part supply" data-part="supply" role="img" aria-label="Power supply, 12 V, to the EM board's Vin jack" title="Power supply, 12 V">
@@ -256,6 +257,22 @@
   <h3>Edge</h3><div class="choices" id="rise"></div>
   <label>Level <span class="unit"><input type="number" id="level" step="0.1" min="-10" max="10"> V</span></label>
   <label><input type="checkbox" id="normal"> Wait for the trigger</label>
+</div>
+<div class="pins" id="pins" popover="manual" role="dialog" aria-labelledby="pins-title" tabindex="-1">
+  <div class="pins-head head">
+    <h2 id="pins-title">myRIO pins</h2>
+    <button type="button" id="pins-table" aria-pressed="false">Table</button>
+    <button type="button" id="pins-close" aria-label="Close the myRIO's pins">Close</button>
+  </div>
+  <p class="pins-note" id="pins-note"></p>
+  <div class="pins-drawing" id="pins-drawing" aria-hidden="true"></div>
+  <div class="sr-only" id="pins-list">
+  <table class="pins-list">
+    <caption class="sr-only">The myRIO's pins the bench uses, and what each reads now</caption>
+    <thead><tr><th scope="col">Pin</th><th scope="col">Signal</th><th scope="col">What it's for</th><th scope="col" id="pins-in">In a lab</th><th scope="col">Now</th></tr></thead>
+    <tbody id="pins-rows"></tbody>
+  </table>
+  </div>
 </div>
 <script src="bench.js"></script>
 <script src="cables.js"></script>

@@ -328,7 +328,67 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .leds { position: absolute; left: 22px; top: 210px; font-size: 10px; line-height: 1.7; color: #9aa7ad; }
 .leds i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #4a5156; vertical-align: 0; }
 .leds i.on { background: #62d36f; box-shadow: 0 0 4px #62d36f; }
-@media (max-width: 899px) { .myrio .name { top: auto; bottom: 10px; } .leds { display: none; } .msp.c { right: -6px; } .conn-c { right: 22px; } }
+@media (max-width: 899px) { .myrio .name { top: auto; bottom: 34px; } .leds { display: none; } .msp.c { right: -6px; } .conn-c { right: 22px; } }
+
+/* The myRIO is a button that opens its pins. */
+.pins-key {
+  position: absolute; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; border-radius: inherit;
+  background: none; color: inherit; cursor: pointer;
+}
+.pins-key:hover, .pins-key[aria-expanded="true"] { box-shadow: inset 0 0 0 3px #5ea9dc; }
+.pins-key:focus-visible { outline: 2px solid var(--one); outline-offset: 3px; }
+.pins-hint {
+  position: absolute; left: 50%; bottom: 10px; translate: -50% 0; padding: 1px 9px 2px;
+  border: 1px solid #66757c; border-radius: 9px; font-size: 11px; color: #c9d3d8;
+}
+.pins-key:hover .pins-hint, .pins-key[aria-expanded="true"] .pins-hint { border-color: #5ea9dc; color: #fff; }
+
+/* The myRIO's pins: A, B and C as their pin rows, the bench's pins labeled with what they read now */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pins {
+  position: fixed; inset: auto; margin: 0; padding: 0; width: max-content; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+  border: 1px solid var(--quiet); border-radius: 7px; background: var(--case); color: var(--ink); box-shadow: 0 6px 22px rgb(0 0 0 / 0.28);
+}
+.pins:focus { outline: none; }
+.pins:not(.placed) { opacity: 0; }
+.pins-head { padding: 10px 10px 0 14px; cursor: grab; touch-action: none; user-select: none; }
+.pins-head:active { cursor: grabbing; }
+.pins-head h2 { margin: 0; }
+.pins-head button[aria-pressed="true"] { background: var(--active); border-color: var(--active); color: var(--active-ink); }
+.pins-note { margin: 4px 14px 12px; color: var(--quiet); font-size: 13px; }
+.pins-drawing { display: flex; flex-wrap: wrap; align-items: start; gap: 18px 30px; padding: 0 16px 16px; }
+.pins.as-table :is(.pins-drawing, .pins-note) { display: none; }
+.pins.as-table .pins-head { padding-bottom: 10px; }
+.connector h3 { margin: 0 0 7px; }
+.connector h3 b { margin-right: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.connector .rows { display: grid; grid-auto-rows: 16px; align-items: center; }
+.connector.two .rows { grid-template-columns: minmax(92px, max-content) 10px 10px minmax(72px, max-content); }
+.connector.one .rows { grid-template-columns: 14px minmax(118px, max-content); }
+.connector .strip { grid-column: 2 / 4; grid-row: 1 / -1; align-self: stretch; margin: -3px -1px; border-radius: 2px; background: #111314; box-shadow: inset 0 0 0 1px #3a3f42; }
+.connector.one .strip {
+  grid-column: 1; margin: -1px 0;
+  background: repeating-linear-gradient(#3c8a4a 0 15px, #2c6b38 15px 16px); box-shadow: inset 0 0 0 1px #24592f;
+}
+.connector .dot { justify-self: center; width: 4px; height: 4px; border-radius: 50%; background: #8a7442; }
+.connector .dot.used { width: 5px; height: 5px; background: #e0bd6a; }
+.connector.one .dot { width: 7px; height: 7px; background: #9aa1a4; box-shadow: inset 0 0 0 1.5px #5d6468; }
+.connector.one .dot.used { background: #e3e6e8; }
+.connector .dot.mark { box-shadow: 0 0 0 1.5px #111314, 0 0 0 3.5px #6fd08f; }
+.connector .lbl { display: flex; align-items: center; gap: 6px; padding: 0 9px; white-space: nowrap; font-size: 12px; color: var(--quiet); }
+.connector .lbl.left { flex-direction: row-reverse; }
+.connector .lbl small { min-width: 15px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.connector .lbl.left small { text-align: right; }
+.connector .lbl.mark { color: var(--ink); font-weight: 600; }
+.connector .lbl.mark small { color: var(--quiet); font-weight: 400; }
+.connector .st { min-width: 31px; padding: 0 5px; border-radius: 3px; font-size: 11px; font-style: normal; font-weight: 400; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.connector .st:empty { display: none; }
+.connector .st[data-state="high"] { background: var(--active); color: var(--active-ink); }
+.connector .st[data-state="low"] { box-shadow: inset 0 0 0 1px var(--edge); color: var(--quiet); }
+.connector .st[data-state="v"] { min-width: 54px; text-align: right; color: var(--ink); }
+.pins-list { margin: 0 14px 14px; border-collapse: collapse; font-size: 13px; }
+.pins-list th, .pins-list td { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--edge); text-align: left; font-weight: 400; vertical-align: top; }
+.pins-list thead th { color: var(--quiet); }
+.pins-list td:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Boards drawn in SVG at 1:1, with the page's own controls on them at --x, --y */
 .em, .breadboard { position: relative; width: 100%; }

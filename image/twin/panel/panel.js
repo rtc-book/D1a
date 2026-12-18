@@ -101,6 +101,7 @@ function setUp(r) {
   for (const p of document.querySelectorAll('[data-part]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.part));
   setupId = s.id;
   cablesSoon();
+  markPins();
 }
 for (const s of Bench.SETUPS) {
   const b = document.createElement('button');
@@ -152,6 +153,115 @@ for (const b of document.querySelectorAll('[popovertarget]')) {
   menu.addEventListener('toggle', (e) => { b.setAttribute('aria-expanded', e.newState === 'open'); if (e.newState === 'open') place(); });
   for (const what of ['scroll', 'resize']) addEventListener(what, () => { if (menu.matches(':popover-open')) place(); }, { passive: true });
 }
+
+// ---- The myRIO's pins ----
+
+// Clicking the myRIO opens a card with connectors A, B and C as their pin rows.
+// Each pin the bench uses is labeled with its number and signal and shows what
+// it reads now; the selected lab's pins are marked. A table holds the same.
+// The card stays open while the bench is used, and can be dragged by its title.
+const pinsCard = $('pins'), pinViews = [];
+let pinsOpen = false, pinsAt = null, pinsHadFocus = false;
+for (const [conn, count, what] of [['A', 34, 'breadboard'], ['B', 34, 'keypad and display'], ['C', 20, 'EM board']]) {
+  const two = count === 34, box = document.createElement('div'), rows = document.createElement('div');
+  box.className = `connector ${two ? 'two' : 'one'}`;
+  box.innerHTML = `<h3><b>${conn}</b>${what}</h3>`;
+  rows.className = 'rows';
+  rows.style.gridTemplateRows = `repeat(${two ? count / 2 : count}, 16px)`;
+  rows.innerHTML = '<span class="strip"></span>';
+  for (let k = 1; k <= count; k++) {
+    const row = two ? Math.ceil(k / 2) : k, left = two && k % 2 === 1, dot = document.createElement('i');
+    dot.className = 'dot';
+    dot.style.gridArea = `${row} / ${two ? (left ? 2 : 3) : 1}`;
+    rows.append(dot);
+    const p = Bench.PINS.find((x) => x.conn === conn && x.pin === k);
+    if (!p) continue;
+    const label = document.createElement('span');
+    dot.classList.add('used');
+    label.className = left ? 'lbl left' : 'lbl';
+    label.style.gridArea = `${row} / ${two ? (left ? 1 : 4) : 2}`;
+    label.title = `${conn} ${k} ${p.name}: ${p.use}`;
+    label.innerHTML = `<small>${k}</small><span>${p.name}</span><em class="st"></em>`;
+    rows.append(label);
+    const tr = $('pins-rows').insertRow();
+    tr.innerHTML = `<th scope="row">${conn} ${k}</th><td>${p.name}</td><td>${p.use}</td><td></td><td></td>`;
+    pinViews.push({ p, dot, label, st: label.querySelector('.st'), used: tr.cells[3], now: tr.cells[4], shown: null });
+  }
+  box.append(rows);
+  $('pins-drawing').append(box);
+}
+function markPins() {
+  const all = setupId === 'all', name = Bench.SETUPS.find((x) => x.id === setupId).name;
+  $('pins-note').textContent = `Marked: the pins used in ${all ? 'the labs' : name}. Point at a pin to see what it's for.`;
+  $('pins-in').textContent = all ? 'In a lab' : `In ${name}`;
+  for (const v of pinViews) {
+    const on = all ? v.p.setups.length > 0 : v.p.setups.includes(setupId);
+    v.dot.classList.toggle('mark', on);
+    v.label.classList.toggle('mark', on);
+    v.used.textContent = on ? 'yes' : 'no';
+  }
+}
+function drawPins() {
+  if (!pinsOpen || !state.pins) return;
+  for (const v of pinViews) {
+    const s = Bench.pinState(v.p, state.pins);
+    if (s === v.shown) continue;
+    v.shown = s;
+    v.st.textContent = v.now.textContent = s;
+    v.st.dataset.state = s === 'high' || s === 'low' ? s : 'v';
+  }
+}
+// Beside the myRIO, on whichever side has room, or where it was dragged to.
+function placePins() {
+  const w = pinsCard.offsetWidth, h = pinsCard.offsetHeight;
+  const fit = (x, y) => [Math.max(8, Math.min(x, innerWidth - w - 8)), Math.max(8, Math.min(y, innerHeight - h - 8))];
+  let at = pinsAt;
+  if (!at) {
+    const r = $('myrio').getBoundingClientRect();
+    at = [r.right + 12 + w <= innerWidth - 8 ? r.right + 12 : r.left - 12 - w >= 8 ? r.left - 12 - w : (innerWidth - w) / 2, r.top];
+  }
+  const [x, y] = fit(...at);
+  pinsCard.style.left = `${x}px`;
+  pinsCard.style.top = `${y}px`;
+  pinsCard.classList.add('placed');
+}
+$('pins-key').addEventListener('click', () => pinsCard.togglePopover());
+$('pins-close').addEventListener('click', () => pinsCard.hidePopover());
+pinsCard.addEventListener('beforetoggle', (e) => {
+  if (e.newState === 'closed') pinsHadFocus = pinsCard.contains(document.activeElement);
+  else pinsCard.classList.remove('placed');
+});
+pinsCard.addEventListener('toggle', (e) => {
+  pinsOpen = e.newState === 'open';
+  $('pins-key').setAttribute('aria-expanded', pinsOpen);
+  if (pinsOpen) {
+    pinsAt = null;
+    for (const v of pinViews) v.shown = null;
+    markPins(); drawPins(); placePins();
+    pinsCard.focus({ preventScroll: true });
+  } else if (pinsHadFocus) $('pins-key').focus();
+});
+for (const what of ['scroll', 'resize']) addEventListener(what, () => { if (pinsOpen) placePins(); }, { passive: true });
+function showPinsTable(on) {
+  $('pins-table').setAttribute('aria-pressed', on);
+  pinsCard.classList.toggle('as-table', on);
+  $('pins-list').classList.toggle('sr-only', !on);
+}
+showPinsTable(kept('pins-table', false));
+$('pins-table').addEventListener('click', () => {
+  const on = $('pins-table').getAttribute('aria-pressed') !== 'true';
+  showPinsTable(on);
+  keep('pins-table', on);
+  if (pinsOpen) placePins();
+});
+pinsCard.querySelector('.pins-head').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  const head = e.currentTarget, r = pinsCard.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+  const move = (m) => { pinsAt = [m.clientX - dx, m.clientY - dy]; placePins(); };
+  head.setPointerCapture(e.pointerId);
+  head.addEventListener('pointermove', move);
+  head.addEventListener('lostpointercapture', () => head.removeEventListener('pointermove', move), { once: true });
+});
 
 // ---- Keypad ----
 
@@ -759,7 +869,7 @@ async function frame(now) {
   try {
     await ask();
     misses = 0;
-    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds();
+    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds(); drawPins();
   } catch (e) {
     if (++misses > 3) {
       $('status').textContent = 'The twin isn\'t answering. Run a lab on the twin to start it.';
