@@ -478,8 +478,8 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .ampin:has(:focus-visible) { outline: 2px solid var(--one); outline-offset: 2px; }
 
 /* The breadboard: lab 5's circuit, with or without the debouncing circuit */
-.breadboard .debounced, .breadboard[data-debounced] .simple { display: none; }
-.breadboard[data-debounced] .debounced { display: inline; }
+.breadboard .bb .debounced, .breadboard[data-debounced] .bb .simple { display: none; }
+.breadboard[data-debounced] .bb .debounced { display: inline; }
 .lever {
   position: absolute; left: calc(158 / 284 * 100%); top: 109px; width: 60px; height: 32px; translate: -50% -50%; padding: 0;
   border: 0; border-radius: 4px; background: transparent; touch-action: none;

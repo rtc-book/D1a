@@ -138,3 +138,13 @@ test('the plain circuit is the switch between A/DIO0 and ground', () => {
   assert.match(s, /<circle class="term" data-node="no" data-jack="breadboard.no"/);
   assert.match(s, /<circle class="term" data-node="gnd" data-jack="breadboard.com"/);
 });
+
+test('Breadboard view shows no schematic', () => {
+  // The breadboard shows its debouncing parts by class; the schematics have the
+  // same class names, so the rules that show them stay in the breadboard's drawing.
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  for (const [, sel, body] of css.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+    if (!/display:\s*(?!none)/.test(body)) continue;
+    for (const s of sel.split(',')) if (/\.(debounced|simple)\b/.test(s) && !/\.schem/.test(s)) assert.match(s, /\.bb /, `${s.trim()} would show a schematic`);
+  }
+});
