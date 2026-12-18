@@ -232,6 +232,10 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
   display: grid; gap: 14px; align-items: start; position: relative;
   grid-template-columns: minmax(0, 1fr) 80px;
   grid-template-rows: 30px;
+  grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "gen    gen" "scope  scope";
+}
+/* The motor's drawer has a row only while it's open. */
+.bench[data-drawer="open"] {
   grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "motor  motor" "gen    gen" "scope  scope";
 }
 .case, .part { min-width: 0; }
@@ -247,21 +251,32 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 @media (min-width: 700px) {
   .bench {
     grid-template-columns: 284px 80px minmax(0, 1fr);
+    grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "scope  scope    scope";
+  }
+  .bench[data-drawer="open"] {
     grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "motor  motor    motor" "scope  scope    scope";
   }
 }
+/* From 900 px the scope is right under the EM board, or under the open drawer,
+   with the generator to its left: under the keypad up to 1149 px, beside the
+   scope from 1150 px. */
 @media (min-width: 900px) {
   .bench {
     row-gap: 28px;
     grid-template-columns: 284px 80px 284px minmax(0, 1fr);
-    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" "gen   scope    scope  scope";
+    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    scope  scope" "gen   .        scope  scope";
+  }
+  .bench[data-drawer="open"] {
+    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" "gen   .        scope  scope";
   }
   .scope { align-self: stretch; }
 }
-@media (min-width: 1320px) {
+@media (min-width: 1150px) {
   .bench {
-    grid-template-columns: 284px 80px minmax(0, 600px) minmax(0, 1fr);
-    grid-template-areas: ".     computer supply ." "bread myrio    em     gen" "keys  myrio    motor  gen" "scope scope    scope  scope";
+    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    gen    scope";
+  }
+  .bench[data-drawer="open"] {
+    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" ".     .        gen    scope";
   }
 }
 @media (min-width: 940px) {

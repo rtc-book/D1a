@@ -416,3 +416,47 @@ test('the can shows the motor\'s numbers and opens the drawer', () => {
   for (const id of ['can-speed', 'can-turns', 'can-current']) assert.ok(button[1].includes(`id="${id}"`), id);
   assert.match(html, /<section class="case motor" id="motor" data-part="motor" hidden>/, 'closed until clicked');
 });
+
+// The bench's grid templates in panel.css, by the least width they're for and
+// whether the drawer is open: { '900': [['.', 'computer', ...], ...], '900 open': ... }.
+function benchAreas() {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = {}, media = [], re = /([^{}]+)\{|\}/g;
+  let m;
+  while ((m = re.exec(css))) {
+    if (m[0] === '}') { media.pop(); continue; }
+    const sel = m[1].trim();
+    if (sel.startsWith('@')) { media.push(sel); continue; }
+    const end = css.indexOf('}', re.lastIndex), body = css.slice(re.lastIndex, end);
+    re.lastIndex = end + 1;
+    const areas = /grid-template-areas:\s*([^;]+);/.exec(body);
+    if (!areas || !/^\.bench(\[data-drawer="open"\])?$/.test(sel)) continue;
+    const at = media.map((s) => /min-width: (\d+)px/.exec(s)?.[1]).filter(Boolean).pop() ?? '0';
+    out[at + (sel.includes('open') ? ' open' : '')] = [...areas[1].matchAll(/"([^"]*)"/g)].map((r) => r[1].trim().split(/\s+/));
+  }
+  return out;
+}
+const rowsOf = (rows, area) => rows.flatMap((r, i) => (r.includes(area) ? [i] : []));
+
+test('the scope is under the EM board, or under the open drawer, with the generator to its left', () => {
+  const t = benchAreas();
+  assert.deepEqual(Object.keys(t).sort(), ['0', '0 open', '1150', '1150 open', '700', '700 open', '900', '900 open']);
+  for (const w of ['900', '1150']) {
+    const closed = t[w], open = t[`${w} open`];
+    assert.equal(rowsOf(closed, 'scope')[0], Math.max(...rowsOf(closed, 'em')) + 1, `${w}: the scope right under the EM board`);
+    assert.equal(rowsOf(open, 'scope')[0], Math.max(...rowsOf(open, 'motor')) + 1, `${w} open: the scope right under the drawer`);
+    for (const [k, rows] of [[w, closed], [`${w} open`, open]]) {
+      const row = rows.find((r) => r.includes('gen') && r.includes('scope'));
+      assert.ok(row && row.indexOf('gen') < row.indexOf('scope'), `${k}: the generator left of the scope`);
+    }
+  }
+  for (const k of ['1150', '1150 open']) assert.deepEqual(rowsOf(t[k], 'gen'), rowsOf(t[k], 'scope'), `${k}: side by side`);
+});
+
+test('the closed drawer takes no room, and the myRIO spans the breadboard and keypad rows', () => {
+  const t = benchAreas();
+  for (const [k, rows] of Object.entries(t)) {
+    assert.equal(rows.flat().includes('motor'), k.endsWith('open'), k);
+    assert.deepEqual(rowsOf(rows, 'myrio'), [...rowsOf(rows, 'bread'), ...rowsOf(rows, 'keys')], `${k}: the myRIO's subgrid`);
+  }
+});
