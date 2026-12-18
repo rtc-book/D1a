@@ -13,7 +13,7 @@
 #include <pthread.h>
 #include <stdint.h>
 
-#define T1A_VERSION 2
+#define T1A_VERSION 3
 #define T1A_SHM "/dev/shm/t1a-twin"
 
 #define PS_NS 1000LL
@@ -73,6 +73,7 @@ typedef struct {
   int32_t pid;                        /* 0: none */
   uint32_t runs;                      /* programs started so far */
   char name[64];
+  char source[64];                    /* its source, as the panel shows it: lab4/main.c */
   int64_t started;                    /* board time it started */
   int64_t lost;                       /* ps dropped because the computer was behind */
   uint64_t violations;                /* accesses in the hardware's past: must be 0 */

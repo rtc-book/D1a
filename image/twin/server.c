@@ -6,10 +6,14 @@
  *   GET  /state?...        the T1a's state, and an oscilloscope trace, as JSON
  *   POST /input            inputs, one a line: "key 5", "gen sine 2 10", ...
  *
- * usage: twin-server [--port N] [--shm FILE] [--panel FOLDER]
+ * usage: twin-server [--port N] [--shm FILE] [--panel FOLDER] [--workspace FOLDER]
+ *
+ * With --workspace, the state says where the workspace runs labs (its
+ * .myrio/target), so the panel can say when they run on the board instead.
  */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
@@ -179,11 +183,30 @@ static void chart(Text *t, double seconds) {
   add(t, "]}");
 }
 
+static char workspace[4096];
+
+/* Where labs run, read as myrio reads it: the workspace's .myrio/target without
+ * its white space. No file, or an empty one, is the board. */
+static const char *target(void) {
+  char path[sizeof workspace + 16], text[64] = "", word[64];
+  size_t n = 0;
+  snprintf(path, sizeof path, "%s/.myrio/target", workspace);
+  FILE *f = fopen(path, "r");
+  if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+  for (const char *p = text; *p; p++) if (!isspace((unsigned char)*p) && n < sizeof word - 1) word[n++] = *p;
+  word[n] = 0;
+  return !n || !strcmp(word, "board") ? "board" : !strcmp(word, "twin") ? "twin" : "unknown";
+}
+
 static void state(Text *t, const View *v) {
   static const char *const waves[] = {"off", "sine", "square", "triangle"};
+  const char *where = workspace[0] ? target() : NULL;
   t1a_lock(s);
   add(t, "{\"t\":%.6f,\"running\":%s,\"name\":", (double)s->front * 1e-12, s->pid ? "true" : "false");
   add_string(t, s->name, sizeof s->name);
+  add(t, ",\"source\":");
+  add_string(t, s->source, sizeof s->source);
+  if (where) add(t, ",\"target\":\"%s\"", where);
   add(t, ",\"since\":%.6f,\"paused\":%s,\"runs\":%u,\"outOfOrder\":%llu,\"unsimulated\":[",
       (double)(s->front - s->started) * 1e-12, s->paused ? "true" : "false", s->runs, (unsigned long long)s->violations);
   const char *comma = "";
@@ -374,6 +397,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "--port")) port = atoi(argv[i + 1]);
     else if (!strcmp(argv[i], "--shm")) shm = argv[i + 1];
     else if (!strcmp(argv[i], "--panel")) snprintf(panel, sizeof panel, "%s", argv[i + 1]);
+    else if (!strcmp(argv[i], "--workspace")) snprintf(workspace, sizeof workspace, "%s", argv[i + 1]);
   }
   signal(SIGPIPE, SIG_IGN);
   int l = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0), one = 1;

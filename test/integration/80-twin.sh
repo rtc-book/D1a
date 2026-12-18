@@ -60,6 +60,8 @@ run_pid=$!
 wait_for '"Volts: ' && pass "the panel's server shows the display" || fail "the panel's server shows the display" "$(cat /tmp/twin.log; curl -s "$panel/state" | head -c 600)"
 assert_contains "$(cat /tmp/twin.log)" "myrio: the twin's panel is at http://localhost:4770" "run says where the panel is"
 assert_contains "$(curl -s "$panel/")" "<title>T1a twin</title>" "the panel's page is served"
+assert_contains "$(curl -s "$panel/state")" '"source":"twin-demo/main.c"' "the state names the program's source"
+assert_contains "$(curl -s "$panel/state")" '"target":"twin"' "the state says labs run on the twin"
 [ "$(input 'type 2')" = 204 ] && pass "the panel's inputs are accepted" || fail "the panel's inputs are accepted"
 [ "$(input 'what')" = 400 ] && pass "what isn't an input is refused" || fail "what isn't an input is refused"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://example.com' -d 'type 2' "$panel/input")" = 403 ] && pass "another site's page can't send inputs" || fail "another site's page can't send inputs"
@@ -72,6 +74,9 @@ wait_for '"running":false' && pass "the panel says no program is running" || fai
 [ "$(input 'ampin dio3')" = 204 ] && wait_for '"ampin":"dio3"' && pass "the state has the switch" || fail "the state has the switch" "$(curl -s "$panel/state" | head -c 400)"
 [ "$(input 'lab lab7')" = 204 ] && wait_for '"lab":7' && wait_for '"ampin":"ao0"' && pass "the state has the last lab" || fail "the state has the last lab" "$(curl -s "$panel/state" | head -c 400)"
 curl -s "$panel/state" | grep -q '"pins":{"a":' && pass "the state has the pins" || fail "the state has the pins" "$(curl -s "$panel/state" | head -c 400)"
+# Where labs run, from the workspace's .myrio/target, as it changes.
+myrio target board >/dev/null && wait_for '"target":"board"' && pass "the state says when labs run on the myRIO" || fail "the state says when labs run on the myRIO" "$(curl -s "$panel/state" | head -c 200)"
+printf ' twin\n\n' > .myrio/target && wait_for '"target":"twin"' && pass "the target is read as myrio reads it" || fail "the target is read as myrio reads it" "$(curl -s "$panel/state" | head -c 200)"
 [ "$(input 'ampin left')" = 400 ] && pass "a position that isn't one is refused" || fail "a position that isn't one is refused"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$panel/bench.js")" = 200 ] && pass "bench.js is served" || fail "bench.js is served"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$panel/cables.js")" = 200 ] && pass "cables.js is served" || fail "cables.js is served"

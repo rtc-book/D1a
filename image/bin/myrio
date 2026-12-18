@@ -238,10 +238,12 @@ where_runs() {
 # the program's instructions, doesn't depend on this computer's environment.
 # T1A_* variables are for the clock plugin; -U keeps them from the program.
 use_twin() {
-  local v names=T1A_NAME
-  on_twin=(env -i PATH=/usr/bin:/bin HOME=/home/admin USER=admin TERM=xterm "T1A_NAME=$name")
+  local v names=T1A_NAME,T1A_SOURCE source=$name
+  # The panel shows the program's source: main.c, which every lab has.
+  [ ! -f "${lab:-}/main.c" ] || source=$name/main.c
+  on_twin=(env -i PATH=/usr/bin:/bin HOME=/home/admin USER=admin TERM=xterm "T1A_NAME=$name" "T1A_SOURCE=$source")
   for v in $(compgen -e T1A_); do
-    [ "$v" != T1A_NAME ] || continue
+    [ "$v" != T1A_NAME ] && [ "$v" != T1A_SOURCE ] || continue
     on_twin+=("$v=${!v}"); names+=,$v
   done
   # A fast run has a T1a of its own, at rest, so each gives the same results.
@@ -256,7 +258,7 @@ use_twin() {
   ulimit -c 0
   [ "${T1A_UNPACED:-}" != 1 ] || return 0   # over too soon to watch
   if ! panel_answers; then
-    setsid -f "$twin/twin-server" --port "$panel_port" </dev/null >/tmp/twin-server.log 2>&1 || true
+    setsid -f "$twin/twin-server" --port "$panel_port" --workspace "$root" </dev/null >/tmp/twin-server.log 2>&1 || true
     for _ in $(seq 40); do panel_answers && break; sleep 0.05; done
   fi
   if panel_answers; then echo "myrio: the twin's panel is at http://localhost:$panel_port"

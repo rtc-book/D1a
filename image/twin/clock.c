@@ -12,6 +12,7 @@
  * Environment, all optional:
  *   T1A_SHM     the simulated T1a's shared memory (default /dev/shm/t1a-twin)
  *   T1A_NAME    the program's name on the panel
+ *   T1A_SOURCE  its source on the panel, such as lab4/main.c (default: the name)
  *   T1A_SCRIPT  a file of inputs, "<ms since the program started> <command>"
  *   T1A_EPOCH   the program's date and time at its start, in s since 1970
  *   T1A_UNPACED 1: as fast as the computer can, not in real time
@@ -1368,7 +1369,7 @@ static int occupied(void) {
 }
 
 static void start(void) {
-  const char *name = getenv("T1A_NAME"), *script = getenv("T1A_SCRIPT"), *date = getenv("T1A_EPOCH");
+  const char *name = getenv("T1A_NAME"), *source = getenv("T1A_SOURCE"), *script = getenv("T1A_SCRIPT"), *date = getenv("T1A_EPOCH");
   t1a_lock(hw);
   if (occupied()) {
     fprintf(stderr, "twin: the T1a twin is already running %s\n", hw->name);
@@ -1385,6 +1386,7 @@ static void start(void) {
   hw->unsimulated = 0;
   hw->paused = 0;
   snprintf(hw->name, sizeof hw->name, "%s", name ? name : "a program");
+  snprintf(hw->source, sizeof hw->source, "%s", source ? source : hw->name);
   t1a_lab_starts(hw, hw->front, name);          /* before the script's inputs, which may move the switch again */
   if (script) load_script(script);
   t1a_unlock(hw);
