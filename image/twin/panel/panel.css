@@ -104,7 +104,7 @@ h2 button::before {
 h2 button:hover::before { border-top-color: var(--ink); }
 .folded h2 button:hover::before { border-top-color: transparent; border-left-color: var(--ink); }
 .case.folded { flex: none; padding-bottom: 9px; }
-.case.folded > :not(.head, .shaft), .case.folded .head > :not(h2, .bnc, .inputs), .case.folded .shaft > :not(h2) { display: none; }
+.case.folded > :not(.head), .case.folded .head > :not(h2, .bnc, .inputs, .readouts) { display: none; }
 .screen { border-radius: 4px; background: var(--screen); color: var(--screen-ink); overflow: clip; }
 .plot { position: relative; touch-action: pan-y; }
 .plot:focus-visible { outline-offset: -2px; }
@@ -207,23 +207,21 @@ input[type="checkbox"] { margin: 0 4px 2px 0; }
 @media (max-width: 559px) {
   #measures { font-size: 12px; }
   #measures th, #measures td { padding-inline: 6px; }
-  .motor dl { flex-wrap: wrap; }
 }
 #measures .chip { display: inline-block; }
 
-/* Motor */
-.motor { display: grid; gap: 12px 16px; }
-.shaft { display: grid; align-content: start; gap: 5px; min-width: 0; }
-#wheel { height: 160px; }
-.hand { display: grid; grid-template-columns: 1fr auto; }
-.hand input { grid-column: 1 / -1; width: 100%; margin: 3px 0 4px; }
-.motor .screen { display: flex; flex-direction: column; }
-.motor dl { display: flex; justify-content: space-between; gap: 4px 12px; padding: 9px 14px 2px; }
-.motor dl div { display: grid; grid-template-columns: auto auto; gap: 0 12px; }
-dt { grid-column: 1 / -1; color: var(--screen-quiet); font-size: 13px; }
-dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; }
+/* The motor's drawer, under the EM board: its head always shows the readouts. */
+.motor .head { gap: 4px 22px; }
+.motor h2 { flex: none; }
+.readouts { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.readouts div { display: flex; align-items: baseline; gap: 8px; }
+dt { color: var(--quiet); font-size: 13px; }
+dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 #rpm { font-weight: 600; }
-.motor .plot { flex: 1; min-height: 130px; }
+.motor .plot { height: 130px; }
+.motor .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 28px; }
+.hand { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: min(100%, 300px); }
+.hand input { grid-column: 1 / -1; width: 100%; margin: 3px 0 4px; }
 #speeds { position: absolute; inset: 0; height: 100%; }
 #strip .tip { top: 10px; }
 
@@ -234,7 +232,7 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
   display: grid; gap: 14px; align-items: start; position: relative;
   grid-template-columns: minmax(0, 1fr) 80px;
   grid-template-rows: 30px;
-  grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "gen    gen" "scope  scope" "motor  motor";
+  grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "motor  motor" "gen    gen" "scope  scope";
 }
 .case, .part { min-width: 0; }
 .breadboard { grid-area: bread; justify-self: end; }
@@ -249,11 +247,8 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 @media (min-width: 700px) {
   .bench {
     grid-template-columns: 284px 80px minmax(0, 1fr);
-    grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "scope  scope    scope" "motor  motor    motor";
+    grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "motor  motor    motor" "scope  scope    scope";
   }
-}
-@media (min-width: 560px) {
-  .motor { grid-template-columns: 236px minmax(0, 1fr); }
 }
 @media (min-width: 900px) {
   .bench {
@@ -265,15 +260,13 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 }
 @media (min-width: 1320px) {
   .bench {
-    grid-template-columns: 284px 80px 284px 142px minmax(0, 1fr);
-    grid-template-areas: ".     computer supply supply ." "bread myrio    em     em     motor" "keys  myrio    gen    scope  scope";
+    grid-template-columns: 284px 80px minmax(0, 600px) minmax(0, 1fr);
+    grid-template-areas: ".     computer supply ." "bread myrio    em     gen" "keys  myrio    motor  gen" "scope scope    scope  scope";
   }
-  .motor { align-self: stretch; }
-  .motor dl { flex-wrap: wrap; gap: 4px 24px; }
 }
 @media (min-width: 940px) {
   .scope .plot { min-height: 240px; }
-  dd { font-size: 17px; }
+  dd { font-size: 16px; }
 }
 
 /* A part the selected lab doesn't use is dimmed: its colors drained and a light
@@ -305,7 +298,6 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .cables .halo { fill: none; stroke: #c9d0d3; }
 .cables .core { stroke: #1b1e20; }
 .cables .usb-wire { stroke: #8f989d; }
-.cables .encoder-wire { stroke: #5e666b; }
 .cables .probe-wire { stroke: #6f777c; }
 .cables .nickel { fill: #c7cbc9; stroke: #7f8582; stroke-width: 0.8; }
 .cables .boot { fill: #1b1e20; stroke: var(--cable-edge); stroke-width: 0.8; }
@@ -449,7 +441,7 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 
 /* Boards drawn in SVG at 1:1, with the page's own controls on them at --x, --y */
 .em, .breadboard { position: relative; width: 100%; }
-.em { max-width: 440px; }
+.em { max-width: 600px; }
 .breadboard { width: 284px; max-width: 100%; }
 .pcb, .bb { display: block; width: 100%; height: auto; }
 .pcb { filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.3)); }
@@ -463,7 +455,13 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .trace { fill: none; stroke: #c8cbc4; stroke-width: 1.6; }
 /* The traces that reach the amplifier are live. */
 .em[data-ampin="dio3"] .trace.dio3, .em[data-ampin="ao0"] .trace.ao0, .em:is([data-ampin="dio3"], [data-ampin="ao0"]) .trace.out { stroke: #b8661f; stroke-width: 2.4; }
-.em > button, .ampin { position: absolute; left: calc(var(--x) / 440 * 100%); top: calc(var(--y) / 300 * 100%); translate: -50% -50%; }
+.em > :is(button, canvas, output), .ampin { position: absolute; left: calc(var(--x) / 600 * 100%); top: calc(var(--y) / 372 * 100%); translate: -50% -50%; }
+/* The chuck's end and the speed, beside the board. */
+#wheel { width: calc(60 / 600 * 100%); aspect-ratio: 1; }
+#wheel-speed { padding: 1px 9px 2px; border: 1px solid var(--edge); border-radius: 999px; background: var(--case); font-size: 12px; white-space: nowrap; }
+.aside { fill: var(--quiet); font-size: 9px; }
+/* The motor, part of the EM board, dims when the setup doesn't use it. */
+.em [data-dims].unused { opacity: 0.35; filter: grayscale(1); transition: opacity 0.2s; }
 .tact {
   width: 26px; height: 26px; padding: 0; border: 0; border-radius: 2px; touch-action: none;
   background: radial-gradient(circle, #2b2f31 0 7.5px, #15181a 8px 8.8px, transparent 9.2px), linear-gradient(135deg, #d8dcde, #a8aeb1);
@@ -494,8 +492,6 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .bb-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 13px; }
 #edges { color: var(--quiet); }
 
-/* The motor's case holds the jacks where its leads and encoder cable leave it. */
-.wheel { position: relative; }
 
 /* BNC jacks on the instruments */
 .bnc { display: inline-flex; align-items: center; gap: 5px; position: relative; }

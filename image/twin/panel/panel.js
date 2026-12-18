@@ -99,7 +99,9 @@ function setUp(r) {
   $('setup-key').textContent = `Lab setup: ${s.name}`;
   for (const b of $('menu-lab').children) b.setAttribute('aria-pressed', b.dataset.setup === s.id);
   for (const p of document.querySelectorAll('[data-part]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.part));
+  for (const p of document.querySelectorAll('[data-dims]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.dims));
   setupId = s.id;
+  folds.motor(!Bench.drawerOpen(s.id));
   cablesSoon();
   markPins();
 }
@@ -127,13 +129,18 @@ function showMeasures(on) {
 }
 $('measure').addEventListener('click', () => { const on = $('measures').hidden; showMeasures(on); keep('measure', on); });
 
-// An instrument folds away to its name, and stays that way.
-const folded = kept('folded', []);
+// An instrument folds away to its name, and stays that way. The motor's drawer
+// follows the lab setup instead: open for a setup that uses the motor, and as
+// clicked until the setup changes.
+const folded = kept('folded', []), folds = {};
 for (const id of ['generator', 'scope', 'motor']) {
   const b = $(id).querySelector('h2 button');
-  const fold = (on) => { $(id).classList.toggle('folded', on); b.setAttribute('aria-expanded', !on); };
-  fold(folded.includes(id));
-  b.addEventListener('click', () => { fold(!$(id).classList.contains('folded')); keep('folded', [...document.querySelectorAll('.folded')].map((e) => e.id)); });
+  folds[id] = (on) => { $(id).classList.toggle('folded', on); b.setAttribute('aria-expanded', !on); };
+  if (id !== 'motor') folds[id](folded.includes(id));
+  b.addEventListener('click', () => {
+    folds[id](!$(id).classList.contains('folded'));
+    keep('folded', ['generator', 'scope'].filter((x) => $(x).classList.contains('folded')));
+  });
 }
 
 // Escape closes a menu. Browsers do that too, but not VS Code's tab.
@@ -647,112 +654,42 @@ function drawShape() {
   $('shape').setAttribute('aria-label', `One period of a ${wave} wave: ${text}, ${volt(low)} to ${volt(high)}`);
 }
 
-// The motor, in three dimensions: x along the shaft to the flywheel, y up and z
-// across. The flywheel's radius is 1. Everything is cylinders, boxes and disks.
-const [SY, CY, SP, CP] = [Math.sin(0.74), Math.cos(0.74), Math.sin(0.27), Math.cos(0.27)];   // the eye's yaw and pitch
-const unit = (v) => v.map((x) => x / Math.hypot(...v));
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const EYE = [CY * CP, SP, -SY * CP], LIGHT = unit([0.5, 0.8, -0.45]), HALF = unit(LIGHT.map((v, k) => v + EYE[k]));
-const flat = (x, y, z) => [x * SY + z * CY, x * CY * SP - y * CP - z * SY * SP];
-// A material: its color, how much it shines, and how sharply.
-const BLACK = [[38, 41, 43], 90, 9], PLASTIC = [[52, 56, 58], 40, 5], STEEL = [[150, 157, 162], 105, 14], PRINTED = [[176, 181, 177], 12, 3], BOARD = [[92, 60, 118], 14, 4];
-function lit([color, shine, sharp], normal) {
-  const d = 0.42 + 0.72 * Math.max(0, dot(normal, LIGHT)), s = shine * Math.max(0, dot(normal, HALF)) ** sharp;
-  return `rgb(${color.map((v) => Math.min(255, Math.round(v * d + s))).join(' ')})`;
-}
-function solid(g, points, fill) {
-  g.fillStyle = fill;
-  g.beginPath();
-  for (const p of points) g.lineTo(...flat(...p));
-  g.fill();
-}
-// The side of a cylinder around the shaft's line, from x0 to x1.
-function tube(g, x0, x1, radius, material) {
-  const edge = Math.atan2(SP, SY * CP), at = (x, a) => flat(x, radius * Math.cos(a), radius * Math.sin(a));
-  const along = flat(1, 0, 0), n = Math.hypot(...along), across = ([x, y]) => (along[0] * y - along[1] * x) / n;
-  const e0 = across(at(0, edge - Math.PI)), e1 = across(at(0, edge)), [mx, my] = flat(x0, 0, 0), P = [-along[1] / n, along[0] / n];
-  const paint = g.createLinearGradient(mx + P[0] * e0, my + P[1] * e0, mx + P[0] * e1, my + P[1] * e1);
-  for (let k = 0; k <= 16; k++) {
-    const a = edge - Math.PI + (Math.PI * k) / 16;
-    paint.addColorStop(Math.min(1, Math.max(0, (across(at(0, a)) - e0) / (e1 - e0))), lit(material, [0, Math.cos(a), Math.sin(a)]));
-  }
-  g.fillStyle = paint;
-  g.beginPath();
-  for (let k = 0; k <= 24; k++) g.lineTo(...at(x0, edge - Math.PI + (Math.PI * k) / 24));   // round the far end
-  for (let k = 0; k <= 24; k++) g.lineTo(...at(x1, edge + (Math.PI * k) / 24));             // and the near one
-  g.fill();
-}
-// Draws on the plane across the shaft at x, where the shaft is at (0, 0) and y is down.
-function face(g, x, draw) {
-  g.save();
-  g.transform(CY, -SY * SP, 0, CP, ...flat(x, 0, 0));
-  draw();
-  g.restore();
-}
+// The chuck on the motor's shaft, seen from its end: the knurled sleeve, the
+// nose with its three jaws, and a mark that turns with the shaft. Faster than
+// the eye follows, the knurl, the jaws and the mark are a smear.
 function disk(g, x, y, radius, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill(); }
-function box(g, [x0, x1], [y0, y1], [z0, z1], material) {
-  solid(g, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], lit(material, [0, 1, 0]));
-  solid(g, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], lit(material, [0, 0, -1]));
-  solid(g, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], lit(material, [1, 0, 0]));
-}
 let lastTurns = 0;
 function drawMotor() {
-  const [g, w, h] = canvas('wheel'), m = state.motor, size = Math.min(w / 4.3, h / 2.78);
-  g.translate(w / 2 + 0.83 * size, h / 2 - 0.2 * size);
-  g.scale(size, size);
-  box(g, [-3.05, 0.6], [-1.3, -1.18], [-1.1, 1.1], BOARD);
-  for (const [x, z] of [[-2.9, -0.95], [-2.9, 0.95], [0.45, -0.95], [0.45, 0.95]]) {
-    const ring = (radius) => Array.from({ length: 20 }, (_, k) => [x + radius * Math.cos(k / 3.18), -1.18, z + radius * Math.sin(k / 3.18)]);
-    solid(g, ring(0.085), '#cfae62'); solid(g, ring(0.05), '#1c1622');
-  }
-  for (const grow of [0, 0.07, 0.14]) {            // shadows on the board
-    solid(g, Array.from({ length: 24 }, (_, k) => [0.1 + (0.2 + grow) * Math.cos(k / 3.82), -1.18, (0.72 + grow) * Math.sin(k / 3.82)]), 'rgb(0 0 0 / 0.16)');
-    solid(g, [[-2.75 - grow, -1.18, -0.5 - grow], [-0.6 + grow, -1.18, -0.5 - grow], [-0.6 + grow, -1.18, 0.5 + grow], [-2.75 - grow, -1.18, 0.5 + grow]], 'rgb(0 0 0 / 0.12)');
-  }
-  tube(g, -2.85, -2.5, 0.5, PLASTIC);              // the encoder
-  tube(g, -2.5, -0.9, 0.62, BLACK);
-  box(g, [-2.05, -1.1], [-1.18, -0.2], [-0.78, 0.78], PRINTED);   // the mount, and the motor out of its front
-  tube(g, -1.1, -0.5, 0.62, BLACK);
-  face(g, -0.5, () => { disk(g, 0, 0, 0.62, '#26292b'); disk(g, 0, 0, 0.57, '#2f3335'); });
-  tube(g, -0.5, -0.36, 0.24, STEEL);
-  tube(g, -0.36, 0, 0.09, STEEL);
-  tube(g, 0, 0.3, 1, STEEL);
-  // Faster than the eye follows, the flywheel's holes and red mark are a smear.
+  const m = state.motor;
+  $('wheel-speed').textContent = `${signed(m.speed, 0)} rad/s`;
+  const [g, w, h] = canvas('wheel'), size = Math.min(w, h) / 2;
   let swept = Math.min(Math.abs(m.turns - lastTurns), 1) * 2 * Math.PI;
   lastTurns = m.turns;
+  if (!size) return;
   if (reduced.matches && swept > 0.6) swept = 2 * Math.PI;
   const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(m.speed) * swept;
-  face(g, 0.3, () => {
-    const turned = g.createConicGradient(0.5, 0, 0);   // the light on a turned face doesn't turn with it
-    for (const [at, v] of [[0, 178], [0.11, 226], [0.24, 168], [0.4, 152], [0.52, 178], [0.63, 222], [0.76, 166], [0.9, 154], [1, 178]]) turned.addColorStop(at, `rgb(${v} ${v + 4} ${v + 6})`);
-    disk(g, 0, 0, 1, '#c8ced1');
-    disk(g, 0, 0, 0.955, turned);
-    g.lineWidth = 0.012;
-    g.strokeStyle = 'rgb(0 0 0 / 0.16)';
-    for (const radius of [0.955, 0.36]) { g.beginPath(); g.arc(0, 0, radius, 0, 7); g.stroke(); }
-    for (let k = 0; k < looks; k++) {
-      g.save();
-      g.rotate(-m.turns * 2 * Math.PI + (back * k) / looks);
-      g.globalAlpha = 1 / (looks > 1 ? looks * 0.6 : 1);
-      for (let hole = 0; hole < 3; hole++) { g.rotate((2 * Math.PI) / 3); disk(g, 0, 0.63, 0.15, '#33393c'); }
-      g.fillStyle = '#c32f27';
-      g.beginPath(); g.roundRect(-0.055, -0.93, 0.11, 0.5, 0.03); g.fill();
-      g.restore();
-    }
-  });
-  tube(g, 0.3, 0.5, 0.22, STEEL);
-  face(g, 0.5, () => disk(g, 0, 0, 0.22, '#b9c0c3'));
-  tube(g, 0.5, 0.72, 0.09, STEEL);
-  face(g, 0.72, () => disk(g, 0, 0, 0.09, '#dde2e4'));
-  // Where the leads and the encoder's cable leave the motor, for the cables.
-  const at = (x, y, z) => flat(x, y, z).map((v, k) => (k ? h / 2 - 0.2 * size : w / 2 + 0.83 * size) + v * size);
-  placeJack(motorJacks[0], at(-2.3, 0.62, -0.25));
-  placeJack(motorJacks[1], at(-2.85, 0.1, 0));
-}
-const motorJacks = ['motor.leads', 'motor.encoder'].map((j) => document.querySelector(`[data-jack="${j}"]`));
-function placeJack(e, [x, y]) {
-  const left = `${x.toFixed(1)}px`, top = `${y.toFixed(1)}px`;
-  if (e.style.left !== left || e.style.top !== top) { e.style.left = left; e.style.top = top; cablesSoon(); }
+  g.translate(w / 2, h / 2);
+  g.scale(size, size);
+  const turned = g.createConicGradient(0.5, 0, 0);   // the light on a turned face doesn't turn with it
+  for (const [at, v] of [[0, 178], [0.11, 226], [0.24, 168], [0.4, 152], [0.52, 178], [0.63, 222], [0.76, 166], [0.9, 154], [1, 178]]) turned.addColorStop(at, `rgb(${v} ${v + 4} ${v + 6})`);
+  disk(g, 0, 0, 1, '#596064');
+  disk(g, 0, 0, 0.95, turned);                       // the sleeve
+  disk(g, 0, 0, 0.64, '#24282a');                    // the nose
+  disk(g, 0, 0, 0.58, '#303538');
+  disk(g, 0, 0, 0.16, '#0b0d0e');                    // the bore
+  for (let k = 0; k < looks; k++) {
+    g.save();
+    g.rotate(-m.turns * 2 * Math.PI + (back * k) / looks);
+    g.globalAlpha = 1 / (looks > 1 ? looks * 0.6 : 1);
+    g.fillStyle = '#5c6366';
+    for (let t = 0; t < 24; t++) { g.rotate(Math.PI / 12); g.fillRect(-0.02, -0.94, 0.04, 0.2); }
+    g.fillStyle = '#c3c9cc';
+    for (let jaw = 0; jaw < 3; jaw++) { g.rotate((2 * Math.PI) / 3); g.beginPath(); g.roundRect(-0.065, -0.4, 0.13, 0.26, 0.03); g.fill(); }
+    g.rotate(Math.PI / 3);                           // the mark, between two jaws
+    g.fillStyle = '#f4f6f7';
+    g.beginPath(); g.roundRect(-0.05, -0.6, 0.1, 0.2, 0.03); g.fill();
+    g.restore();
+  }
 }
 
 // ---- Cables ----

@@ -235,3 +235,49 @@ test("the myRIO's chip is the emulated ARM, and says where programs really run",
   assert.match(cpu[2], /id="cpu-prog"/);
   assert.match(cpu[2], /id="cpu-st"/);
 });
+
+const emOf = (h) => h.slice(h.indexOf('id="em"'), h.indexOf('</section>', h.indexOf('id="em"')));
+// Where an SVG path ends: its absolute M, L, H, V, C and Q commands, followed.
+function lastPoint(d) {
+  let x = null, y = null;
+  for (const [, c, args] of d.matchAll(/([MLHVCQ])([^MLHVCQ]*)/g)) {
+    const n = args.match(/-?[\d.]+/g).map(Number);
+    if (c === 'H') x = n.at(-1);
+    else if (c === 'V') y = n.at(-1);
+    else [x, y] = n.slice(-2);
+  }
+  return [x, y];
+}
+
+test('the motor is drawn on the EM board, with its leads and encoder cable', () => {
+  const h = page(), em = emOf(h);
+  assert.match(em, /viewBox="0 0 600 372"/);
+  assert.match(em, /<g class="motor-top" data-dims="motor">/);
+  const can = /<rect class="can" x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="([\d.]+)"/.exec(em);
+  assert.ok(can, 'no motor can');
+  const long = can[2] / can[1];
+  assert.ok(long > 2.2 && long < 2.8, `the motor is ${long.toFixed(2)} times as long as it is wide`);
+  // The leads end on the motor terminals' screws, the encoder's cable at its plug on ENC0.
+  const screws = [...em.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="5" fill="#c9cdd0"/g)].map((m) => [+m[1], +m[2]]);
+  for (const color of ['red', 'black']) {
+    const lead = new RegExp(`<path class="lead lead-${color}" d="([^"]+)"`).exec(em);
+    assert.ok(lead, `no ${color} lead`);
+    assert.ok(screws.some(([x, y]) => String([x, y]) === String(lastPoint(lead[1]))), `the ${color} lead ends at ${lastPoint(lead[1])}`);
+  }
+  const plug = /<rect class="enc-plug" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(em).slice(1).map(Number);
+  const cable = /<path class="encoder-cable" d="([^"]+)"/.exec(em);
+  assert.deepEqual(lastPoint(cable[1]), [plug[0] + plug[2], plug[1] + plug[3] / 2]);
+  const header = /ENC0: the encoder[^]*?<rect class="black" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(em).slice(1).map(Number);
+  assert.ok(plug[0] <= header[0] && plug[0] + plug[2] >= header[0] + header[2], 'the plug covers the ENC0 header');
+  // The end view of the chuck is on the EM board; the motor has no cables of its own.
+  assert.match(em, /<canvas id="wheel" data-dims="motor"/);
+  assert.ok(!h.includes('data-jack="motor.'), 'a motor jack is left');
+});
+
+test('the drawer shows speed, position and current in its head', () => {
+  const h = page(), motor = h.slice(h.indexOf('id="motor"'), h.indexOf('</section>', h.indexOf('id="motor"')));
+  const head = motor.slice(motor.indexOf('<div class="head">'), motor.indexOf('</dl>'));
+  assert.match(head, /<dl class="readouts">/);
+  for (const id of ['rpm', 'rads', 'turns', 'current']) assert.match(head, new RegExp(`id="${id}"`), id);
+  for (const id of ['strip', 'load', 'friction']) assert.ok(motor.includes(`id="${id}"`) && !head.includes(`id="${id}"`), id);
+});
