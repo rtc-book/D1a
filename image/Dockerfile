@@ -124,6 +124,8 @@ RUN python3 -m venv /opt/d1a/python \
  && /opt/d1a/python/bin/pip install --no-cache-dir --require-hashes -r /tmp/python/requirements.txt \
  && install -D -m 644 /tmp/python/ipython_kernel_config.py /opt/d1a/python/etc/ipython/ipython_kernel_config.py \
  && install -m 644 /tmp/python/matplotlibrc /opt/d1a/python/etc/matplotlibrc \
+ && install -m 644 /tmp/python/d1a_timezone.py /tmp/python/d1a_timezone.pth \
+      "$(/opt/d1a/python/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
  && find /opt/d1a/python -name __pycache__ -prune -exec rm -rf {} + \
  && chown -R student:student /opt/d1a/python && chmod -R a+rwX /opt/d1a/python && rm -rf /tmp/python
 
@@ -135,6 +137,20 @@ COPY make/ /opt/d1a/make/
 COPY include/ /opt/d1a/include/
 # The program myrio check builds and runs on the board.
 COPY check/ /opt/d1a/check/
+# The time zone: the computer's. /etc/localtime and /etc/timezone link into
+# /opt/d1a/timezone, which any user can write (Dev Containers gives student the
+# computer's UID on Linux), so libexec/d1a-timezone and the course's Python
+# (d1a_timezone.py) set it with no sudo, from the zone the RTC Book D1a Link
+# extension writes to the workspace's .myrio/timezone. It starts at UTC. myrio,
+# rtcbook update --start and each interactive shell run d1a-timezone.
+COPY libexec/ /opt/d1a/libexec/
+RUN mkdir -p /opt/d1a/timezone \
+ && ln -s /usr/share/zoneinfo/Etc/UTC /opt/d1a/timezone/localtime \
+ && echo Etc/UTC > /opt/d1a/timezone/timezone \
+ && chmod 777 /opt/d1a/timezone && chmod 666 /opt/d1a/timezone/timezone \
+ && ln -sfn /opt/d1a/timezone/localtime /etc/localtime \
+ && ln -sfn /opt/d1a/timezone/timezone /etc/timezone \
+ && printf '\n# The computer'"'"'s time zone, from the workspace'"'"'s .myrio/timezone.\n/opt/d1a/libexec/d1a-timezone\n' >> /etc/bash.bashrc
 COPY git/ /opt/d1a/git/
 ENV PATH=/opt/d1a/python/bin:/opt/d1a/bin:$PATH \
     MATPLOTLIBRC=/opt/d1a/python/etc/matplotlibrc \

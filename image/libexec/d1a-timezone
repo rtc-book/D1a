@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Set the container's time zone to the computer's: the zone named in the
+# workspace's .myrio/timezone, which the RTC Book D1a Link extension writes on
+# the computer. /etc/localtime and /etc/timezone link into /opt/d1a/timezone,
+# which any user can write, so this needs no sudo. The course's Python does the
+# same as it starts (d1a_timezone.py).
+#
+# usage: d1a-timezone [WORKSPACE]    (default: $D1A_WORKSPACE)
+#
+# A missing file, or a name that isn't a zone in /usr/share/zoneinfo, means
+# Etc/UTC. With no workspace, nothing changes. It changes the links only when
+# they differ, never prints and always exits 0: myrio, rtcbook update --start and
+# the shell's start-up run it, and a time zone mustn't stop any of them.
+exec >/dev/null 2>&1
+ws=${1:-${D1A_WORKSPACE:-}}
+[ -n "$ws" ] || exit 0
+dir=/opt/d1a/timezone
+zoneinfo=/usr/share/zoneinfo
+
+zone=
+read -r zone < "$ws/.myrio/timezone"
+zone=${zone%$'\r'}
+# A name such as America/Los_Angeles: no "." or "..", no leading or doubled "/",
+# and a TZif file in zoneinfo.
+if ! [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || [ "$(head -c 4 "$zoneinfo/$zone")" != TZif ]; then
+  zone=Etc/UTC
+fi
+
+target=$zoneinfo/$zone
+if [ "$(readlink "$dir/localtime")" != "$target" ]; then
+  ln -sfn "$target" "$dir/localtime.$$" && mv -Tf "$dir/localtime.$$" "$dir/localtime" || rm -f "$dir/localtime.$$"
+fi
+if [ "$(cat "$dir/timezone")" != "$zone" ]; then
+  printf '%s\n' "$zone" > "$dir/timezone.$$" && mv -f "$dir/timezone.$$" "$dir/timezone" || rm -f "$dir/timezone.$$"
+fi
+exit 0

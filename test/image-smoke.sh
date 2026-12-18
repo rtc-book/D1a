@@ -66,6 +66,26 @@ check "and sees the workspace's files" bash -c 'cd /workspaces/c && mkdir -p C_S
 check "a repository nested in a workspace doesn't" bash -c 'sudo mkdir -p /workspaces/n/my-robot && sudo chown -R student /workspaces/n && cd /workspaces/n/my-robot && git init -q && touch README.md && [ "$(git status --porcelain)" = "?? README.md" ]'
 check "git init gives no hint about the branch name" bash -c 'out=$(git init /tmp/scratch 2>&1) && ! grep -q "^hint:" <<<"$out"'
 check "and its branch is main"      bash -c '[ "$(git -C /tmp/scratch symbolic-ref --short HEAD)" = main ]'
+# The time zone: the computer's, which the extension writes to the workspace's
+# .myrio/timezone, and d1a-timezone (or the course's Python) sets.
+zone() { mkdir -p "$1/.myrio" && printf '%s\n' "$2" > "$1/.myrio/timezone"; }
+utc() { [ "$(readlink -f /etc/localtime)" = /usr/share/zoneinfo/Etc/UTC ] && [ "$(cat /etc/timezone)" = Etc/UTC ]; }
+# bad NAME: from Los Angeles, a file that says NAME sets UTC, and d1a-timezone succeeds.
+bad() { /opt/d1a/libexec/d1a-timezone /tmp/ws && zone /tmp/tzbad "$1" && /opt/d1a/libexec/d1a-timezone /tmp/tzbad && utc; }
+zone /tmp/ws America/Los_Angeles
+zone /tmp/ws2 America/New_York
+check "the zone starts at UTC"      utc
+check "d1a-timezone sets the workspace's zone, quietly" bash -c 'out=$(/opt/d1a/libexec/d1a-timezone /tmp/ws 2>&1) && [ -z "$out" ] && [[ $(date +%Z) = P[SD]T ]] && [ "$(cat /etc/timezone)" = America/Los_Angeles ]'
+check "a build's __TIME__ is in that zone" bash -c 'la() { TZ=America/Los_Angeles date +%H; }; h1=$(la); t=$(printf "__TIME__\n" | arm-linux-gnueabi-gcc -E -P -x c - | tail -1); h2=$(la); [ "${t:1:2}" = "$h1" ] || [ "${t:1:2}" = "$h2" ]'
+check "and Python's time"           python -c 'import datetime, sys; sys.exit(datetime.datetime.now().astimezone().tzname() not in ("PST", "PDT"))'
+check "Python sets the workspace's zone as it starts" env D1A_WORKSPACE=/tmp/ws2 python -c 'import datetime, sys; sys.exit(datetime.datetime.now().astimezone().tzname() not in ("EST", "EDT"))'
+check "an interactive shell sets it" bash -c 'D1A_WORKSPACE=/tmp/ws bash -ic "date +%Z" 2>/dev/null | grep -qx "P[SD]T"'
+check "a name that climbs out of zoneinfo means UTC" bad ../../etc/passwd
+check "so does a path"              bad /etc/shadow
+check "so does an unknown zone"     bad Not/AZone
+check "so does an empty file"       bad ''
+check "so does no file"             bash -c '/opt/d1a/libexec/d1a-timezone /tmp/ws && mkdir -p /tmp/nf && /opt/d1a/libexec/d1a-timezone /tmp/nf && [ "$(cat /etc/timezone)" = Etc/UTC ]'
+check "with no workspace, the zone stays" bash -c '/opt/d1a/libexec/d1a-timezone /tmp/ws && env -u D1A_WORKSPACE /opt/d1a/libexec/d1a-timezone && [ "$(cat /etc/timezone)" = America/Los_Angeles ]'
 # On Windows the workspace's files belong to another user in the container
 # (root). Git refuses such a repository unless safe.directory allows it.
 # /workspaces/o: a workspace repository that root made.
@@ -165,5 +185,10 @@ if docker run --rm --user 1001:1001 "$image" python -c 'import compileall, os, s
   echo "ok   another UID can write to the Python environment"
 else
   echo "FAIL another UID can write to the Python environment"; failed=1
+fi
+if docker run --rm --user 1001:1001 "$image" bash -c 'mkdir -p /tmp/u/.myrio && echo Asia/Tokyo > /tmp/u/.myrio/timezone && /opt/d1a/libexec/d1a-timezone /tmp/u && [ "$(date +%Z)" = JST ]' >/dev/null 2>&1; then
+  echo "ok   another UID can set the time zone"
+else
+  echo "FAIL another UID can set the time zone"; failed=1
 fi
 exit $failed

@@ -293,6 +293,8 @@ PY
 update() {
   local mode=${1:-} quiet=0 first=0 others=0 url branch kept edited f before after
   [ "$mode" = --start ] && quiet=1
+  # The computer's time zone, which the extension wrote to .myrio/timezone.
+  /opt/d1a/libexec/d1a-timezone "$root"
   # On --start, a failure is reported, and the container goes on starting.
   # Either way the reminder to rebuild follows, from the workspace's
   # devcontainer.json as it is.

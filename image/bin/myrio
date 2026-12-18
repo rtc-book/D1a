@@ -87,6 +87,8 @@ find_root() {
 # Set root and the paths in it, from PATH (default: the current folder).
 use_root() {
   root=$(find_root "${1:-.}")
+  # The computer's time zone, for the build's __TIME__ and the twin's clock.
+  /opt/d1a/libexec/d1a-timezone "$root"
   key=$root/.myrio/id_ed25519
   current=$root/build/current   # the program VS Code's debugger loads
   # A board on Wi-Fi: myrio address keeps its address in the workspace.
