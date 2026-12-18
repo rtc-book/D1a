@@ -216,3 +216,22 @@ test('the motor is on the EM board, so its leads and encoder are no cables', () 
   assert.match(d, /motor terminals/);
   assert.match(d, /ENC0/);
 });
+
+const page = () => require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/index.html'), 'utf8');
+
+test('the page says it is the twin', () => {
+  const h = page();
+  assert.match(h, /<div class="twin" id="twin">\s*<header>[^]*<main class="bench"[^]*<\/main>\s*<\/div>/);
+  assert.match(h, /<h1 class="twintag">[^]*T1a twin[^]*simulated on this computer, not a myRIO<\/span><\/h1>/);
+  assert.match(h, /<p class="name">myRIO<span class="twin-mark">twin<\/span><\/p>/);
+  assert.match(h, /<p id="mode" role="status" hidden>/);
+});
+
+test("the myRIO's chip is the emulated ARM, and says where programs really run", () => {
+  const cpu = /<p class="cpu" id="cpu" title="([^"]*)">([^]*?)<\/p>/.exec(page());
+  assert.ok(cpu, 'no chip');
+  assert.equal(cpu[1], "On the twin, your program runs in an emulator of the myRIO's ARM processor, in the development container on this computer. On a myRIO, the same program runs on the ARM processor in its Zynq chip.");
+  assert.match(cpu[2], /Emulated ARM/);
+  assert.match(cpu[2], /id="cpu-prog"/);
+  assert.match(cpu[2], /id="cpu-st"/);
+});

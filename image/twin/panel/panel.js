@@ -837,8 +837,14 @@ function pace() {
 }
 function words() {
   const { name, running, paused, motor: m } = state;
-  $('status').textContent = !running ? `No program is running. To run a lab, open its main.c and press ${mac ? 'Cmd-Shift-B' : 'Ctrl-Shift-B'}.`
-    : paused ? `${name} is stopped in the debugger, and so are the motor and the clock.` : `${name} is running.`;
+  $('status').textContent = !running ? `No program is running on the twin. To run a lab, open its main.c and press ${mac ? 'Cmd-Shift-B' : 'Ctrl-Shift-B'}.`
+    : paused ? `${name} is stopped in the debugger, and so are the twin's motor and clock.` : `${name} is running on the twin.`;
+  // Where labs run: when it's the board, the twin isn't running them.
+  const board = state.target === 'board';
+  $('mode').hidden = !board;
+  if (board) $('twin').dataset.target = 'board'; else delete $('twin').dataset.target;
+  showChip();
+  showStart();
   $('time').textContent = running ? `${state.since.toFixed(1)} s` : '';
   const p = pace();
   $('pace').textContent = !running || paused || p === null ? '' : p > 0.93 ? 'in real time' : `at ${p.toFixed(p < 0.1 ? 2 : 1)} of real speed`;
@@ -867,6 +873,58 @@ function words() {
   $('rads').textContent = `${signed(m.speed, 1)} rad/s`;
   $('turns').textContent = `${signed(m.turns, 2)} rev`;
   $('current').textContent = `${signed(m.current * 1000, 1)} mA`;
+}
+
+// ---- The program on the twin's myRIO ----
+
+// The chip names the program and says whether it runs; its name fits its width.
+let chipShown = '';
+function showChip() {
+  const c = Bench.chip(state), key = `${c.kind} ${c.program}`;
+  if (key === chipShown) return;
+  chipShown = key;
+  $('cpu').className = `cpu ${c.kind}`;
+  const prog = $('cpu-prog');
+  prog.textContent = c.program;
+  $('cpu-st').textContent = c.status;
+  prog.style.fontSize = '';
+  if (prog.scrollWidth > prog.clientWidth) prog.style.fontSize = `${(11 * prog.clientWidth) / prog.scrollWidth}px`;
+}
+$('cpu').addEventListener('click', () => $('pins-key').click());
+
+// A program that starts goes from the development computer along the USB cable
+// and down the twin's myRIO to its processor, once.
+let lastRuns = null;
+function showStart() {
+  const go = Bench.started(lastRuns, state);
+  lastRuns = state.runs;
+  if (!go || reduced.matches) return;
+  const route = $('bench').querySelector('path.route[data-cable="usb"]');
+  if (!route) return;
+  const bench = $('bench').getBoundingClientRect(), cpu = $('cpu').getBoundingClientRect();
+  const length = route.getTotalLength(), usb = route.getPointAtLength(0);   // the route runs from the myRIO to the computer
+  const chip = { x: cpu.left + cpu.width / 2 - bench.left + $('bench').scrollLeft, y: cpu.top + cpu.height / 2 - bench.top + $('bench').scrollTop };
+  const down = Math.hypot(chip.x - usb.x, chip.y - usb.y), whole = length + down;
+  const at = (d) => {
+    if (d <= length) return route.getPointAtLength(length - d);
+    const k = (d - length) / down;
+    return { x: usb.x + (chip.x - usb.x) * k, y: usb.y + (chip.y - usb.y) * k };
+  };
+  const token = document.createElement('span'), began = performance.now();
+  token.className = 'carry';
+  token.textContent = state.name;
+  token.setAttribute('aria-hidden', 'true');
+  $('bench').append(token);
+  const step = (now) => {
+    const k = Math.min(1, (now - began) / 1400), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, p = at(whole * e);
+    token.style.left = `${p.x}px`;
+    token.style.top = `${p.y}px`;
+    if (k < 1) { requestAnimationFrame(step); return; }
+    token.classList.add('arrived');
+    $('cpu').classList.add('arrived');
+    setTimeout(() => { token.remove(); $('cpu').classList.remove('arrived'); }, 700);
+  };
+  requestAnimationFrame(step);
 }
 
 // ---- The loop ----

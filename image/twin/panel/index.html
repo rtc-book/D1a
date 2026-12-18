@@ -8,12 +8,14 @@
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
+<div class="twin" id="twin">
 <header>
-  <h1>T1a twin</h1>
+  <h1 class="twintag"><svg class="beaker" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5h4M6.6 1.5v4.6L2.6 13a1.2 1.2 0 0 0 1 1.8h8.8a1.2 1.2 0 0 0 1-1.8L9.4 6.1V1.5M4.2 10.2h7.6"/></svg>T1a twin<span><span class="sr-only">, </span>simulated on this computer, not a myRIO</span></h1>
   <button type="button" class="menu-key" id="setup-key" popovertarget="menu-lab">Lab setup: All parts</button>
   <p id="status" role="status">Connecting…</p>
   <p id="clock"><span id="time"></span> <span id="pace"></span></p>
 </header>
+<p id="mode" role="status" hidden><b>Labs run on the myRIO now,</b> so the twin isn't running them. To run them on the twin, click <b>Runs on: myRIO</b> in VS Code's status bar.</p>
 <p id="notice" hidden></p>
 
 <main class="bench" id="bench">
@@ -86,8 +88,9 @@
       <b class="conn-a" aria-hidden="true">A</b>
       <div class="msp c" title="Connector C, holding the EM board"></div>
       <b class="conn-c" aria-hidden="true">C</b>
-      <p class="name">myRIO</p>
+      <p class="name">myRIO<span class="twin-mark">twin</span></p>
       <p class="leds" aria-hidden="true"><i class="on"></i>Power<br><i></i>Status</p>
+      <p class="cpu" id="cpu" title="On the twin, your program runs in an emulator of the myRIO's ARM processor, in the development container on this computer. On a myRIO, the same program runs on the ARM processor in its Zynq chip."><span class="silk">Emulated ARM</span><span class="prog" id="cpu-prog">no program</span><span class="st" id="cpu-st">idle</span><span class="sr-only">. On the twin, your program runs in an emulator of the myRIO's ARM processor, in the development container on this computer. On a myRIO, the same program runs on the ARM processor in its Zynq chip.</span></p>
     </div>
     <div class="myrio-bottom">
       <div class="mxp b" title="Connector B, holding the keypad and display board"></div>
@@ -235,6 +238,7 @@
     </div>
   </section>
 </main>
+</div>
 
 <div class="menu" popover id="menu-lab" aria-label="Lab setup"></div>
 <div class="menu" popover id="menu-a">

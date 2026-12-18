@@ -25,6 +25,12 @@
   --bezel: #16191a;
   --cable-edge: #3a4044;
   --veil: 0.1;  /* over a part the selected lab doesn't use: its text keeps 4.5:1 */
+  /* The twin's color, as VS Code's "Runs on: T1a twin" status: everything that
+     says the twin, and not a myRIO, wears it. */
+  --twin-fill: #f0c75e;
+  --twin-on: #3d2a00;
+  --twin-frame: #b07d00;
+  --twin-wash: rgb(240 199 94 / 0.3);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -37,6 +43,10 @@
     --active: #7cc49b;
     --active-ink: #10241a;
     --cable-edge: #8d979c;
+    --twin-fill: #d9a83a;
+    --twin-on: #1d1600;
+    --twin-frame: #d9a83a;
+    --twin-wash: rgb(217 168 58 / 0.13);
     --veil: 0.14;
   }
 }
@@ -61,7 +71,18 @@ canvas { display: block; width: 100%; }
 :focus-visible { outline: 2px solid var(--one); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-bottom: 10px; }
+/* The twin: framed in its color, under a tag that says what it is. */
+.twin { padding: 10px 14px 18px; border: 2px solid var(--twin-frame); border-radius: 14px; background: linear-gradient(var(--twin-wash), transparent 70px); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 12px; }
+.twintag {
+  display: inline-flex; align-items: center; gap: 7px; padding: 3px 13px 4px 10px; border-radius: 999px;
+  background: var(--twin-fill); color: var(--twin-on); font-size: 15px; white-space: nowrap;
+}
+.twintag > span { font-weight: 400; white-space: normal; }
+.twintag > span::before { content: ""; display: inline-block; width: 1px; height: 0.9em; margin: 0 9px 0 2px; vertical-align: -1px; background: currentColor; opacity: 0.45; }
+.beaker { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+#mode { margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--case); }
+.twin[data-target="board"] .bench { opacity: 0.5; filter: grayscale(1); }
 #status { flex: 1 1 260px; }
 #clock { color: var(--quiet); }
 #notice { margin-bottom: 12px; padding: 6px 10px; border-left: 4px solid var(--warn); background: var(--case); }
@@ -303,6 +324,8 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 /* The computer, off the panel's top edge, and the power supply */
 .computer { align-self: start; justify-self: center; margin: 0; white-space: nowrap; color: var(--quiet); font-size: 12px; position: relative; }
 .computer .jack { left: 50%; top: 100%; }
+/* Over a narrow bench's right edge, its name ends at the myRIO's right edge, its jack still over the myRIO's USB. */
+@media (max-width: 699px) { .computer { justify-self: end; } .computer .jack { left: calc(100% - 40px); } }
 .supply { position: relative; width: 110px; align-self: end; justify-self: start; margin-left: max(0px, min(calc(100% - 110px), 330px)); }
 .supply svg { display: block; width: 110px; height: 34px; }
 .supply .jack { left: 82px; top: 34px; }
@@ -333,11 +356,36 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
 .conn-a { left: 16px; top: 46px; }
 .conn-b { left: 8px; top: 18px; }
 .conn-c { right: 14px; top: 16px; }
-.myrio .name { position: absolute; left: 0; right: 0; top: 182px; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
-.leds { position: absolute; left: 22px; top: 210px; font-size: 10px; line-height: 1.7; color: #9aa7ad; }
+.myrio .name { position: absolute; left: 0; right: 0; top: 176px; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; }
+.twin-mark {
+  display: block; width: max-content; margin: 2px auto 0; padding: 0 6px; border-radius: 3px;
+  background: var(--twin-fill); color: var(--twin-on); font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+/* The processor: the program the twin runs, and how. Over the pins button, so
+   its tooltip shows; a click on it opens the pins as on the rest of the myRIO. */
+.cpu {
+  position: absolute; z-index: 2; left: 6px; right: 6px; top: 262px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 3px 7px; border-radius: 3px; background: #22272a; box-shadow: inset 0 0 0 1px #3c4347, 0 0 0 3px #181c1e; cursor: pointer;
+}
+.cpu .silk { font-size: 7px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; text-transform: uppercase; color: #e4b552; }
+.cpu .prog { max-width: 100%; overflow: hidden; white-space: nowrap; font: 600 11px/1.15 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #eef3f5; }
+.cpu .st { font-size: 10px; color: #aeb9be; }
+.cpu .st::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #4a5156; }
+.cpu.run .st::before { background: #62d36f; box-shadow: 0 0 4px #62d36f; }
+.cpu.pause .st::before { background: #e2a335; }
+.cpu.none .prog { font-weight: 400; color: #93a0a6; }
+.cpu.arrived { box-shadow: inset 0 0 0 1px var(--twin-fill), 0 0 0 3px #181c1e, 0 0 10px 2px var(--twin-fill); transition: box-shadow 0.6s; }
+/* A program on its way from the development computer to the twin's myRIO. */
+.carry {
+  position: absolute; z-index: 5; translate: -50% -50%; padding: 1px 8px 2px; border-radius: 999px; pointer-events: none;
+  background: var(--twin-fill); color: var(--twin-on); font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); transition: opacity 0.3s;
+}
+.carry.arrived { opacity: 0; }
+.leds { position: absolute; left: 22px; top: 216px; font-size: 10px; line-height: 1.7; color: #9aa7ad; }
 .leds i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #4a5156; vertical-align: 0; }
 .leds i.on { background: #62d36f; box-shadow: 0 0 4px #62d36f; }
-@media (max-width: 899px) { .myrio .name { top: auto; bottom: 34px; } .leds { display: none; } .msp.c { right: -6px; } .conn-c { right: 22px; } }
+@media (max-width: 899px) { .myrio .name { top: auto; bottom: 34px; } .leds { display: none; } .msp.c { right: -6px; } .conn-c { right: 22px; } .cpu { top: 186px; } }
 
 /* The myRIO is a button that opens its pins. */
 .pins-key {
