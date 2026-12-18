@@ -68,7 +68,7 @@ if [ -n "$paths" ]; then
   # shellcheck disable=SC2086
   missing=$(docker run --rm "$image" sh -c 'for p; do [ -e "$p" ] || echo "$p"; done' sh $paths)
   for p in $paths; do
-    case " $(echo $missing) " in *" $p "*) bad "$p (named in .vscode) is missing in the image" ;; *) ok "$p is in the image" ;; esac
+    case " $(echo $missing) " in *" $p "*) bad "$p (named in the workspace's settings) is missing in the image" ;; *) ok "$p is in the image" ;; esac
   done
 fi
 

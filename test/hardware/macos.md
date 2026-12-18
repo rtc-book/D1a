@@ -30,7 +30,7 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker ps 
 6. Check the extension's version in the Extensions view. Expected: 2.6.0.
 7. Quit Docker Desktop (the whale in the menu bar > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code starts Docker Desktop, waits for it, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in iCloud Drive's Desktop or Documents (with **Desktop & Documents Folders** on in iCloud settings). Expected: a warning that the folder is synced by iCloud Drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
-9. Choose **Put it in …** (or **Choose another folder…** and a folder that isn't synced). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container.
+9. Choose **Put it in …** (or **Choose another folder…** and a folder that isn't synced). Expected: VS Code gets the development container (about 340 MB), then opens the workspace in its container.
 10. When the workspace is open, check the lower-left corner and the terminal. Expected: the corner's text starts with **Dev Container: D1a myRIO**; the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program in `course-originals`; and the status bar shows `D1a: no board`. In the Explorer, `lab0`, `hello-world`, `sandbox` and the others are at the top of the workspace next to `course-originals`.
 11. Run **Terminal** > **Run Task**. Expected: the list has **myRIO: check the board** and **RTC Book: get my work from GitHub**.
 
@@ -79,6 +79,16 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker ps 
 ## Updates
 
 Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
+
+## Python
+
+P1. In a newly created container (the first open after Get the Workspace, without reloading the window), open `course-originals/python-example/root_locus.py`. Expected: the status bar shows Python 3.11.2. Click **Run Cell** above the first cell. Expected: the Interactive Window opens beside the editor and shows `python (Python 3.11.2)` at its top, with no request to choose a kernel or to reload the window. If it asks for a kernel, or nothing runs, record that and what reloading the window changes.
+
+P2. Run the other two cells. Expected: a root locus with a toolbar under it. Click a point on the upper branch. Expected: the title shows `Clicked at: …`, a gain and a damping ratio, and squares mark the closed-loop poles. Record whether the whole title is readable with the Interactive Window beside the editor.
+
+P3. In a terminal in VS Code, run `python -c "import rtcbook; print(rtcbook.parameters('T1a').J)"`. Expected: `1.1e-05`.
+
+P4. In the same terminal, run `pip install sympy`, then `python -c "import sympy"`. Expected: no error.
 
 ## Removing the setup
 

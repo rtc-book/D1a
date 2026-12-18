@@ -8,7 +8,7 @@ D1a.1, the Windows virtual machine, is release `D1a.1.6`.
 
 | Path | Contents |
 |---|---|
-| `image/` | The container image `ghcr.io/rtc-book/d1a`: compiler, debugger, the board's C library, gdbserver, `myrio`, `rtcbook` and the build rules |
+| `image/` | The container image `ghcr.io/rtc-book/d1a`: compiler, debugger, the board's C library, gdbserver, `myrio`, `rtcbook`, the build rules, and Python for analysis (`/opt/d1a/python`: control, NumPy, SciPy, Matplotlib, `rtcbook`) |
 | `image/twin/` | The T1a twin, a simulated target system that runs the labs without the board |
 | `extension/` | The RTC Book D1a Link extension for VS Code |
 | `test/` | Image tests, a stand-in board, and integration tests |

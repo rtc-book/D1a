@@ -88,27 +88,15 @@ ARG DEBIAN_FRONTEND=noninteractive
 # socat, iproute2 and sudo are for the USB link (myrio0). gcc, libc6-dev and
 # gdbserver are for sandbox programs, which run here (make/sandbox.mk). gh is
 # for the student's own repository on GitHub. libglib2.0-0 is for the twin's QEMU.
+# python3 and python3-venv are for the course's Python environment, below.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gcc-arm-linux-gnueabi gdb-multiarch make binutils \
       gcc libc6-dev gdbserver \
       openssh-client ca-certificates curl git gh less \
       socat iproute2 sudo libglib2.0-0 \
+      python3 python3-venv \
  && rm -rf /var/lib/apt/lists/*
-
-COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
-COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
-COPY --from=twin /opt/d1a/twin /opt/d1a/twin
-COPY bin/ /opt/d1a/bin/
-COPY make/ /opt/d1a/make/
-COPY include/ /opt/d1a/include/
-# The program myrio check builds and runs on the board.
-COPY check/ /opt/d1a/check/
-COPY git/ /opt/d1a/git/
-ENV PATH=/opt/d1a/bin:$PATH \
-    MYRIO_SYSROOT=/opt/nilrt-sysroot \
-    MYRIO_GDBSERVER=/opt/d1a/gdbserver/gdbserver \
-    D1A_VERSION=$D1A_VERSION
 
 # Non-root user. The dev container tooling remaps its UID to the host user's on Linux.
 # The student's git settings and gh's login are in /home/student/.config, where
@@ -120,6 +108,40 @@ RUN useradd -m -s /bin/bash -u 1000 student \
  && install -d -o 1000 -g 1000 /home/student/.config /home/student/.config/gh /home/student/.config/git \
  && touch /home/student/.config/git/config \
  && chown 1000:1000 /home/student/.config/git/config
+
+# The course's Python environment, for the analysis work: numpy, scipy,
+# matplotlib, control, a Jupyter kernel with ipympl, and rtcbook. Every package
+# is pinned, with hashes, in python/requirements.txt, so a rebuild gets the same
+# versions. It's made and owned by student in one RUN, as a later chown would
+# copy the whole environment into a new layer. Everyone can write to it, as
+# Dev Containers on Linux changes student's UID, and pip and bytecode need to
+# write there. It comes before bin/, so a
+# change there doesn't rebuild it. The kernel's config makes a figure
+# interactive in the Interactive Window; matplotlibrc, which MATPLOTLIBRC
+# names, sets the figure size for it.
+COPY python/ /tmp/python/
+RUN python3 -m venv /opt/d1a/python \
+ && /opt/d1a/python/bin/pip install --no-cache-dir --require-hashes -r /tmp/python/requirements.txt \
+ && install -D -m 644 /tmp/python/ipython_kernel_config.py /opt/d1a/python/etc/ipython/ipython_kernel_config.py \
+ && install -m 644 /tmp/python/matplotlibrc /opt/d1a/python/etc/matplotlibrc \
+ && find /opt/d1a/python -name __pycache__ -prune -exec rm -rf {} + \
+ && chown -R student:student /opt/d1a/python && chmod -R a+rwX /opt/d1a/python && rm -rf /tmp/python
+
+COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
+COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver
+COPY --from=twin /opt/d1a/twin /opt/d1a/twin
+COPY bin/ /opt/d1a/bin/
+COPY make/ /opt/d1a/make/
+COPY include/ /opt/d1a/include/
+# The program myrio check builds and runs on the board.
+COPY check/ /opt/d1a/check/
+COPY git/ /opt/d1a/git/
+ENV PATH=/opt/d1a/python/bin:/opt/d1a/bin:$PATH \
+    MATPLOTLIBRC=/opt/d1a/python/etc/matplotlibrc \
+    MYRIO_SYSROOT=/opt/nilrt-sysroot \
+    MYRIO_GDBSERVER=/opt/d1a/gdbserver/gdbserver \
+    D1A_VERSION=$D1A_VERSION
+
 # A workspace's own repository, /workspaces/NAME/.git, leaves out the course's
 # files, keeps a GitHub https address as https, and uses the container's gh as
 # GitHub's only credential helper (git/). The pattern's * doesn't match a /, so

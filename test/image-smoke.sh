@@ -58,6 +58,7 @@ check "a repository elsewhere doesn't" untracked /tmp/t '?? C_Support/ ?? course
 check "a workspace repository ignores .rtcbook/" ignored .rtcbook/course.git/HEAD
 check "a workspace repository ignores .myrio/" ignored .myrio/id_ed25519
 check "a workspace repository ignores build/" ignored lab0/build/main.o
+check "a workspace repository ignores __pycache__/" ignored lab0/__pycache__/m.cpython-311.pyc
 check "a workspace repository ignores .DS_Store" ignored lab0/.DS_Store
 check "a workspace repository ignores Thumbs.db and desktop.ini" ignored Thumbs.db desktop.ini lab0/Thumbs.db lab0/desktop.ini
 check "the course's repository inside a workspace doesn't get the exclusions" bash -c 'sudo mkdir -p /workspaces/c && sudo chown student /workspaces/c && git init -q --bare /workspaces/c/.rtcbook/course.git && [ -z "$(git --git-dir=/workspaces/c/.rtcbook/course.git config core.excludesFile)" ]'
@@ -132,5 +133,37 @@ reminder() {
   fi
 }
 check "rtcbook's reminder to rebuild uses the image's D1A_VERSION, ${D1A_VERSION:-unset}" reminder
+# The course's Python environment, /opt/d1a/python.
+check "python is the course's environment" bash -c '[ "$(command -v python)" = /opt/d1a/python/bin/python ] && [ "$(command -v python3)" = /opt/d1a/python/bin/python3 ]'
+check "the environment belongs to student" bash -c '[ "$(stat -c %U /opt/d1a/python/lib)" = student ]'
+check "the analysis packages import" python -c 'import numpy, scipy, matplotlib, control, ipykernel, ipympl, rtcbook'
+check "plain python draws without a display" bash -c 'cd /tmp && python -c "import matplotlib, matplotlib.pyplot as plt; assert matplotlib.get_backend().lower() == \"agg\"; plt.plot([0,1]); plt.savefig(\"/tmp/p.png\")" && [ -s /tmp/p.png ]'
+check "a Jupyter kernel draws interactive figures" python /dev/stdin <<'PY'
+from jupyter_client.manager import start_new_kernel
+km, kc = start_new_kernel(kernel_name="python3")
+r = kc.execute_interactive("import matplotlib; assert matplotlib.get_backend() == 'widget'", timeout=60)
+km.shutdown_kernel()
+raise SystemExit(r["content"]["status"] != "ok")
+PY
+check "clicking a root locus gives the gain" python /dev/stdin <<'PY'
+import matplotlib; matplotlib.use("Agg")
+import control as ct
+from matplotlib.backend_bases import MouseEvent
+ax = ct.root_locus_plot(ct.tf([1], [1, 9, 26, 24])).axes[0, 0]
+ax.figure.canvas.draw()
+x, y = ax.transData.transform((-1.361, 2.657))   # 7.2's example: K = 31.9 at zeta = 0.456
+for e in ("button_press_event", "button_release_event"):
+    MouseEvent(e, ax.figure.canvas, x, y, button=1)._process()
+raise SystemExit("gain = 31.9" not in ax.get_title())
+PY
 exit $failed
 CHECKS
+failed=$?
+
+# Another UID, as Dev Containers on Linux gives student: the environment is still writable.
+if docker run --rm --user 1001:1001 "$image" python -c 'import compileall, os, sysconfig; d = sysconfig.get_paths()["purelib"]; f = os.path.join(d, "uid_probe.py"); open(f, "w").close(); assert compileall.compile_file(f, force=True, quiet=1); os.remove(f)' >/dev/null 2>&1; then
+  echo "ok   another UID can write to the Python environment"
+else
+  echo "FAIL another UID can write to the Python environment"; failed=1
+fi
+exit $failed

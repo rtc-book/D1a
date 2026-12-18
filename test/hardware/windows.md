@@ -31,7 +31,7 @@ docker ps -aq --filter volume=rtcbook-config | ForEach-Object { docker rm -f $_ 
 7. Quit Docker Desktop (right-click the whale in the notification area > **Quit Docker Desktop**). On the setup page, click **Get the Workspace**. Expected: VS Code says it is starting Docker Desktop, Docker Desktop starts, and Get the Workspace continues without being run again.
 8. When it asks where to put the workspace, click **Choose another folder…** and choose a folder in OneDrive (a folder under `OneDrive`, or Documents or Desktop when OneDrive backs them up). Expected: a warning that the folder is synced by OneDrive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. Expected: the folder dialog opens again.
 9. If the computer has a mapped network drive, choose a folder on it. Expected: a warning that the folder is on a network drive, with **Choose Another Folder** and **Use It Anyway**. Click **Choose Another Folder**. If there's no network drive, write "no network drive" and go on.
-10. Choose **Put it in …** (or **Choose another folder…** and a folder on the computer's own disk). Expected: VS Code gets the development container (about 220 MB), then opens the workspace in its container. If VS Code offers to install Docker in WSL, decline.
+10. Choose **Put it in …** (or **Choose another folder…** and a folder on the computer's own disk). Expected: VS Code gets the development container (about 340 MB), then opens the workspace in its container. If VS Code offers to install Docker in WSL, decline.
 11. When the workspace is open, check the lower-left corner and the terminal. Expected: the corner's text starts with **Dev Container: D1a myRIO**; the terminal shows `rtcbook: getting the course's files from …`, then `rtcbook: copied course-originals/lab0 to lab0, your own copy to work in` for each program in `course-originals`; and the status bar shows `D1a: no board`. In the Explorer, `lab0`, `hello-world`, `sandbox` and the others are at the top of the workspace next to `course-originals`.
 12. Run **Terminal** > **Run Task**. Expected: the list has **myRIO: check the board** and **RTC Book: get my work from GitHub**.
 
@@ -99,6 +99,16 @@ On a computer with NI's software for the myRIO, do these instead of steps 16 to 
 ## Updates
 
 Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
+
+## Python
+
+P1. In a newly created container (the first open after Get the Workspace, without reloading the window), open `course-originals/python-example/root_locus.py`. Expected: the status bar shows Python 3.11.2. Click **Run Cell** above the first cell. Expected: the Interactive Window opens beside the editor and shows `python (Python 3.11.2)` at its top, with no request to choose a kernel or to reload the window. If it asks for a kernel, or nothing runs, record that and what reloading the window changes.
+
+P2. Run the other two cells. Expected: a root locus with a toolbar under it. Click a point on the upper branch. Expected: the title shows `Clicked at: …`, a gain and a damping ratio, and squares mark the closed-loop poles. Record whether the whole title is readable with the Interactive Window beside the editor.
+
+P3. In a terminal in VS Code, run `python -c "import rtcbook; print(rtcbook.parameters('T1a').J)"`. Expected: `1.1e-05`.
+
+P4. In the same terminal, run `pip install sympy`, then `python -c "import sympy"`. Expected: no error.
 
 ## Profiles
 
