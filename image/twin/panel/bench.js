@@ -153,6 +153,9 @@ const Bench = (() => {
   }
   // Whether a program started since the panel last looked: a new run, not the first look.
   const started = (lastRuns, state) => typeof lastRuns === 'number' && !!state.running && state.runs !== lastRuns;
+  // When labs run on the board and the twin runs nothing, the panel says so:
+  // the twin isn't what's running the student's program.
+  const boardNotice = (state) => state.target === 'board' && !state.running;
   // The motor's drawer is open for the setups that use the motor.
   const drawerOpen = (setupId) => !!byId(setupId)?.inUse.includes('motor');
 
@@ -166,6 +169,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, drawerOpen, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, drawerOpen, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

@@ -777,7 +777,7 @@ function words() {
   $('status').textContent = !running ? `No program is running on the twin. To run a lab, open its main.c and press ${mac ? 'Cmd-Shift-B' : 'Ctrl-Shift-B'}.`
     : paused ? `${name} is stopped in the debugger, and so are the twin's motor and clock.` : `${name} is running on the twin.`;
   // Where labs run: when it's the board, the twin isn't running them.
-  const board = state.target === 'board';
+  const board = Bench.boardNotice(state);
   $('mode').hidden = !board;
   if (board) $('twin').dataset.target = 'board'; else delete $('twin').dataset.target;
   showChip();

@@ -22,9 +22,11 @@ Approved by Rico on 2026-12-17 from the mockup at scratchpad `free/mockup`
    VS Code's "Runs on: T1a twin" status (amber): a frame around the bench, a tag
    "T1a twin: simulated on this computer, not a myRIO" at the top, a TWIN mark
    under the myRIO's name, and status lines that end "on the twin".
-2. **Board mode.** When the workspace's `.myrio/target` says board, the panel
-   says "Labs run on the myRIO now, so the twin isn't running them" with how to
-   switch, and dims the bench (still usable).
+2. **Board mode.** When the workspace's `.myrio/target` says board and the twin
+   runs nothing, the panel says "Labs run on the myRIO now, so the twin isn't
+   running them" with how to switch, and dims the bench (still usable). A
+   program the twin does run (`MYRIO_TARGET=twin`, or one started before the
+   switch) gets no notice: the twin is running it.
 3. **The chip.** A chip on the myRIO, labeled "Emulated ARM", shows the
    program's source (`lab4/main.c`) and running / stopped (in the debugger) /
    no program. Its tooltip: on the twin the program runs in an emulator of the

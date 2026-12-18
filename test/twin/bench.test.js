@@ -281,3 +281,10 @@ test('the drawer shows speed, position and current in its head', () => {
   for (const id of ['rpm', 'rads', 'turns', 'current']) assert.match(head, new RegExp(`id="${id}"`), id);
   for (const id of ['strip', 'load', 'friction']) assert.ok(motor.includes(`id="${id}"`) && !head.includes(`id="${id}"`), id);
 });
+
+test('the board notice shows when labs run on the board and the twin runs nothing', () => {
+  assert.equal(Bench.boardNotice({ target: 'board', running: false }), true);
+  assert.equal(Bench.boardNotice({ target: 'board', running: true }), false);   // MYRIO_TARGET=twin, or a run from before the switch
+  assert.equal(Bench.boardNotice({ target: 'twin', running: false }), false);
+  assert.equal(Bench.boardNotice({ running: false }), false);                   // a server without --workspace
+});

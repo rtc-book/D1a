@@ -49,6 +49,17 @@ When a program named `lab0` to `lab8` starts (a name such as `lab4-final` counts
 
 A file can have 1024 inputs. `type` is one input for each key.
 
+## The panel's state
+
+`myrio` starts the panel's server, `twin-server`, with `--workspace` and the workspace's folder, and runs the program with `T1A_SOURCE` set to its source as the panel shows it: `lab4/main.c` when the lab's folder has a `main.c`, otherwise the folder's name. The server's `GET /state` gives the state as JSON; besides the parts' state, it has:
+
+| Field | Meaning |
+|---|---|
+| `name`, `source` | The program's name (`lab4`) and its source (`lab4/main.c`), shown on the myRIO's chip |
+| `running`, `paused`, `runs` | Whether a program runs, whether the debugger has stopped it, and how many have started: the panel shows a new run going to the myRIO |
+| `target` | Where the workspace runs labs, read from its `.myrio/target` as `myrio` reads it: `twin`, `board` or `unknown`. Not there when the server was started without `--workspace`. When it's `board` and no program runs, the panel says that labs run on the myRIO |
+| `lab` | The last lab, for the Lab setup menu |
+
 ## Tests
 
 | Command | What it tests |
@@ -56,8 +67,8 @@ A file can have 1024 inputs. `type` is one input for each key.
 | `test/twin/run.sh` | The hardware model, and the clock: each case runs as fast as possible, in real time and on an overloaded computer, and must give the same results each time |
 | `test/twin/run.sh crowd files` | Some of the clock's cases, by name (`test/twin/clock/clock.c`) |
 | `test/run.sh 80-twin` | `myrio` with the twin: run, stop, debug, pause, the panel's server |
-| `node --test test/twin/bench.test.js` | The panel's bench data (`image/twin/panel/bench.js`): its parts, pins, lab setups, cables and how the panel follows the twin's last lab |
-| `node --test test/twin/breadboard.test.js` | The breadboard's debouncing circuit in `image/twin/panel/index.html` is the book's flip-flop, with Q* on A/DIO0 |
+| `node --test test/twin/bench.test.js` | The panel's bench data (`image/twin/panel/bench.js`): its parts, pins, lab setups, cables, the myRIO's chip, the motor's drawer, the circuit view's levels and how the panel follows the twin's last lab; and in `index.html`, that the page says it's the twin and draws the motor on the EM board with its leads and encoder cable |
+| `node --test test/twin/breadboard.test.js` | The breadboard's debouncing circuit in `image/twin/panel/index.html` is the book's flip-flop, with Q* on A/DIO0, and so is the circuit view's schematic |
 | `test/twin/panel.sh` | Not a test: starts a twin with its panel on `127.0.0.1:4770` (or `PORT`), running a program that sleeps, for checking the panel in a browser. `IMG` names the image (default `d1a:test`). Stop it with `docker stop` and the name it prints. |
 
 `T1A_STATS=1` makes the program print the board time, the computer's time and the number of register accesses when it ends. `T1A_TRACE=FILE` writes each register access with its board time to a file.
