@@ -227,19 +227,19 @@
     <button type="button" class="tact" id="print" style="--x: 184; --y: 52" aria-label="Print, C/DIO1" title="Print: press and hold"></button>
     <button type="button" class="tact" id="stop" style="--x: 232; --y: 52" aria-label="Stop, C/DIO5" title="Stop: press and hold"></button>
     <canvas id="wheel" data-dims="motor" role="img" aria-label="The chuck on the motor's shaft, seen from its end: its mark turns with the shaft" style="--x: 563; --y: 315"></canvas>
-    <button type="button" id="motor-stats" data-dims="motor" aria-controls="motor" aria-expanded="false" title="The motor's speed, position and current. Click for its speed over the last 10 seconds, and to put a hand on the shaft." style="--x: 480; --y: 205"><span class="sr-only">Motor</span><span class="plate"><span id="can-speed"></span><span id="can-turns"></span><span id="can-current"></span></span></button>
     <div class="ampin" id="ampin" role="radiogroup" aria-label="Amp Input switch" style="--x: 202; --y: 145">
       <label title="C/DIO3 to the amplifier"><input type="radio" name="ampin" value="dio3" aria-label="DIO3"></label>
       <label title="Nothing to the amplifier"><input type="radio" name="ampin" value="nc" aria-label="NC"></label>
       <label title="C/AO0 to the amplifier"><input type="radio" name="ampin" value="ao0" aria-label="AO0"></label>
     </div>
+    <button type="button" id="motor-stats" data-dims="motor" aria-controls="motor" aria-expanded="false" title="The motor's speed, position and current. Click for its speed over the last 10 seconds, and to put a hand on the shaft." style="--x: 480; --y: 205"><span class="sr-only">Motor</span><span class="plate"><span id="can-speed"></span><span id="can-turns"></span><span id="can-current"></span></span></button>
   </section>
 
-  <section class="speed" id="motor" data-part="motor">
+  <section class="speed" id="motor" data-part="motor" role="dialog" aria-labelledby="speed-title">
     <div class="speed-head">
-      <h2>Motor speed</h2>
+      <h2 id="speed-title">Motor speed</h2>
       <p class="now"><b id="rpm"></b> <span id="rads"></span></p>
-      <button type="button" id="speed-close">Close</button>
+      <button type="button" id="speed-close" aria-label="Close the motor's speed card">Close</button>
     </div>
     <div class="plot" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
       <canvas id="speeds"></canvas>

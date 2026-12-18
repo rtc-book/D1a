@@ -322,10 +322,11 @@ const cssText = () => require('node:fs').readFileSync(require('node:path').join(
 
 test('the motor speed is a card tied to the can, not a drawer', () => {
   const h = page(), card = h.slice(h.indexOf('id="motor"'), h.indexOf('</section>', h.indexOf('id="motor"')));
-  assert.match(h, /<section class="speed" id="motor" data-part="motor">/, 'closed at first, and not an instrument case');
-  assert.match(card, /<h2>Motor speed<\/h2>/);
+  // A dialog named by its heading (the panel sets every part's aria-label to the part's name, "Motor").
+  assert.match(h, /<section class="speed" id="motor" data-part="motor" role="dialog" aria-labelledby="speed-title">/, 'closed at first, and not an instrument case');
+  assert.match(card, /<h2 id="speed-title">Motor speed<\/h2>/);
   for (const id of ['rpm', 'rads', 'strip', 'speeds', 'striptip', 'load', 'friction']) assert.ok(card.includes(`id="${id}"`), id);
-  assert.match(card, /<button type="button" id="speed-close">Close<\/button>/);
+  assert.match(card, /<button type="button" id="speed-close" aria-label="Close the motor's speed card">Close<\/button>/);
   for (const gone of ['readouts', 'id="turns"', 'id="current"', 'class="screen"', 'class="head"']) assert.ok(!card.includes(gone), `${gone} is left`);
   assert.match(h, /<div class="tether" id="tether" aria-hidden="true"><\/div>/);
   const css = cssText();
@@ -358,8 +359,35 @@ test("the can's ring is drawn behind its plate, which can be wider than the can"
   const ring = /\n#motor-stats::before \{([^}]*)\}/.exec(css)[1];
   assert.match(ring, /position: absolute;/);
   assert.match(ring, /z-index: -1;/);
-  assert.match(ring, /border: 2px solid var\(--held\);/);
+  assert.match(ring, /border: 2px solid var\(--active\);/);
   assert.match(css, /#motor-stats:is\(:hover, \[aria-expanded="true"\]\)::before \{ opacity: 1; \}/);
+});
+
+test("the can's ring, the line and the card are one green, edged where it meets the light board", () => {
+  const css = cssText(), rule = (sel) => new RegExp(`\\n${sel.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)[1];
+  assert.match(rule('#motor-stats::before'), /border: 2px solid var\(--active\);[^}]*box-shadow: 0 0 0 1px var\(--tie-edge\);/);
+  assert.match(rule('.bench .tether'), /background: var\(--active\);[^}]*box-shadow: 0 0 0 1px var\(--tie-edge\);/);
+  assert.match(rule('.bench .tether::before'), /background: var\(--active\);[^}]*box-shadow: 0 0 0 1px var\(--tie-edge\);/);
+  assert.match(rule('.bench .speed'), /border: 2px solid var\(--active\);/);
+  // No edge in light mode, where the green is already dark; the dark green in dark mode, where it is light.
+  const light = /:root \{([^}]*)\}/.exec(css)[1], dark = /@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/.exec(css)[1];
+  assert.match(light, /--tie-edge: transparent;/);
+  assert.match(dark, /--tie-edge: #1d5a3c;/);
+});
+
+const script = () => require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.js'), 'utf8');
+
+test('a closed speed card is placed with the bench too, so it never widens the page', () => {
+  // Left where it was beside a wide bench, a closed card made a narrow page scroll sideways.
+  const draw = /\nfunction drawCables\(\) \{\n([^]*?)\n\}/.exec(script())[1].split('\n').map((l) => l.trim());
+  assert.ok(draw.includes('placeSpeed();'), draw.join(' | '));
+});
+
+test('Escape closes the speed card from the can as well as from inside it, and Tab goes from the can to the card', () => {
+  assert.match(script(), /\$\('motor-stats'\)\.addEventListener\('keydown', \(e\) => \{ if \(e\.key === 'Escape' && speedOpen\(\)\) closeSpeed\(\); \}\);/);
+  const h = page(), between = h.slice(h.indexOf('id="motor-stats"'), h.indexOf('<section class="speed"'));
+  assert.ok(h.indexOf('id="ampin"') < h.indexOf('id="motor-stats"'), 'the Amp Input switch before the can');
+  assert.doesNotMatch(between.slice(1), /<(button|input|select|a)\b|tabindex/, 'nothing to Tab to between the can and the card');
 });
 
 test('the speed card goes right of the EM board when the bench has room, else under the motor', () => {
@@ -601,7 +629,7 @@ test('the can shows the motor\'s numbers and opens its speed', () => {
   assert.match(button[0], /aria-controls="motor"/);
   assert.match(button[0], /aria-expanded="false"/);
   for (const id of ['can-speed', 'can-turns', 'can-current']) assert.ok(button[1].includes(`id="${id}"`), id);
-  assert.match(html, /<section class="speed" id="motor" data-part="motor">/, 'closed until clicked');
+  assert.match(html, /<section class="speed" id="motor" data-part="motor" role="dialog" aria-labelledby="speed-title">/, 'closed until clicked');
 });
 
 // The bench's grid templates in panel.css, by the least width they're for and

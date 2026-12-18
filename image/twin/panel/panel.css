@@ -9,6 +9,9 @@
   --field: #ffffff;
   --active: #1d5a3c;
   --active-ink: #ffffff;
+  /* The can's ring, the line to its speed card and the card are --active; this
+     edges the ring and the line where they cross the light EM board. */
+  --tie-edge: transparent;
   --warn: #fbb315;
   /* Screens and circuit boards: the same in both modes, as the real ones are. */
   --held: #1d5a3c;   /* the ring around a held switch, on the light boards */
@@ -43,6 +46,7 @@
     --field: #1e2522;
     --active: #7cc49b;
     --active-ink: #10241a;
+    --tie-edge: #1d5a3c;
     --cable-edge: #8d979c;
     --twin-fill: #d9a83a;
     --twin-on: #1d1600;
@@ -235,11 +239,11 @@ input[type="checkbox"] { margin: 0 4px 2px 0; }
   border: solid var(--active); border-width: 2px 0 0 2px; border-radius: 3px 0 0; background: var(--case);
 }
 .bench .tether {
-  position: absolute; left: 0; top: 0; z-index: 3; height: 2px; border-radius: 1px; background: var(--active); pointer-events: none;
+  position: absolute; left: 0; top: 0; z-index: 3; height: 2px; border-radius: 1px; background: var(--active); box-shadow: 0 0 0 1px var(--tie-edge); pointer-events: none;
   transform-origin: 0 50%; scale: 0 1; opacity: 0; transition: scale 0.14s ease-in, opacity 0.14s;
 }
 .bench .tether.open { scale: 1 1; opacity: 1; transition: scale 0.16s ease-out, opacity 0.1s; }
-.bench .tether::before { content: ""; position: absolute; left: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--active); }
+.bench .tether::before { content: ""; position: absolute; left: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--active); box-shadow: 0 0 0 1px var(--tie-edge); }
 @media (prefers-reduced-motion: reduce) { .bench .speed:not(.open), .bench .speed.open { scale: 1; } .bench .tether, .bench .tether.open { scale: 1 1; } }
 .speed-head { display: flex; align-items: baseline; gap: 10px; }
 .speed h2 { flex: none; font-size: 14px; }
@@ -503,7 +507,7 @@ input[type="checkbox"] { margin: 0 4px 2px 0; }
 }
 /* Its ring, when the pointer is on it or its speed card is open: behind the plate, so a plate wider than the can stays whole. */
 #motor-stats::before {
-  content: ""; position: absolute; inset: -4px; z-index: -1; border: 2px solid var(--held); border-radius: 8px; opacity: 0; pointer-events: none;
+  content: ""; position: absolute; inset: -4px; z-index: -1; border: 2px solid var(--active); border-radius: 8px; box-shadow: 0 0 0 1px var(--tie-edge); opacity: 0; pointer-events: none;
 }
 #motor-stats:is(:hover, [aria-expanded="true"])::before { opacity: 1; }
 #motor-stats .plate {

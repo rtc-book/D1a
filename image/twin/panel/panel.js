@@ -752,7 +752,8 @@ let setupId = 'all', debounced = false;
 function drawCables() {
   Cables.draw($('cables'), Bench.cables(view, debounced, setupId), setupId);
   describeParts();
-  if (speedOpen()) placeSpeed();
+  // Open or not: a closed card left beside a wide bench would widen a narrow page.
+  placeSpeed();
 }
 const cablesSoon = Cables.watch($('bench'), drawCables);
 
@@ -782,6 +783,7 @@ function closeSpeed() { showSpeed(false); keep('drawer', false); $('motor-stats'
 $('motor-stats').addEventListener('click', () => { const open = !speedOpen(); showSpeed(open); keep('drawer', open); });
 $('speed-close').addEventListener('click', closeSpeed);
 $('motor').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSpeed(); });
+$('motor-stats').addEventListener('keydown', (e) => { if (e.key === 'Escape' && speedOpen()) closeSpeed(); });
 showSpeed(kept('drawer', false));
 
 // Each part is named as Bench.PARTS says, and described with what it is, its
