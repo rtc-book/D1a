@@ -77,42 +77,6 @@ for tag in 2 2.3; do
 done
 # Python: the extensions, the interpreter and the requirements file.
 w=$(ws 2.3)
-dcj=$w/.devcontainer/devcontainer.json
-out=$(python3 test/workspace-check/config.py "$w" 2>&1)
-assert_contains "$out" "ok   devcontainer.json installs the C/C++, D1a Link, Python and Jupyter extensions" "a workspace with the Python and Jupyter extensions passes that check"
-assert_contains "$out" "ok   devcontainer.json's Python is /opt/d1a/python/bin/python" "and the interpreter check"
-assert_contains "$out" "ok   devcontainer.json turns off the Python Environments extension" "and the Environments extension check"
-assert_contains "$out" "image-path /opt/d1a/python/bin/python" "and names the interpreter as a path the image must have"
-assert_not_contains "$out" "python-requirements.txt" "with no python-requirements.txt, nothing is said about it"
-
-w=$(ws nopyext)
-sed -i.bak -e 's/, "ms-python.python", "ms-toolsai.jupyter"//' "$w/.devcontainer/devcontainer.json"
-out=$(python3 test/workspace-check/config.py "$w" 2>&1)
-assert_contains "$out" "FAIL devcontainer.json installs the C/C++, D1a Link, Python and Jupyter extensions" "a workspace without the Python extensions fails the extensions check"
-
-w=$(ws nopyset)
-python3 - "$w/.devcontainer/devcontainer.json" <<'PY'
-import re, sys
-p = sys.argv[1]
-t = open(p).read()
-t = re.sub(r',\n      "settings": \{.*?\}', '', t, flags=re.S)
-open(p, 'w').write(t)
-PY
-out=$(python3 test/workspace-check/config.py "$w" 2>&1)
-assert_contains "$out" "FAIL devcontainer.json's Python is /opt/d1a/python/bin/python" "a workspace without the settings fails the interpreter check"
-assert_contains "$out" "FAIL devcontainer.json turns off the Python Environments extension" "and the Environments extension check"
-
-w=$(ws pyreq)
-printf '# The course packages\r\n\r\nrtcbook==0.1.0\r\n' > "$w/.devcontainer/python-requirements.txt"
-out=$(python3 test/workspace-check/config.py "$w" 2>&1)
-assert_contains "$out" "ok   python-requirements.txt pins each package with ==" "a python-requirements.txt with CRLF endings, a comment, a blank line and rtcbook==0.1.0 passes"
-
-printf 'rtcbook==0.1.0\nrtcbook>=0.1\n' > "$w/.devcontainer/python-requirements.txt"
-out=$(python3 test/workspace-check/config.py "$w" 2>&1)
-assert_contains "$out" "FAIL python-requirements.txt pins each package with ==: rtcbook>=0.1 isn't name==version" "a python-requirements.txt line rtcbook>=0.1 fails, naming the line"
-# Python: the extensions, the interpreter and the requirements file.
-w=$(ws 2.3)
-dcj=$w/.devcontainer/devcontainer.json
 out=$(python3 test/workspace-check/config.py "$w" 2>&1)
 assert_contains "$out" "ok   devcontainer.json installs the C/C++, D1a Link, Python and Jupyter extensions" "a workspace with the Python and Jupyter extensions passes that check"
 assert_contains "$out" "ok   devcontainer.json's Python is /opt/d1a/python/bin/python" "and the interpreter check"
