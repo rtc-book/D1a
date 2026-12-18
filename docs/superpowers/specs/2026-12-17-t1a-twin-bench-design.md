@@ -209,7 +209,7 @@ Found along the way, for Rico to decide:
   - Through AO0 the amplifier gives 0.06 A/V, as `T1a_v2.edc` sets, and the twin matches the board within 1 %. The coast-down from 1500 rpm to a stop also matches.
   - Through DIO3 the motor gets about 0.056 A when DIO3 is high (interpolating the twin's runs to 186 rpm), a quarter of what 3.3 V on AO0 gives. So the EM boards in use bring DIO3 to the amplifier at about 0.94 V; the schematic we have (an earlier revision) doesn't show how. Lab 4's "0.05 amps" is close enough, and needs no erratum.
   - The twin's DIO3 gain changes from 0.050 A to 0.056 A (`T1A_KPWM` 0.01515 to 0.0170 A/V). The twin's 40 % speed then matches the board's.
-  - Still open: what the Amp jack shows during lab 4. If the cut is before the switch, Amp shows about 0.94 V when DIO3 is high; if it's in the switch's path to the amplifier only, it shows 3.3 V. The panel's Amp signal follows whichever a scope reading shows; until then, the level after the cut (0.94 V).
+  - Still open: what the Amp jack shows during lab 4. If the cut is before the switch, Amp shows about 0.94 V when DIO3 is high; if it's in the switch's path to the amplifier only, it shows 3.3 V. The panel's Amp signal follows whichever a scope reading shows; until then, the level after the cut (0.94 V). Rico has asked Cameron for the latest EM board schematic, which may answer it without a scope (2026-12-17).
 
 ## References
 
