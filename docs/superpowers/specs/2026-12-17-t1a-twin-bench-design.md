@@ -168,8 +168,8 @@ Clicking the myRIO opens it. A, B and C are shown as their pin rows, with each p
 - With the switch at DIO3, the amplifier gets 0.056 A when DIO3 is high (measured; see Decided after review). With it at AO0, it gets 0.06 A/V from AO0. At NC it gets nothing.
 - The Amp Input switch is part of the twin's state, with a new input (`ampin dio3`, `ampin nc`, `ampin ao0`) for the panel and for `T1A_SCRIPT`. A fresh T1a starts with it at AO0 and no last lab.
 - The twin's state also keeps the last lab run (see Lab setup), and a new input sets it (`lab lab4`), for the panel's menu.
-- The amplifier's demand current comes from one input. At AO0 it's the gain for AO0 times C/AO0. At DIO3 it's the PWM's present average as now. At NC it's 0. Today the twin adds the two inputs.
-- New probe signal: Amp, the voltage at the Amp jack. It's C/AO0's voltage at AO0, DIO3's level (0 or 3.3 V) at DIO3, and 0 V at NC.
+- The amplifier's demand current comes from one input: 0.06 A/V times the Amp voltage. At AO0 that's C/AO0's voltage. At DIO3 it's 0.94 V times the PWM's present average (0.056 A when DIO3 is high). At NC it's 0. Today the twin adds the two inputs.
+- New probe signal: Amp, the voltage at the Amp jack. It's C/AO0's voltage at AO0, 0 or 0.94 V with DIO3 at DIO3 (the level that reaches the amplifier; see Decided after review), and 0 V at NC.
 - The panel's state carries the switch's position and the pin states the myRIO's pins view needs.
 
 ### Accessibility and motion
