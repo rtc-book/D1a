@@ -62,10 +62,49 @@
 <circle data-jack="breadboard.vdd" data-out="right" cx="266" cy="13" r="1.5" fill="#6d695e"/><circle data-jack="breadboard.q" data-out="right" cx="248" cy="76" r="1.5" fill="#6d695e"/><circle data-jack="breadboard.gnd" data-out="right" cx="266" cy="167" r="1.5" fill="#6d695e"/>
 </g>
 </svg>
+<svg class="schem plain" viewBox="0 0 284 182" role="img" aria-label="The interrupt switch's circuit">
+<rect class="paper" x="0.5" y="0.5" width="283" height="181" rx="5"/>
+<path data-node="gnd" d="M20 94V160H267"/>
+<path data-node="gnd" class="blade rest" d="M20 94L38 127"/><path data-node="gnd" class="blade press" d="M20 94L38 61"/>
+<circle class="dot" cx="20" cy="94" r="2.2"/><circle class="contact" cx="40" cy="58" r="2.2"/><circle class="contact" cx="40" cy="130" r="2.2"/>
+<text x="31" y="51">NO</text><text x="31" y="143">NC</text>
+<path data-node="no" d="M40 58H267"/>
+<text class="lv" x="84" y="54">NO <tspan data-level="no">1</tspan></text>
+<circle class="term" data-node="no" data-jack="breadboard.no" data-out="right" cx="270" cy="58" r="3"/><text x="266" y="50" text-anchor="end">A/DIO0</text>
+<text class="s" x="266" y="70" text-anchor="end">pulled up to 3.3 V inside the myRIO</text>
+<circle class="term" data-node="gnd" data-jack="breadboard.com" data-out="right" cx="270" cy="160" r="3"/><text x="266" y="152" text-anchor="end">A/DGND</text>
+<g class="legend"><path class="hi" d="M40 175H52"/><text x="55" y="178">high</text><path class="lo" d="M76 175H88"/><text x="91" y="178">low</text></g>
+</svg>
+<svg class="schem debounced" viewBox="0 0 284 182" role="img" aria-label="The debouncing circuit">
+<rect class="paper" x="0.5" y="0.5" width="283" height="181" rx="5"/>
+<path data-node="gnd" d="M20 94V150"/><path data-node="gnd" class="sym" d="M13 150H27M16 154H24M18.5 158H21.5"/>
+<path data-node="gnd" class="blade rest" d="M20 94L38 127"/><path data-node="gnd" class="blade press" d="M20 94L38 61"/>
+<circle class="dot" cx="20" cy="94" r="2.2"/><circle class="contact" cx="40" cy="58" r="2.2"/><circle class="contact" cx="40" cy="130" r="2.2"/>
+<text x="31" y="51">NO</text><text x="31" y="143">NC</text>
+<path data-node="no" d="M40 58H120"/><path data-node="no" d="M70 58V48"/><path data-node="no" class="r" d="M70 48l-3.5 -2 7 -4 -7 -4 7 -4 -7 -4 7 -4 -3.5 -2"/>
+<path data-node="vdd" class="sym" d="M70 24V18M64 18H76"/><circle class="dot" cx="70" cy="58" r="2"/><text class="s" x="78" y="20">+5V</text>
+<text class="lv" x="84" y="54"><tspan class="bar">S</tspan> <tspan data-level="no">1</tspan></text>
+<path data-node="nc" d="M40 130H120"/><path data-node="nc" d="M70 130V120"/><path data-node="nc" class="r" d="M70 120l-3.5 -2 7 -4 -7 -4 7 -4 -7 -4 7 -4 -3.5 -2"/>
+<path data-node="vdd" class="sym" d="M70 96V90M64 90H76"/><circle class="dot" cx="70" cy="130" r="2"/><text class="s" x="78" y="92">+5V</text>
+<text class="lv" x="84" y="126"><tspan class="bar">R</tspan> <tspan data-level="nc">0</tspan></text>
+<path class="gate" d="M120 52H134a13 13 0 0 1 0 26H120Z"/><circle class="bub" cx="149.6" cy="65" r="2.6"/><text x="125" y="68">α</text>
+<path class="gate" d="M120 110H134a13 13 0 0 1 0 26H120Z"/><circle class="bub" cx="149.6" cy="123" r="2.6"/><text x="125" y="126">β</text>
+<path data-node="q" d="M152 65H206"/><path data-node="q" d="M162 65V80L112 102V116H120"/><path data-node="q" d="M196 65V48"/><path data-node="q" class="r" d="M196 48l-3.5 -2 7 -4 -7 -4 7 -4 -7 -4 7 -4 -3.5 -2"/>
+<path data-node="vdd" class="sym" d="M196 24V18M190 18H202"/><circle class="dot" cx="162" cy="65" r="2"/><circle class="dot" cx="196" cy="65" r="2"/><text class="s" x="204" y="20">+5V</text>
+<text class="lv" x="200" y="77">Q <tspan data-level="q">0</tspan></text>
+<path data-node="qn" d="M152 123H267"/><path data-node="qn" d="M172 123V108L106 86V72H120"/><path data-node="qn" d="M232 123V106"/><path data-node="qn" class="r" d="M232 106l-3.5 -2 7 -4 -7 -4 7 -4 -7 -4 7 -4 -3.5 -2"/>
+<path data-node="vdd" class="sym" d="M232 82V76M226 76H238"/><circle class="dot" cx="172" cy="123" r="2"/><circle class="dot" cx="232" cy="123" r="2"/><text class="s" x="240" y="78">+5V</text>
+<text class="lv" x="190" y="118">Q* <tspan data-level="qn">1</tspan></text>
+<circle class="term" data-node="qn" data-jack="breadboard.q" data-out="right" cx="270" cy="123" r="3"/><text x="266" y="140" text-anchor="end">A/DIO0</text>
+<path data-node="vdd" class="sym" d="M270 37V31M264 31H276"/><circle class="term" data-node="vdd" data-jack="breadboard.vdd" data-out="right" cx="270" cy="40" r="3"/><text x="264" y="43" text-anchor="end">A/+5V</text>
+<circle class="term" data-node="gnd" data-jack="breadboard.gnd" data-out="right" cx="270" cy="158" r="3"/><path data-node="gnd" class="sym" d="M270 161V164M263 164H277M266 168H274M268.5 172H271.5"/><text x="264" y="161" text-anchor="end">A/DGND</text>
+<g class="legend"><path class="hi" d="M40 175H52"/><text x="55" y="178">high</text><path class="lo" d="M76 175H88"/><text x="91" y="178">low</text></g>
+</svg>
     <button type="button" class="lever" id="switch" aria-label="Interrupt switch, on A/DIO0" title="Interrupt switch: press and hold"></button>
     <span class="jack clip" data-jack="breadboard.dio0" data-out="down"></span>
     <div class="bb-foot">
       <label title="The debouncing circuit of lab exercise 5, between the interrupt switch and A/DIO0"><input type="checkbox" id="debounce"> Debouncing circuit</label>
+      <span class="views" role="group" aria-label="Show"><button type="button" id="view-bb" aria-pressed="true">Breadboard</button><button type="button" id="view-circuit" aria-pressed="false">Circuit</button></span>
       <span id="edges" title="How many times A/DIO0 has changed"></span>
     </div>
   </section>

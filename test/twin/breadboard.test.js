@@ -97,3 +97,44 @@ test('the debouncing circuit is the book\'s flip-flop, with Q* on A/DIO0', () =>
   for (const n of [Q, Qstar, NC, NO]) assert.ok(![VDD, GND].includes(n), 'no signal is tied to Vdd or ground');
   assert.equal(new Set([Q, Qstar, NC, NO]).size, 4, 'the four signals are apart');
 });
+
+// The circuit view: a schematic of each circuit, its wires marked with the
+// nodes whose levels the panel shows (Bench.levels).
+const Bench = require('../../image/twin/panel/bench.js');
+const schem = (kind) => {
+  const at = html.indexOf(`<svg class="schem ${kind}"`);
+  assert.ok(at >= 0, `no ${kind} schematic`);
+  return html.slice(at, html.indexOf('</svg>', at));
+};
+
+test("the circuit view's nodes are the levels' nodes", () => {
+  for (const [kind, debounced] of [['plain', false], ['debounced', true]]) {
+    const s = schem(kind), drawn = new Set([...s.matchAll(/data-node="(\w+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...drawn].sort(), Object.keys(Bench.levels(debounced, false, 1)).sort(), kind);
+    for (const [, level] of s.matchAll(/data-level="(\w+)"/g)) assert.ok(drawn.has(level), `${kind} labels ${level}, which isn't drawn`);
+  }
+});
+
+test('the debounced circuit is the corrected figure 5.16', () => {
+  const s = schem('debounced');
+  // The wires (paths with a node and no class) that end where a gate's pin is.
+  const wires = [...s.matchAll(/<path data-node="(\w+)" d="([^"]+)"/g)].map((m) => ({ node: m[1], ends: ends(m[2]) }));
+  const at = (x, y) => wires.filter((w) => w.ends.some(([ex, ey]) => ex === x && ey === y)).map((w) => w.node).sort();
+  const gates = [...s.matchAll(/<path class="gate" d="M([\d.]+) ([\d.]+)H/g)].map((m) => [+m[1], +m[2]]).sort((a, b) => a[1] - b[1]);
+  assert.equal(gates.length, 2, 'two gates');
+  const [alpha, beta] = gates;
+  const inputs = ([x, top]) => [...at(x, top + 6), ...at(x, top + 20)].sort();
+  assert.deepEqual(inputs(alpha), ['no', 'qn'], "α's inputs: NO and Q*");
+  assert.deepEqual(inputs(beta), ['nc', 'q'], "β's inputs: NC and Q");
+  assert.deepEqual(at(152, alpha[1] + 13), ['q'], "α's output is Q");
+  assert.deepEqual(at(152, beta[1] + 13), ['qn'], "β's output is Q*");
+  assert.match(s, /<circle class="term" data-node="qn" data-jack="breadboard.q"/, 'A/DIO0 is on Q*');
+  assert.match(s, /<circle class="term" data-node="vdd" data-jack="breadboard.vdd"/);
+  assert.match(s, /<circle class="term" data-node="gnd" data-jack="breadboard.gnd"/);
+});
+
+test('the plain circuit is the switch between A/DIO0 and ground', () => {
+  const s = schem('plain');
+  assert.match(s, /<circle class="term" data-node="no" data-jack="breadboard.no"/);
+  assert.match(s, /<circle class="term" data-node="gnd" data-jack="breadboard.com"/);
+});

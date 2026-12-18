@@ -25,7 +25,9 @@ const Cables = (() => {
 
   // Where a jack is, relative to the bench, and which way its plug leaves.
   function end(root, box, [part, jack]) {
-    const e = root.querySelector(`[data-jack="${part}.${jack}"]`);
+    // The breadboard and its circuit view have the same jacks: the one shown counts.
+    const all = [...root.querySelectorAll(`[data-jack="${part}.${jack}"]`)];
+    const e = all.find((x) => !x.checkVisibility || x.checkVisibility()) ?? all[0];
     const home = root.querySelector(`[data-part="${part}"]`);
     if (!e || !home) return null;
     const shown = e.checkVisibility ? e.checkVisibility() : true;

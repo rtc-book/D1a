@@ -489,7 +489,32 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .lever.down { background: rgb(0 0 0 / 0.14); }
 .breadboard .clip { left: calc(276 / 284 * 100%); top: 138px; }
 .breadboard[data-debounced] .clip { top: 76px; }
-.bb-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 13px; }
+.bb-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 13px; }
+/* The circuit view: the circuit as a schematic, each wire in its level's color. */
+.views { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.views button { padding: 1px 8px; border: 0; background: none; font-size: 12px; }
+.views button[aria-pressed="true"] { background: var(--active); color: var(--active-ink); }
+.schem { display: none; width: 100%; height: auto; }
+.breadboard[data-view="circuit"] .bb { display: none; }
+.breadboard[data-view="circuit"]:not([data-debounced]) .schem.plain, .breadboard[data-view="circuit"][data-debounced] .schem.debounced { display: block; }
+.schem .paper { fill: #f7f7f3; stroke: #cfcabd; }
+.schem [data-node] { fill: none; stroke: #2b2f31; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.schem .hi { stroke: #d2691e; stroke-width: 2.2; }
+.schem .lo { stroke: #6d7b85; }
+.schem .r { stroke-width: 1.4; }
+.schem .blade { stroke-width: 2.2; }
+.schem .blade.press, .schem.pressed .blade.rest { display: none; }
+.schem.pressed .blade.press { display: inline; }
+.schem circle.term { fill: #fff; stroke-width: 1.4; }
+.schem .gate, .schem .bub, .schem .contact { fill: #fff; stroke: #2b2f31; stroke-width: 1.3; }
+.schem .dot { fill: #2b2f31; }
+.schem text { font-size: 8px; fill: #3a4044; }
+.schem .lv { font-weight: 600; fill: #1d2124; }
+.schem .s, .schem .legend text { font-size: 7px; fill: #5f696f; }
+.schem .bar { text-decoration: overline; }
+.breadboard[data-view="circuit"] .lever { left: calc(30 / 284 * 100%); top: 94px; width: 48px; height: 76px; }
+.breadboard[data-view="circuit"] .clip { left: calc(278 / 284 * 100%); top: 66px; }
+.breadboard[data-view="circuit"][data-debounced] .clip { top: 131px; }
 #edges { color: var(--quiet); }
 
 

@@ -812,6 +812,41 @@ function words() {
   $('current').textContent = `${signed(m.current * 1000, 1)} mA`;
 }
 
+// ---- The breadboard's circuit view ----
+
+// The breadboard or its circuit as a schematic, each wire in its level's color
+// and labeled with it, the switch where it is.
+function showCircuit(on) {
+  $('breadboard').dataset.view = on ? 'circuit' : 'breadboard';
+  $('view-bb').setAttribute('aria-pressed', !on);
+  $('view-circuit').setAttribute('aria-pressed', on);
+  circuitShown = '';
+  cablesSoon();
+}
+$('view-bb').addEventListener('click', () => { showCircuit(false); keep('circuit', false); });
+$('view-circuit').addEventListener('click', () => { showCircuit(true); keep('circuit', true); });
+let circuitShown = '';
+const HIGH = ['low', 'high'];
+function drawCircuit() {
+  if ($('breadboard').dataset.view !== 'circuit') return;
+  const debounced = !!state.debounce, pressed = !!state.switch, lv = Bench.levels(debounced, pressed, state.level);
+  const key = JSON.stringify([debounced, pressed, lv]);
+  if (key === circuitShown) return;
+  circuitShown = key;
+  const svg = document.querySelector(`.schem.${debounced ? 'debounced' : 'plain'}`);
+  for (const e of svg.querySelectorAll('[data-node]')) {
+    e.classList.toggle('hi', lv[e.dataset.node] === 1);
+    e.classList.toggle('lo', lv[e.dataset.node] === 0);
+  }
+  for (const e of svg.querySelectorAll('[data-level]')) e.textContent = lv[e.dataset.level];
+  svg.classList.toggle('pressed', pressed);
+  const sw = `the switch ${pressed ? 'pressed' : 'released'}`;
+  svg.setAttribute('aria-label', debounced
+    ? `The debouncing circuit, with ${sw}: NO ${HIGH[lv.no]}, NC ${HIGH[lv.nc]}, Q ${HIGH[lv.q]}, Q* and A/DIO0 ${HIGH[lv.qn]}`
+    : `The interrupt switch's circuit, with ${sw}: NO and A/DIO0 ${HIGH[lv.no]}`);
+}
+showCircuit(kept('circuit', false));
+
 // ---- The program on the twin's myRIO ----
 
 // The chip names the program and says whether it runs; its name fits its width.
@@ -888,7 +923,7 @@ async function frame(now) {
   try {
     await ask();
     misses = 0;
-    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds(); drawPins();
+    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds(); drawPins(); drawCircuit();
   } catch (e) {
     if (++misses > 3) {
       $('status').textContent = 'The twin isn\'t answering. Run a lab on the twin to start it.';
