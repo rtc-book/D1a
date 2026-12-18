@@ -267,6 +267,32 @@ function lastPoint(d) {
   return [x, y];
 }
 
+// How long an SVG path is, near enough: the straight lines between the points
+// its absolute M, L, H, V, C and Q commands end at.
+function pathLength(d) {
+  let x = null, y = null, length = 0;
+  for (const [, c, args] of d.matchAll(/([MLHVCQ])([^MLHVCQ]*)/g)) {
+    const n = args.match(/-?[\d.]+/g).map(Number), was = [x, y];
+    if (c === 'H') x = n.at(-1);
+    else if (c === 'V') y = n.at(-1);
+    else [x, y] = n.slice(-2);
+    if (c !== 'M') length += Math.hypot(x - was[0], y - was[1]);
+  }
+  return length;
+}
+
+test('ENC0 is by the motor, on a short cable from its encoder', () => {
+  const em = emOf(page());
+  const plug = /<rect class="enc-plug" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(em).slice(1).map(Number);
+  const back = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="4" fill="url\(#motor-can\)"\/>/.exec(em).slice(1).map(Number);
+  const gap = Math.hypot(plug[0] + plug[2] / 2 - (back[0] + back[2] / 2), plug[1] + plug[3] / 2 - back[1]);
+  assert.ok(gap < 70, `ENC0's plug is ${gap.toFixed(0)} from the motor's back`);
+  const cable = /<path class="encoder-cable" d="([^"]+)"/.exec(em)[1];
+  assert.ok(pathLength(cable) < 120, `the encoder's cable is ${pathLength(cable).toFixed(0)} long`);
+  const label = /<text class="silk small" x="([\d.]+)" y="([\d.]+)" text-anchor="middle">ENC0<\/text>/.exec(em).slice(1).map(Number);
+  assert.ok(Math.abs(label[0] - (plug[0] + plug[2] / 2)) < 4 && label[1] < plug[1], 'its label over the plug');
+});
+
 test('the motor is drawn on the EM board, with its leads and encoder cable', () => {
   const h = page(), em = emOf(h);
   assert.match(em, /viewBox="0 0 600 372"/);
