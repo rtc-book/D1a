@@ -80,13 +80,11 @@ const Cables = (() => {
       el('rect', { x: -1, y: -4, width: 7, height: 8, class: 'nickel' }, g);
       el('rect', { x: 5, y: -5, width: 11, height: 10, rx: 2, fill: '#5d656a' }, g);
     } },
-    encoder: { length: 6, draw(g) { el('rect', { x: -4, y: -21, width: 10, height: 42, rx: 1.5, fill: '#151718' }, g); } },
   };
   // Each kind of cable: the plug at its from end and at its to end, the wire's look and width.
   const KINDS = {
     bnc: ['bnc', 'bnc', 'boot-wire', 4.5], probe: ['probe', 'bnc', 'probe-wire', 3], clip: ['clip', 'bnc', 'boot-wire', 3.5],
     jumper: ['jumper', 'jumper', '', 2.6], power: ['none', 'power', 'boot-wire', 3], usb: ['usb', 'none', 'usb-wire', 3.5],
-    encoder: ['none', 'encoder', 'encoder-wire', 4], leads: ['none', 'none', '', 2.4],
   };
 
   function plug(front, p, kind, band) {
@@ -172,12 +170,7 @@ const Cables = (() => {
         el('path', { d, class: `core ${look}`, 'stroke-width': width, ...extra }, into);
       };
       const d = body(from.tail, to.tail);
-      if (c.kind === 'leads') {
-        // The motor's two leads, side by side.
-        const across = [-from.tail.d[1], from.tail.d[0]], off = (p, s) => ({ ...p, x: p.x + across[0] * s, y: p.y + across[1] * s });
-        wire(body(off(from.tail, -1.7), off(to.tail, -1.7)), { style: `stroke: ${COLORS.red}` });
-        wire(body(off(from.tail, 1.7), off(to.tail, 1.7)), { style: `stroke: ${COLORS.black}` });
-      } else wire(d, c.color ? { style: `stroke: ${COLORS[c.color]}` } : {});
+      wire(d, c.color ? { style: `stroke: ${COLORS[c.color]}` } : {});
       // The whole route, shown over the parts while the cable is highlighted.
       el('path', { d, class: 'route', 'data-cable': c.id }, routes);
       // Its plugs name it.

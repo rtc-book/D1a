@@ -17,7 +17,7 @@ const Bench = (() => {
     keypad: { name: 'Keypad and display', what: 'The keypad and display board, plugged into connector B.' },
     breadboard: { name: 'Breadboard', what: "Lab 5's interrupt switch, alone or through the debouncing circuit." },
     em: { name: 'EM board', what: 'The electromechanical board, on connector C: the amplifier, the Amp Input switch, Print and Stop, and the BNC jacks.' },
-    motor: { name: 'Motor', what: 'The motor with its flywheel and encoder.' },
+    motor: { name: 'Motor', what: "The motor, held to the EM board, with a drill chuck on its shaft for a flywheel. Its leads go to the EM board's motor terminals, and its encoder's cable to ENC0: C/DIO0 and C/DIO2." },
     supply: { name: 'Power supply', what: 'The 12 V supply for the EM board.' },
     generator: { name: 'Function generator', what: 'The function generator, with a Y-adapter on its output.' },
     scope: { name: 'Oscilloscope', what: 'The oscilloscope.' },
@@ -81,8 +81,6 @@ const Bench = (() => {
   function cables(view, debounced) {
     const list = [
       cable('generator', 'bnc', ['generator', 'y'], ['em', 'AI0'], 'Function generator to C/AI0'),
-      cable('leads', 'leads', ['em', 'J11'], ['motor', 'leads'], "EM board's motor terminals to the motor"),
-      cable('encoder', 'encoder', ['motor', 'encoder'], ['em', 'ENC0'], "The motor's encoder to ENC0: C/DIO0 and C/DIO2"),
       cable('power', 'power', ['supply', 'out'], ['em', 'power'], 'Power supply, 12 V, to the EM board'),
       cable('usb', 'usb', ['myrio', 'usb'], ['computer', 'usb'], "myRIO's USB to the development computer"),
     ];
@@ -147,6 +145,27 @@ const Bench = (() => {
     return v === null ? '' : `${v.toFixed(2).replace(/^-(0\.00)$/, '$1').replace('-', '−')} V`;
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState };
+  // The myRIO's chip: which program runs on the twin, from /state, and how.
+  function chip(state) {
+    if (!state.running) return { program: 'no program', status: 'idle', kind: 'none' };
+    const program = state.source || state.name;
+    return state.paused ? { program, status: 'stopped', kind: 'pause' } : { program, status: 'running', kind: 'run' };
+  }
+  // Whether a program started since the panel last looked: a new run, not the first look.
+  const started = (lastRuns, state) => typeof lastRuns === 'number' && !!state.running && state.runs !== lastRuns;
+  // The motor's drawer is open for the setups that use the motor.
+  const drawerOpen = (setupId) => !!byId(setupId)?.inUse.includes('motor');
+
+  // Each node's level, 1 high or 0 low, in the circuit view: the plain switch
+  // (NO to A/DIO0, common to ground) or the debouncing flip-flop of figure 5.16
+  // (NC to β, NO to α, Q* to A/DIO0). Released, the common contact is on NC.
+  // level is A/DIO0's.
+  function levels(debounced, pressed, level) {
+    const l = level ? 1 : 0;
+    if (!debounced) return { gnd: 0, no: l };
+    return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
+  }
+
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, drawerOpen, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

@@ -179,3 +179,40 @@ test("the EM board shows none of the parts the labs don't use", () => {
   for (const gone of ['4 A fuse', '4A Fuse', 'Aux', 'E-stop', 'Capacitor']) assert.ok(!em.includes(gone), `${gone} is still drawn`);
   for (const kept of ['Enable jumper', 'Vin', 'ESCON', 'Amp Trim', 'Amp Input']) assert.ok(em.includes(kept), `${kept} is missing`);
 });
+
+test('the chip names the source, else the name, and the state', () => {
+  assert.deepEqual(Bench.chip({ running: true, paused: false, name: 'lab4', source: 'lab4/main.c' }), { program: 'lab4/main.c', status: 'running', kind: 'run' });
+  assert.deepEqual(Bench.chip({ running: true, paused: true, name: 'lab4', source: 'lab4/main.c' }), { program: 'lab4/main.c', status: 'stopped', kind: 'pause' });
+  assert.deepEqual(Bench.chip({ running: true, paused: false, name: 'sandbox' }), { program: 'sandbox', status: 'running', kind: 'run' });
+  assert.deepEqual(Bench.chip({ running: false, paused: false, name: 'lab4', source: 'lab4/main.c' }), { program: 'no program', status: 'idle', kind: 'none' });
+});
+
+test('a start is a new run, not the first look', () => {
+  assert.equal(Bench.started(null, { running: true, runs: 3 }), false);
+  assert.equal(Bench.started(3, { running: true, runs: 3 }), false);
+  assert.equal(Bench.started(3, { running: true, runs: 4 }), true);
+  assert.equal(Bench.started(3, { running: false, runs: 4 }), false);
+});
+
+test('the drawer opens for the setups that use the motor', () => {
+  for (const id of ['lab4', 'lab7', 'lab8', 'all']) assert.equal(Bench.drawerOpen(id), true, id);
+  for (const id of ['labs0-3', 'lab5', 'lab6']) assert.equal(Bench.drawerOpen(id), false, id);
+});
+
+test("the circuit's levels follow the switch and DIO0", () => {
+  assert.deepEqual(Bench.levels(false, false, 1), { gnd: 0, no: 1 });
+  assert.deepEqual(Bench.levels(false, true, 0), { gnd: 0, no: 0 });
+  // Released, the common contact is on NC: NC low, NO high, so Q* (DIO0) is high.
+  assert.deepEqual(Bench.levels(true, false, 1), { vdd: 1, gnd: 0, nc: 0, no: 1, q: 0, qn: 1 });
+  assert.deepEqual(Bench.levels(true, true, 0), { vdd: 1, gnd: 0, nc: 1, no: 0, q: 1, qn: 0 });
+});
+
+test('the motor is on the EM board, so its leads and encoder are no cables', () => {
+  for (const debounced of [false, true]) {
+    const ids = Bench.cables({ a: '-1', b: '-1' }, debounced).map((c) => c.id);
+    assert.ok(!ids.includes('leads') && !ids.includes('encoder'), ids.join());
+  }
+  const d = Bench.describe('motor', { a: '-1', b: '-1' }, false);
+  assert.match(d, /motor terminals/);
+  assert.match(d, /ENC0/);
+});
