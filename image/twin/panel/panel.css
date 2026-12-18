@@ -55,7 +55,7 @@
 body {
   margin: 0 auto;
   padding: 12px 16px 24px;
-  max-width: 1360px;
+  max-width: 1440px;
   background: var(--bench);
   color: var(--ink);
   font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", "Avenir Next", Ubuntu, Cantarell, sans-serif;
@@ -211,20 +211,48 @@ input[type="checkbox"] { margin: 0 4px 2px 0; }
 }
 #measures .chip { display: inline-block; }
 
-/* The motor's drawer, under the EM board: its head always shows the readouts. */
-.motor .head { gap: 4px 22px; }
-.motor h2 { flex: none; }
-.readouts { display: flex; flex-wrap: wrap; gap: 2px 22px; }
-.readouts div { display: flex; align-items: baseline; gap: 8px; }
-dt { color: var(--quiet); font-size: 13px; }
-dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
-#rpm { font-weight: 600; }
-.motor .plot { height: 130px; }
-.motor .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 28px; }
-.hand { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: min(100%, 300px); }
-.hand input { grid-column: 1 / -1; width: 100%; margin: 3px 0 4px; }
+/* The motor's speed: a card over the bench beside the motor, as the myRIO's
+   pins are, not an instrument. It grows out of the can and goes back into it.
+   While it's open, the can's green ring, the card's green border and a line
+   from the can (beside the board) or a notch (under the motor) tie them
+   together. Bench.speedPlace says where it goes. */
+.bench .speed {
+  position: absolute; left: 0; top: 0; z-index: 4; width: 300px; display: grid; gap: 7px; padding: 8px 12px 11px;
+  border: 2px solid var(--active); border-radius: 9px; background: var(--case); color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); transform-origin: var(--origin);
+}
+/* Closed. Its transition outranks the dimming rule's, which comes later. */
+.bench .speed:not(.open) {
+  opacity: 0; scale: 0.5; visibility: hidden;
+  transition: opacity 0.14s ease-in, scale 0.14s ease-in, visibility 0s linear 0.14s, filter 0.15s;
+}
+.bench .speed.open {
+  opacity: 1; scale: 1; visibility: visible;
+  transition: opacity 0.18s ease-out, scale 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s, filter 0.15s;
+}
+.bench .speed[data-side="below"]::before {
+  content: ""; position: absolute; left: calc(var(--notch) - 7px); top: -8px; width: 12px; height: 12px; rotate: 45deg;
+  border: solid var(--active); border-width: 2px 0 0 2px; border-radius: 3px 0 0; background: var(--case);
+}
+.bench .tether {
+  position: absolute; left: 0; top: 0; z-index: 3; height: 2px; border-radius: 1px; background: var(--active); pointer-events: none;
+  transform-origin: 0 50%; scale: 0 1; opacity: 0; transition: scale 0.14s ease-in, opacity 0.14s;
+}
+.bench .tether.open { scale: 1 1; opacity: 1; transition: scale 0.16s ease-out, opacity 0.1s; }
+.bench .tether::before { content: ""; position: absolute; left: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--active); }
+@media (prefers-reduced-motion: reduce) { .bench .speed:not(.open), .bench .speed.open { scale: 1; } .bench .tether, .bench .tether.open { scale: 1 1; } }
+.speed-head { display: flex; align-items: baseline; gap: 10px; }
+.speed h2 { flex: none; font-size: 14px; }
+.speed .now { flex: 1; overflow: hidden; white-space: nowrap; color: var(--quiet); font-size: 13px; }
+.speed .now b { color: var(--ink); font-size: 15px; font-weight: 600; }
+#speed-close { align-self: center; height: 24px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 4px; background: var(--field); font-size: 13px; }
+#speed-close:hover { border-color: var(--quiet); }
+.speed .plot { height: 112px; }
 #speeds { position: absolute; inset: 0; height: 100%; }
-#strip .tip { top: 10px; }
+.speed .tip { top: 4px; border-color: var(--edge); background: var(--case); color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); }
+.speed .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 18px; font-size: 13px; }
+.hand { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; flex: 1 1 170px; }
+.hand input { grid-column: 1 / -1; width: 100%; margin: 3px 0 2px; }
 
 
 /* ---- The bench: the parts where they are on a lab bench, with the myRIO
@@ -235,10 +263,6 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
   grid-template-rows: 30px;
   grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "gen    gen" "scope  scope";
 }
-/* The motor's drawer has a row only while it's open. */
-.bench[data-drawer="open"] {
-  grid-template-areas: ".      computer" "bread  myrio" "keys   myrio" "supply supply" "em     em" "motor  motor" "gen    gen" "scope  scope";
-}
 .case, .part { min-width: 0; }
 .breadboard { grid-area: bread; justify-self: end; }
 .board { grid-area: keys; justify-self: end; }
@@ -246,7 +270,6 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .computer { grid-area: computer; }
 .supply { grid-area: supply; }
 .em { grid-area: em; }
-.motor { grid-area: motor; }
 .generator { grid-area: gen; }
 .scope { grid-area: scope; }
 @media (min-width: 700px) {
@@ -254,21 +277,14 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
     grid-template-columns: 284px 80px minmax(0, 1fr);
     grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "scope  scope    scope";
   }
-  .bench[data-drawer="open"] {
-    grid-template-areas: ".      computer ." "bread  myrio    gen" "keys   myrio    gen" "supply supply   supply" "em     em       em" "motor  motor    motor" "scope  scope    scope";
-  }
 }
-/* From 900 px the scope is right under the EM board, or under the open drawer,
-   with the generator to its left: under the keypad up to 1149 px, beside the
-   scope from 1150 px. */
+/* From 900 px the scope is right under the EM board, with the generator to its
+   left: under the keypad up to 1149 px, beside the scope from 1150 px. */
 @media (min-width: 900px) {
   .bench {
     row-gap: 28px;
     grid-template-columns: 284px 80px 284px minmax(0, 1fr);
     grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    scope  scope" "gen   .        scope  scope";
-  }
-  .bench[data-drawer="open"] {
-    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" "gen   .        scope  scope";
   }
   .scope { align-self: stretch; }
 }
@@ -276,14 +292,8 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
   .bench {
     grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    gen    scope";
   }
-  .bench[data-drawer="open"] {
-    grid-template-areas: ".     computer supply supply" "bread myrio    em     em" "keys  myrio    motor  motor" ".     .        gen    scope";
-  }
 }
-@media (min-width: 940px) {
-  .scope .plot { min-height: 240px; }
-  dd { font-size: 16px; }
-}
+@media (min-width: 940px) { .scope .plot { min-height: 240px; } }
 
 /* A part the selected lab doesn't use is dimmed: its colors drained and a light
    veil over it, light enough that its words stay readable, since it still works.
@@ -303,7 +313,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .jack { position: absolute; width: 0; height: 0; }
 
 /* The cables: their bodies behind the parts, their plugs and the jumpers in front */
-.bench > :not(.cables, .cable-tip, .carry) { position: relative; z-index: 1; }
+.bench > :not(.cables, .cable-tip, .carry, .speed, .tether) { position: relative; z-index: 1; }
 .cables { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; pointer-events: none; }
 .cables.front { z-index: 2; }
 .breadboard { background: var(--bench); }
@@ -474,7 +484,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 .em > :is(button, canvas), .ampin { position: absolute; left: calc(var(--x) / 600 * 100%); top: calc(var(--y) / 372 * 100%); translate: -50% -50%; }
 /* The chuck's end, beside the board. */
 #wheel { width: calc(60 / 600 * 100%); aspect-ratio: 1; }
-/* The motor's can is a button that opens its drawer, with the motor's numbers
+/* The motor's can is a button that opens its speed card, with the motor's numbers
    on a plate below the band. The plate is as wide as the can, or a little wider
    when a number is long on a narrow screen: the can's dark color behind it
    keeps it readable off the can. */

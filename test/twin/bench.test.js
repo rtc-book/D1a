@@ -213,7 +213,7 @@ test('a start is a new run, not the first look', () => {
   assert.equal(Bench.started(3, { running: false, runs: 4 }), false);
 });
 
-test('no setup opens the drawer: a click on the motor does', () => {
+test('no setup opens the motor\'s speed: a click on the motor does', () => {
   assert.equal(Bench.drawerOpen, undefined);
 });
 
@@ -318,12 +318,48 @@ test('the motor is drawn on the EM board, with its leads and encoder cable', () 
   assert.ok(!h.includes('data-jack="motor.'), 'a motor jack is left');
 });
 
-test('the drawer shows speed, position and current in its head', () => {
-  const h = page(), motor = h.slice(h.indexOf('id="motor"'), h.indexOf('</section>', h.indexOf('id="motor"')));
-  const head = motor.slice(motor.indexOf('<div class="head">'), motor.indexOf('</dl>'));
-  assert.match(head, /<dl class="readouts">/);
-  for (const id of ['rpm', 'rads', 'turns', 'current']) assert.match(head, new RegExp(`id="${id}"`), id);
-  for (const id of ['strip', 'load', 'friction']) assert.ok(motor.includes(`id="${id}"`) && !head.includes(`id="${id}"`), id);
+const cssText = () => require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+
+test('the motor speed is a card tied to the can, not a drawer', () => {
+  const h = page(), card = h.slice(h.indexOf('id="motor"'), h.indexOf('</section>', h.indexOf('id="motor"')));
+  assert.match(h, /<section class="speed" id="motor" data-part="motor">/, 'closed at first, and not an instrument case');
+  assert.match(card, /<h2>Motor speed<\/h2>/);
+  for (const id of ['rpm', 'rads', 'strip', 'speeds', 'striptip', 'load', 'friction']) assert.ok(card.includes(`id="${id}"`), id);
+  assert.match(card, /<button type="button" id="speed-close">Close<\/button>/);
+  for (const gone of ['readouts', 'id="turns"', 'id="current"', 'class="screen"', 'class="head"']) assert.ok(!card.includes(gone), `${gone} is left`);
+  assert.match(h, /<div class="tether" id="tether" aria-hidden="true"><\/div>/);
+  const css = cssText();
+  assert.match(css, /\.bench > :not\(\.cables, \.cable-tip, \.carry, \.speed, \.tether\) \{ position: relative; z-index: 1; \}/, 'out of the grid');
+  assert.match(/\n\.bench \.speed \{([^}]*)\}/.exec(css)[1], /position: absolute;/);
+  assert.ok(!css.includes('data-drawer'), 'the layouts no longer change when it opens');
+  // It grows out of the can, unless less motion is asked for.
+  assert.match(/\n\.bench \.speed \{([^}]*)\}/.exec(css)[1], /transform-origin: var\(--origin\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.bench \.speed[^\n]*scale: 1;/);
+});
+
+test('the speed card shrinks back into the can when it closes', () => {
+  // The closed card's transition outranks the dimming rule's, .bench [data-part] { transition: filter },
+  // which comes later and would otherwise make it vanish at once.
+  const css = cssText().replace(/\/\*[\s\S]*?\*\//g, '');
+  const closed = [...css.matchAll(/\n([^{}\n]+)\{([^}]*)\}/g)].filter(([, , body]) => /scale: 0\.5;/.test(body));
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0][1].trim(), '.bench .speed:not(.open)');
+  assert.match(closed[0][2], /transition: opacity [^;]*scale [^;]*visibility[^;]*filter/);
+});
+
+test('the speed card goes right of the EM board when the bench has room, else under the motor', () => {
+  // The EM board at 1:1 (600 x 372), its can at 450..510 x 128..282.
+  const em = { left: 392, top: 80, right: 992, bottom: 452 }, can = { left: 842, top: 208, right: 902, bottom: 362 };
+  const bench = (right) => ({ left: 0, top: 0, right, bottom: 1200 });
+  assert.deepEqual(Bench.speedPlace({ bench: bench(1376), em, can }),
+    { side: 'right', left: 1008, top: 200, width: 300, origin: [0, 85], tether: [902, 285, 1008, 285], notch: null });
+  assert.equal(Bench.speedPlace({ bench: bench(1308), em, can }).side, 'right', 'just room: 300 and a 16 px gap');
+  // No room: under the chuck and the end view, its right edge on the board's.
+  assert.deepEqual(Bench.speedPlace({ bench: bench(1307), em, can }),
+    { side: 'below', left: 692, top: 430, width: 300, origin: [180, 0], tether: null, notch: 180 });
+  // A narrow board: the card is no wider than the board.
+  const small = Bench.speedPlace({ bench: bench(520), em: { left: 200, top: 50, right: 480, bottom: 224 }, can: { left: 410, top: 110, right: 438, bottom: 182 } });
+  assert.deepEqual([small.side, small.left, small.top, small.width, small.notch], ['below', 200, 50 + (350 / 372) * 174, 280, 224]);
 });
 
 test('the board notice shows when labs run on the board and the twin runs nothing', () => {
@@ -526,14 +562,14 @@ test("the motor's numbers, as the can shows them", () => {
   assert.equal(Bench.motorStats({ speed: 0, turns: 999.94, current: 0 })[1], '999.9 rev');
 });
 
-test('the can shows the motor\'s numbers and opens the drawer', () => {
+test('the can shows the motor\'s numbers and opens its speed', () => {
   const html = page(), em = html.slice(html.indexOf('id="em"'), html.indexOf('</section>', html.indexOf('id="em"')));
   const button = /<button type="button" id="motor-stats"[^>]*>(.*?)<\/button>/.exec(em);
   assert.ok(button, 'a button on the can, on the EM board');
   assert.match(button[0], /aria-controls="motor"/);
   assert.match(button[0], /aria-expanded="false"/);
   for (const id of ['can-speed', 'can-turns', 'can-current']) assert.ok(button[1].includes(`id="${id}"`), id);
-  assert.match(html, /<section class="case motor" id="motor" data-part="motor" hidden>/, 'closed until clicked');
+  assert.match(html, /<section class="speed" id="motor" data-part="motor">/, 'closed until clicked');
 });
 
 // The bench's grid templates in panel.css, by the least width they're for and
@@ -557,30 +593,25 @@ function benchAreas() {
 }
 const rowsOf = (rows, area) => rows.flatMap((r, i) => (r.includes(area) ? [i] : []));
 
-test('the scope is under the EM board, or under the open drawer, with the generator to its left', () => {
+test('from 900 px the scope is under the EM board, with the generator to its left', () => {
   const t = benchAreas();
-  assert.deepEqual(Object.keys(t).sort(), ['0', '0 open', '1150', '1150 open', '700', '700 open', '900', '900 open']);
   for (const w of ['900', '1150']) {
-    const closed = t[w], open = t[`${w} open`];
-    assert.equal(rowsOf(closed, 'scope')[0], Math.max(...rowsOf(closed, 'em')) + 1, `${w}: the scope right under the EM board`);
-    assert.equal(rowsOf(open, 'scope')[0], Math.max(...rowsOf(open, 'motor')) + 1, `${w} open: the scope right under the drawer`);
-    for (const [k, rows] of [[w, closed], [`${w} open`, open]]) {
-      const row = rows.find((r) => r.includes('gen') && r.includes('scope'));
-      assert.ok(row && row.indexOf('gen') < row.indexOf('scope'), `${k}: the generator left of the scope`);
-    }
+    const rows = t[w];
+    assert.equal(rowsOf(rows, 'scope')[0], Math.max(...rowsOf(rows, 'em')) + 1, `${w}: the scope right under the EM board`);
+    const row = rows.find((r) => r.includes('gen') && r.includes('scope'));
+    assert.ok(row && row.indexOf('gen') < row.indexOf('scope'), `${w}: the generator left of the scope`);
   }
-  for (const k of ['1150', '1150 open']) assert.deepEqual(rowsOf(t[k], 'gen'), rowsOf(t[k], 'scope'), `${k}: side by side`);
+  assert.deepEqual(rowsOf(t['1150'], 'gen'), rowsOf(t['1150'], 'scope'), '1150: side by side');
 });
 
-test('the closed drawer takes no room, and the myRIO spans the breadboard and keypad rows', () => {
-  const t = benchAreas();
-  for (const [k, rows] of Object.entries(t)) {
-    assert.equal(rows.flat().includes('motor'), k.endsWith('open'), k);
+test('no layout has a row for the motor, and the myRIO spans the breadboard and keypad rows', () => {
+  for (const [k, rows] of Object.entries(benchAreas())) {
+    assert.ok(!rows.flat().includes('motor'), k);
     assert.deepEqual(rowsOf(rows, 'myrio'), [...rowsOf(rows, 'bread'), ...rowsOf(rows, 'keys')], `${k}: the myRIO's subgrid`);
   }
 });
 
-test('the speed chart is asked for only while the drawer is open', () => {
+test('the speed chart is asked for only while the card is open', () => {
   const view = { a: 3, b: 0, aac: false, bac: true, div: 0.1, on: 'a', rise: true, level: 0.5, normal: true };
   assert.equal(Bench.stateQuery(view, false).get('chart'), '0');
   assert.equal(Bench.stateQuery(view, true).toString(), 'a=3&b=0&aac=0&bac=1&div=0.1&on=a&rise=true&level=0.5&normal=1&chart=10');
@@ -593,7 +624,7 @@ test("the motor's views are drawn only when they change", () => {
   for (const [k, v] of [['turns', 2.51], ['sweep', 0], ['width', 0], ['height', 61], ['still', true]]) assert.equal(Bench.redraw(at, { ...at, [k]: v }), true, k);
 });
 
-test('the whole can opens the drawer, and its button is named for the motor', () => {
+test('the whole can opens the motor\'s speed, and its button is named for the motor', () => {
   const html = page(), b = /<button type="button" id="motor-stats"[^>]*>(.*?)<\/button>/.exec(html);
   assert.match(b[0], /style="--x: 480; --y: 205"/, 'centered on the can (450..510, 128..282)');
   assert.match(b[1], /^<span class="sr-only">Motor<\/span>/);

@@ -740,22 +740,40 @@ function drawKnurl(k) {
 // The cables follow the setup, the scope's channels and the debouncing circuit;
 // the setup dims a scope cable when its lab doesn't use the scope.
 let setupId = 'all', debounced = false;
-const drawCables = () => { Cables.draw($('cables'), Bench.cables(view, debounced, setupId), setupId); describeParts(); };
+function drawCables() {
+  Cables.draw($('cables'), Bench.cables(view, debounced, setupId), setupId);
+  describeParts();
+  if (speedOpen()) placeSpeed();
+}
 const cablesSoon = Cables.watch($('bench'), drawCables);
 
-// The motor's drawer, under the EM board: closed until the motor's can is
-// clicked, and kept as it was left. Its name closes it. Closed, it takes no
-// room: the bench's grid has its row only while it's open.
-function showDrawer(open) {
-  $('motor').hidden = !open;
-  $('motor-stats').setAttribute('aria-expanded', open);
-  $('motor').querySelector('h2 button').setAttribute('aria-expanded', open);
-  if (open) $('bench').dataset.drawer = 'open'; else delete $('bench').dataset.drawer;
-  cablesSoon();
+// The motor's speed: a card over the bench beside the motor, tied to its can.
+// Closed until the can is clicked, and kept as it was left; the can, Close or
+// Escape in the card closes it. It takes no room in the bench's grid, and goes
+// where Bench.speedPlace says, again whenever the bench changes size.
+function speedOpen() { return $('motor').classList.contains('open'); }
+function placeSpeed() {
+  const card = $('motor'), tether = $('tether'), box = $('bench').getBoundingClientRect();
+  const at = (e) => { const r = e.getBoundingClientRect(); return { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }; };
+  const p = Bench.speedPlace({ bench: { left: 0, top: 0, right: box.width, bottom: box.height }, em: at($('em')), can: at($('motor-stats')) });
+  card.dataset.side = p.side;
+  Object.assign(card.style, { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px` });
+  card.style.setProperty('--origin', `${p.origin[0]}px ${p.origin[1]}px`);
+  card.style.setProperty('--notch', `${p.notch ?? 0}px`);
+  tether.hidden = !p.tether;
+  if (p.tether) { const [x1, y, x2] = p.tether; Object.assign(tether.style, { left: `${x1}px`, top: `${y - 1}px`, width: `${x2 - x1}px` }); }
 }
-$('motor-stats').addEventListener('click', () => { const open = $('motor').hidden; showDrawer(open); keep('drawer', open); });
-$('motor').querySelector('h2 button').addEventListener('click', () => { showDrawer(false); keep('drawer', false); $('motor-stats').focus(); });
-showDrawer(kept('drawer', false));
+function showSpeed(open) {
+  if (open) placeSpeed();
+  $('motor').classList.toggle('open', open);
+  $('tether').classList.toggle('open', open);
+  $('motor-stats').setAttribute('aria-expanded', open);
+}
+function closeSpeed() { showSpeed(false); keep('drawer', false); $('motor-stats').focus(); }
+$('motor-stats').addEventListener('click', () => { const open = !speedOpen(); showSpeed(open); keep('drawer', open); });
+$('speed-close').addEventListener('click', closeSpeed);
+$('motor').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSpeed(); });
+showSpeed(kept('drawer', false));
 
 // Each part is named as Bench.PARTS says, and described with what it is, its
 // connections and whether the selected lab uses it, which the eye gets from the
@@ -780,30 +798,36 @@ function describeParts() {
 }
 
 let stripAt = null;          // where the pointer is on the speed chart, 0 to 1
+// The speed chart is drawn on the card, in its colors: the trace in the green
+// of the card's border and the can's ring.
 function drawSpeeds() {
-  const [g, w, h] = canvas('speeds'), y = state.chart.speed.map((v) => (v * 60) / (2 * Math.PI)), left = 52, right = w - 14, high = 26, low = h - 24;
+  const [g, w, h] = canvas('speeds'), y = state.chart.speed.map((v) => (v * 60) / (2 * Math.PI)), left = 40, right = w - 4, high = 24, low = h - 20;
+  const look = getComputedStyle($('motor')), ink = (k) => look.getPropertyValue(k).trim();
+  const color = { grid: ink('--edge'), axis: ink('--quiet'), trace: ink('--active') };
+  const label = (align, baseline) => { labelStyle(g, align, baseline); g.fillStyle = color.axis; };
   let top = Math.max(10, ...y), bottom = Math.min(0, ...y);
   const raw = (top - bottom) / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find((k) => k * p >= raw) * p;
   top = Math.ceil(top / step) * step;
   bottom = Math.floor(bottom / step) * step;
   const X = (k) => left + (k / (y.length - 1)) * (right - left), Y = (v) => high + ((top - v) / (top - bottom)) * (low - high);
   for (let v = bottom; v <= top + step / 2; v += step) {
-    line(g, Math.abs(v) < step / 2 ? css.axis : css.grid, 1, [left, crisp(Y(v))], [right, crisp(Y(v))]);
-    labelStyle(g, 'right', 'middle');
-    g.fillText(minus(Math.round(v)), left - 8, crisp(Y(v)));
+    line(g, Math.abs(v) < step / 2 ? color.axis : color.grid, 1, [left, crisp(Y(v))], [right, crisp(Y(v))]);
+    label('right', 'middle');
+    g.fillText(minus(Math.round(v)), left - 6, crisp(Y(v)));
   }
-  labelStyle(g, 'left', 'alphabetic');
-  g.fillText('10 s ago', left, h - 8);
+  label('right', 'alphabetic');
+  g.fillText('rpm', left - 6, 9);
+  label('left', 'alphabetic');
+  g.fillText('10 s ago', left, h - 5);
   g.textAlign = 'right';
-  g.fillText('now', right, h - 8);
-  g.fillText('rpm', left - 8, 14);
+  g.fillText('now', right, h - 5);
   g.lineJoin = 'round';
-  line(g, css.ink, 2, ...y.map((v, k) => [X(k), Y(v)]));
+  line(g, color.trace, 2, ...y.map((v, k) => [X(k), Y(v)]));
   const tip = $('striptip');
   tip.hidden = stripAt === null;
   if (stripAt !== null) {
     const k = Math.round(Math.min(1, Math.max(0, (stripAt * w - left) / (right - left))) * (y.length - 1)), x = X(k);
-    line(g, css.quiet, 1, [crisp(x), high], [crisp(x), low]);
+    line(g, color.axis, 1, [crisp(x), high], [crisp(x), low]);
     tip.replaceChildren(tipRow(`${minus(Math.round(y[k]))} rpm`, `${((y.length - 1 - k) * state.chart.step).toFixed(1)} s ago`));
     tip.style.left = `${x > w / 2 ? x - tip.offsetWidth - 10 : x + 12}px`;
   }
@@ -864,8 +888,6 @@ function words() {
   }
   $('rpm').textContent = `${signed((m.speed * 60) / (2 * Math.PI), 0)} rpm`;
   $('rads').textContent = `${signed(m.speed, 1)} rad/s`;
-  $('turns').textContent = `${signed(m.turns, 2)} rev`;
-  $('current').textContent = `${signed(m.current * 1000, 1)} mA`;
   const stats = Bench.motorStats(m);
   ['can-speed', 'can-turns', 'can-current'].forEach((id, i) => { $(id).textContent = stats[i]; });
 }
@@ -968,7 +990,7 @@ function showStart() {
 
 let misses = 0;
 async function ask() {
-  const q = Bench.stateQuery(view, !$('motor').hidden);
+  const q = Bench.stateQuery(view, speedOpen());
   const asked = view.div, before = settled, late = !posting && performance.now() > settled + 100;
   const r = await fetch('/state?' + q, { signal: AbortSignal.timeout(3000) });
   state = await r.json();

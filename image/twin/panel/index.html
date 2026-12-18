@@ -227,7 +227,7 @@
     <button type="button" class="tact" id="print" style="--x: 184; --y: 52" aria-label="Print, C/DIO1" title="Print: press and hold"></button>
     <button type="button" class="tact" id="stop" style="--x: 232; --y: 52" aria-label="Stop, C/DIO5" title="Stop: press and hold"></button>
     <canvas id="wheel" data-dims="motor" role="img" aria-label="The chuck on the motor's shaft, seen from its end: its mark turns with the shaft" style="--x: 563; --y: 315"></canvas>
-    <button type="button" id="motor-stats" data-dims="motor" aria-controls="motor" aria-expanded="false" title="The motor's speed, position and current. Click for its speed over time, and to put a hand on the shaft." style="--x: 480; --y: 205"><span class="sr-only">Motor</span><span class="plate"><span id="can-speed"></span><span id="can-turns"></span><span id="can-current"></span></span></button>
+    <button type="button" id="motor-stats" data-dims="motor" aria-controls="motor" aria-expanded="false" title="The motor's speed, position and current. Click for its speed over the last 10 seconds, and to put a hand on the shaft." style="--x: 480; --y: 205"><span class="sr-only">Motor</span><span class="plate"><span id="can-speed"></span><span id="can-turns"></span><span id="can-current"></span></span></button>
     <div class="ampin" id="ampin" role="radiogroup" aria-label="Amp Input switch" style="--x: 202; --y: 145">
       <label title="C/DIO3 to the amplifier"><input type="radio" name="ampin" value="dio3" aria-label="DIO3"></label>
       <label title="Nothing to the amplifier"><input type="radio" name="ampin" value="nc" aria-label="NC"></label>
@@ -235,26 +235,22 @@
     </div>
   </section>
 
-  <section class="case motor" id="motor" data-part="motor" hidden>
-    <div class="head">
-      <h2><button type="button">Motor</button></h2>
-      <dl class="readouts">
-        <div><dt>Speed</dt><dd id="rpm"></dd><dd id="rads"></dd></div>
-        <div><dt>Position</dt><dd id="turns"></dd></div>
-        <div><dt>Current</dt><dd id="current"></dd></div>
-      </dl>
+  <section class="speed" id="motor" data-part="motor">
+    <div class="speed-head">
+      <h2>Motor speed</h2>
+      <p class="now"><b id="rpm"></b> <span id="rads"></span></p>
+      <button type="button" id="speed-close">Close</button>
     </div>
-    <div class="screen">
-      <div class="plot" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
-        <canvas id="speeds"></canvas>
-        <div class="tip" id="striptip" hidden></div>
-      </div>
+    <div class="plot" id="strip" tabindex="0" aria-label="Motor speed over the last 10 seconds">
+      <canvas id="speeds"></canvas>
+      <div class="tip" id="striptip" hidden></div>
     </div>
     <div class="controls">
       <label class="hand">Hand on the shaft <output id="loadv">0 mN·m</output> <input type="range" id="load" min="0" max="100" step="1" value="0" aria-label="Hand on the shaft" aria-valuetext="0 mN·m"></label>
       <label title="Off: the book's model, which has viscous damping only"><input type="checkbox" id="friction"> Dry friction</label>
     </div>
   </section>
+  <div class="tether" id="tether" aria-hidden="true"></div>
 
   <section class="case generator" id="generator" data-part="generator">
     <div class="head"><h2><button type="button">Function generator</button></h2><span class="bnc out" title="Output, with a Y-adapter"><svg data-jack="generator.y" data-out="up" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" class="ring"/><circle cx="11" cy="11" r="7" fill="#c3c7c4" stroke="#8d928f"/><circle cx="11" cy="11" r="4.2" fill="#efe8cf"/><circle cx="11" cy="11" r="1.4" fill="#c49b3c"/></svg><span class="pin">Output</span></span></div>
