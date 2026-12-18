@@ -132,5 +132,28 @@ reminder() {
   fi
 }
 check "rtcbook's reminder to rebuild uses the image's D1A_VERSION, ${D1A_VERSION:-unset}" reminder
+# The course's Python environment, /opt/d1a/python.
+check "python is the course's environment" bash -c '[ "$(command -v python)" = /opt/d1a/python/bin/python ] && [ "$(command -v python3)" = /opt/d1a/python/bin/python3 ]'
+check "the environment belongs to student" bash -c '[ "$(stat -c %U /opt/d1a/python/lib)" = student ]'
+check "the analysis packages import" python -c 'import numpy, scipy, matplotlib, control, ipykernel, ipympl, rtcbook'
+check "plain python draws without a display" bash -c 'cd /tmp && python -c "import matplotlib, matplotlib.pyplot as plt; assert matplotlib.get_backend().lower() == \"agg\"; plt.plot([0,1]); plt.savefig(\"/tmp/p.png\")" && [ -s /tmp/p.png ]'
+check "a Jupyter kernel draws interactive figures" python /dev/stdin <<'PY'
+from jupyter_client.manager import start_new_kernel
+km, kc = start_new_kernel(kernel_name="python3")
+r = kc.execute_interactive("import matplotlib; assert matplotlib.get_backend() == 'widget'", timeout=60)
+km.shutdown_kernel()
+raise SystemExit(r["content"]["status"] != "ok")
+PY
+check "clicking a root locus gives the gain" python /dev/stdin <<'PY'
+import matplotlib; matplotlib.use("Agg")
+import control as ct
+from matplotlib.backend_bases import MouseEvent
+ax = ct.root_locus_plot(ct.tf([1], [1, 9, 26, 24])).axes[0, 0]
+ax.figure.canvas.draw()
+x, y = ax.transData.transform((-1.361, 2.657))   # 7.2's example: K = 31.9 at zeta = 0.456
+for e in ("button_press_event", "button_release_event"):
+    MouseEvent(e, ax.figure.canvas, x, y, button=1)._process()
+raise SystemExit("gain = 31.9" not in ax.get_title())
+PY
 exit $failed
 CHECKS

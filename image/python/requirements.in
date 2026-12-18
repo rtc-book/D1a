@@ -1,0 +1,7 @@
+numpy
+scipy
+matplotlib
+control
+ipykernel
+ipympl
+rtcbook==0.1.0
