@@ -737,10 +737,10 @@ function drawKnurl(k) {
 
 // ---- Cables ----
 
-// The cables follow the scope's channels and the debouncing circuit; the
-// setup dims the ones its lab doesn't use.
+// The cables follow the setup, the scope's channels and the debouncing circuit;
+// the setup dims a scope cable when its lab doesn't use the scope.
 let setupId = 'all', debounced = false;
-const drawCables = () => { Cables.draw($('cables'), Bench.cables(view, debounced), setupId); describeParts(); };
+const drawCables = () => { Cables.draw($('cables'), Bench.cables(view, debounced, setupId), setupId); describeParts(); };
 const cablesSoon = Cables.watch($('bench'), drawCables);
 
 // The motor's drawer, under the EM board: closed until the motor's can is
@@ -774,7 +774,7 @@ function describeParts() {
   const name = Bench.SETUPS.find((x) => x.id === setupId).name;
   for (const e of document.querySelectorAll('[data-part]')) {
     const unused = e.classList.contains('unused') ? ` ${name} doesn't use it.` : '';
-    const text = Bench.describe(e.dataset.part, view, debounced);
+    const text = Bench.describe(e.dataset.part, view, debounced, setupId);
     $(`about-${e.dataset.part}`).textContent = (e.tagName === 'P' ? text : text.slice(Bench.PARTS[e.dataset.part].name.length + 2)) + unused;
   }
 }

@@ -95,7 +95,26 @@ test("lab 6's cables", () => {
   assert.ok(one && one.kind === 'bnc' && one.channel === 1);
   const two = c.find((x) => x.label === 'C/AO1 to oscilloscope channel 2');
   assert.ok(two && two.from.join('.') === 'em.AO1' && two.channel === 2);
-  assert.ok(find(Bench.cables({ a: '-1', b: '-1' }, false), 'generator.y', 'em.AI0'), 'the generator is always on AI0');
+  assert.ok(find(Bench.cables({ a: '-1', b: '-1' }, false, 'lab6'), 'generator.y', 'em.AI0'), 'lab 6: the generator on AI0');
+});
+
+test('each setup draws only its own cables', () => {
+  const ids = (setup, debounced = false) => Bench.cables({ a: '-1', b: '-1' }, debounced, setup).map((c) => c.id).sort();
+  assert.deepEqual(ids('labs0-3'), ['usb']);
+  assert.deepEqual(ids('lab4'), ['power', 'usb']);
+  assert.deepEqual(ids('lab5'), ['dgnd', 'dio0', 'usb']);
+  assert.deepEqual(ids('lab5', true), ['dgnd', 'dio0', 'usb', 'vdd']);
+  assert.deepEqual(ids('lab6'), ['generator', 'usb']);
+  for (const s of ['lab7', 'lab8']) assert.deepEqual(ids(s), ['power', 'usb'], s);
+  assert.deepEqual(ids('all'), ['dgnd', 'dio0', 'generator', 'power', 'usb']);
+  assert.deepEqual(ids(undefined), ids('all'), 'no setup: all of them');
+});
+
+test("the scope's cables follow its channels in every setup", () => {
+  const c = Bench.cables({ a: '1', b: '-1' }, false, 'lab7').find((x) => x.channel === 1);
+  assert.equal(c.from.join('.'), 'em.AO0');
+  assert.equal(Bench.dimmed('lab7', c), true, 'lab 7 does not use the scope');
+  assert.equal(Bench.dimmed('lab4', Bench.cables({ a: '5', b: '-1' }, false, 'lab4').find((x) => x.channel === 1)), false);
 });
 
 test('each scope signal is measured where the spec says', () => {
@@ -122,10 +141,9 @@ test('an off channel has no cable, and two channels on one jack make two cables'
   assert.notEqual(both[0].id, both[1].id);
 });
 
-test("lab 4 dims the generator's cables", () => {
-  const gen = find(Bench.cables({ a: '-1', b: '-1' }, false), 'generator.y', 'em.AI0');
-  assert.equal(Bench.dimmed('lab4', gen), true);
-  assert.equal(Bench.dimmed('lab6', gen), false);
+test("lab 4 has no cable from the generator", () => {
+  assert.equal(find(Bench.cables({ a: '-1', b: '-1' }, false, 'lab4'), 'generator.y', 'em.AI0'), undefined);
+  const gen = find(Bench.cables({ a: '-1', b: '-1' }, false, 'all'), 'generator.y', 'em.AI0');
   assert.equal(Bench.dimmed('all', gen), false);
 });
 
@@ -133,6 +151,7 @@ test("a part's description names its connections", () => {
   const d = Bench.describe('generator', { a: '0', b: '-1' }, false);
   assert.match(d, /^Function generator/);
   assert.match(d, /C\/AI0/);
+  assert.doesNotMatch(Bench.describe('generator', { a: '-1', b: '-1' }, false, 'lab7'), /C\/AI0/, "only the setup's cables");
   assert.match(d, /oscilloscope channel 1/);
 });
 

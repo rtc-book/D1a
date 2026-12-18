@@ -118,7 +118,7 @@ const Cables = (() => {
     if (over > 0) tip.style.left = `${f(at.x - over - 4)}px`;
   }
 
-  // draw(layer, cables, setupId): the cables, with the ones the setup doesn't use dimmed.
+  // draw(layer, cables, setupId): the setup's cables, a scope cable dimmed when the setup doesn't use the scope.
   // layer is the <svg class="cables"> behind the parts; the one in front is its sibling.
   function draw(layer, cables, setupId) {
     const root = layer.parentElement, box = root.getBoundingClientRect();

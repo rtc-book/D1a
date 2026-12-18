@@ -78,7 +78,11 @@ const Bench = (() => {
     5: { at: ['em', 'Amp'], kind: 'bnc', name: 'The Amp jack' },
   };
   const cable = (id, kind, from, to, label, more = {}) => ({ id, kind, from, to, channel: null, color: null, label, ...more });
-  function cables(view, debounced) {
+  // The cables of a setup: those between the parts it uses, and the scope's,
+  // which follow its channels in every setup. The rest aren't drawn: in the lab
+  // they aren't connected for it.
+  function cables(view, debounced, setup = 'all') {
+    const uses = (byId(setup) ?? byId('all')).inUse;
     const list = [
       cable('generator', 'bnc', ['generator', 'y'], ['em', 'AI0'], 'Function generator to C/AI0'),
       cable('power', 'power', ['supply', 'out'], ['em', 'power'], 'Power supply, 12 V, to the EM board'),
@@ -95,14 +99,14 @@ const Bench = (() => {
       const m = MEASURED_AT[view?.[key]];
       if (m) list.push(cable(`scope${channel}`, m.kind, m.at, ['scope', `ch${channel}`], `${m.name} to oscilloscope channel ${channel}`, { channel }));
     }
-    return list;
+    return list.filter((c) => c.channel || (uses.includes(c.from[0]) && uses.includes(c.to[0])));
   }
   function dimmed(setupId, c) {
     const s = byId(setupId);
     return !!s && !(s.inUse.includes(c.from[0]) && s.inUse.includes(c.to[0]));
   }
-  function describe(part, view, debounced) {
-    const p = PARTS[part], ends = cables(view, debounced).filter((c) => c.from[0] === part || c.to[0] === part).map((c) => c.label);
+  function describe(part, view, debounced, setup = 'all') {
+    const p = PARTS[part], ends = cables(view, debounced, setup).filter((c) => c.from[0] === part || c.to[0] === part).map((c) => c.label);
     return `${p.name}. ${p.what}${ends.length ? ` Connections: ${ends.join('; ')}.` : ''}`;
   }
 
