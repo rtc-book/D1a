@@ -54,5 +54,7 @@ A file can have 1024 inputs. `type` is one input for each key.
 | `test/twin/run.sh` | The hardware model, and the clock: each case runs as fast as possible, in real time and on an overloaded computer, and must give the same results each time |
 | `test/twin/run.sh crowd files` | Some of the clock's cases, by name (`test/twin/clock/clock.c`) |
 | `test/run.sh 80-twin` | `myrio` with the twin: run, stop, debug, pause, the panel's server |
+| `node --test test/twin/bench.test.js` | The panel's bench data (`image/twin/panel/bench.js`): its parts, pins, lab setups, cables and how the panel follows the twin's last lab |
+| `test/twin/panel.sh` | Not a test: starts a twin with its panel on `127.0.0.1:4770` (or `PORT`), running a program that sleeps, for checking the panel in a browser. `IMG` names the image (default `d1a:test`). Stop it with `docker stop` and the name it prints. |
 
 `T1A_STATS=1` makes the program print the board time, the computer's time and the number of register accesses when it ends. `T1A_TRACE=FILE` writes each register access with its board time to a file.
