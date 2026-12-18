@@ -39,6 +39,15 @@
 # container's, each update ends by saying to rebuild the container, also when
 # it stops.
 #
+# The course's .devcontainer/python-requirements.txt names the Python packages
+# the course uses, one per line as name==version; blank lines and # comments
+# are skipped, and a line of any other form is said and ignored. Each update
+# installs, with pip in /opt/d1a/python, those that are missing or at another
+# version, and says which. A package the student installs with pip stays until
+# the container is rebuilt. When the install fails, with --start it says so and
+# the container starts, and Python works with the packages the image has;
+# otherwise it says so with pip's last error line and exits 1.
+#
 # .rtcbook/source names the course's repository and branch, in the lines
 # repository=URL and branch=NAME.
 #
@@ -218,6 +227,54 @@ remind_rebuild() {
   say "the course uses the development container $want, and this one is $have. To get it, click Dev Container in the lower-left corner of the window and choose Rebuild Container."
 }
 
+# python_packages: install the packages that .devcontainer/python-requirements.txt
+# names, at the versions it names, when /opt/d1a/python has others or none. Sets
+# python_failed=1 and python_error to pip's last line when pip fails. Names
+# compare the way pip's do: case doesn't matter, and - _ . are the same.
+python_packages() {
+  local file=$root/.devcontainer/python-requirements.txt py=/opt/d1a/python/bin/python
+  local line spec specs=() lines need shown log
+  python_failed=0 python_error=
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+    if [[ $line =~ ^[[:space:]]*([A-Za-z0-9][A-Za-z0-9._-]*)[[:space:]]*==[[:space:]]*([A-Za-z0-9][A-Za-z0-9.!+_-]*)[[:space:]]*(#.*)?$ ]]; then
+      specs+=("${BASH_REMATCH[1]}==${BASH_REMATCH[2]}")
+    else
+      say ".devcontainer/python-requirements.txt: ignoring the line '$line', which doesn't name a version with =="
+    fi
+  done < "$file"
+  [ ${#specs[@]} -gt 0 ] || return 0
+  need=$("$py" - "${specs[@]}" <<'PY' 2>/dev/null
+import re, sys
+from importlib import metadata
+norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()
+have = {norm(d.metadata["Name"]): d.version for d in metadata.distributions() if d.metadata["Name"]}
+for spec in sys.argv[1:]:
+    name, version = spec.split("==")
+    if have.get(norm(name)) != version:
+        print(spec)
+PY
+  )
+  [ -n "$need" ] || return 0
+  mapfile -t specs <<< "$need"
+  shown=$(printf '%s\n' "${specs[@]}" | sed 's/==/ /' | paste -sd, - | sed 's/,/, /g')
+  say "installing the course's Python packages: $shown"
+  # Dev Containers may change the user's UID to the computer's, leaving the
+  # environment with the old one.
+  if [ -n "$(find /opt/d1a/python -maxdepth 0 ! -user "$(id -u)" 2>/dev/null)" ]; then
+    sudo -n chown -R "$(id -u):$(id -g)" /opt/d1a/python 2>/dev/null
+  fi
+  log=$(mktemp) || { python_failed=1; return 0; }
+  if ! /opt/d1a/python/bin/pip install --disable-pip-version-check -q --retries 1 --timeout 15 "${specs[@]}" >"$log" 2>&1; then
+    python_failed=1
+    python_error=$(grep -v '^[[:space:]]*$' "$log" | tail -n 1)
+  fi
+  rm -f "$log"
+  return 0
+}
+
 update() {
   local mode=${1:-} quiet=0 first=0 others=0 url branch kept edited f before after
   [ "$mode" = --start ] && quiet=1
@@ -278,6 +335,16 @@ update() {
     fi
   fi
   labs
+  python_packages
+  if [ $python_failed = 1 ]; then
+    if [ $quiet = 1 ]; then
+      say "couldn't install the course's Python packages. Python works with the ones the container has. Run rtcbook update to try again."
+    else
+      echo "rtcbook: couldn't install the course's Python packages. ${python_error}" >&2
+      remind_rebuild
+      exit 1
+    fi
+  fi
   remind_rebuild
 }
 
