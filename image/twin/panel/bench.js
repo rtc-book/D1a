@@ -187,14 +187,14 @@ const Bench = (() => {
   }
   // Under 900 px the bench keeps its arrangement: the breadboard, the keypad,
   // the myRIO, the power supply and the computer's label scale together by this
-  // factor, and the EM board takes the rest of a bench `width` px wide, at least
-  // 480/844 of it: its least share before the rest shrinks. 28 is two gaps.
+  // factor, for a bench `width` px wide, and the EM board takes the rest: 480 of
+  // every 844 px left after the two 14 px gaps.
   const fit = (width) => Math.min(1, (width - 28) / (284 + 80 + 480));
   // The query for the twin's state: the scope's settings, and the speed chart
   // only while the motor's speed card is open.
-  const stateQuery = (view, drawerOpen) => new URLSearchParams({
+  const stateQuery = (view, cardOpen) => new URLSearchParams({
     a: view.a, b: view.b, aac: +view.aac, bac: +view.bac, div: view.div, on: view.on, rise: view.rise,
-    level: view.level, normal: +view.normal, chart: drawerOpen ? 10 : 0,
+    level: view.level, normal: +view.normal, chart: cardOpen ? 10 : 0,
   });
   // Whether the motor's views need drawing again: the last frame's and this
   // one's { turns, sweep, width, height, still }.
