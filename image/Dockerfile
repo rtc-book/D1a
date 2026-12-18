@@ -113,7 +113,9 @@ RUN useradd -m -s /bin/bash -u 1000 student \
 # matplotlib, control, a Jupyter kernel with ipympl, and rtcbook. Every package
 # is pinned, with hashes, in python/requirements.txt, so a rebuild gets the same
 # versions. It's made and owned by student in one RUN, as a later chown would
-# copy the whole environment into a new layer. It comes before bin/, so a
+# copy the whole environment into a new layer. Everyone can write to it, as
+# Dev Containers on Linux changes student's UID, and pip and bytecode need to
+# write there. It comes before bin/, so a
 # change there doesn't rebuild it. The kernel's config makes a figure
 # interactive in the Interactive Window; matplotlibrc, which MATPLOTLIBRC
 # names, sets the figure size for it.
@@ -123,7 +125,7 @@ RUN python3 -m venv /opt/d1a/python \
  && install -D -m 644 /tmp/python/ipython_kernel_config.py /opt/d1a/python/etc/ipython/ipython_kernel_config.py \
  && install -m 644 /tmp/python/matplotlibrc /opt/d1a/python/etc/matplotlibrc \
  && find /opt/d1a/python -name __pycache__ -prune -exec rm -rf {} + \
- && chown -R student:student /opt/d1a/python && rm -rf /tmp/python
+ && chown -R student:student /opt/d1a/python && chmod -R a+rwX /opt/d1a/python && rm -rf /tmp/python
 
 COPY --from=sysroot /opt/nilrt-sysroot /opt/nilrt-sysroot
 COPY --from=gdbserver /gdbserver /opt/d1a/gdbserver/gdbserver

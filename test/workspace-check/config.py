@@ -93,9 +93,10 @@ if rec is not None:
 req = os.path.join(ws, ".devcontainer/python-requirements.txt")
 if os.path.exists(req):
     bad = None
-    for line in open(req, encoding="utf-8").read().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*==[A-Za-z0-9.!+*_-]+", line):
+    for line in open(req, encoding="utf-8-sig").read().splitlines():
+        if re.fullmatch(r"\s*(#.*)?", line):
+            continue
+        if not re.fullmatch(r"\s*[A-Za-z0-9][A-Za-z0-9._-]*\s*==\s*[A-Za-z0-9][A-Za-z0-9.!+_-]*\s*(#.*)?", line):
             bad = line
             break
     check(bad is None, "python-requirements.txt pins each package with ==" if bad is None

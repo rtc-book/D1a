@@ -109,4 +109,11 @@ assert_contains "$out" "ok   python-requirements.txt pins each package with ==" 
 printf 'rtcbook==0.1.0\nrtcbook>=0.1\n' > "$w/.devcontainer/python-requirements.txt"
 out=$(python3 test/workspace-check/config.py "$w" 2>&1)
 assert_contains "$out" "FAIL python-requirements.txt pins each package with ==: rtcbook>=0.1 isn't name==version" "a python-requirements.txt line rtcbook>=0.1 fails, naming the line"
+printf '\xEF\xBB\xBF# The course packages\nrtcbook == 0.1.0  # the course\n' > "$w/.devcontainer/python-requirements.txt"
+out=$(python3 test/workspace-check/config.py "$w" 2>&1)
+assert_contains "$out" "ok   python-requirements.txt pins each package with ==" "a python-requirements.txt with a BOM, spaces around == and a trailing comment passes"
+
+printf 'rtcbook==0.1.*\n' > "$w/.devcontainer/python-requirements.txt"
+out=$(python3 test/workspace-check/config.py "$w" 2>&1)
+assert_contains "$out" "FAIL python-requirements.txt pins each package with ==: rtcbook==0.1.* isn't name==version" "a python-requirements.txt line rtcbook==0.1.* fails"
 rm -rf "$base"
