@@ -80,6 +80,13 @@ docker ps -aq --filter volume=rtcbook-config | xargs -r docker rm -f; docker ps 
 
 Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
 
+## Python
+
+P1. In a newly created container (the first open after Get the Workspace, without reloading the window), open `course-originals/python-example/root_locus.py`. Expected: the status bar shows Python 3.11.2. Click **Run Cell** above the first cell. Expected: the Interactive Window opens beside the editor and shows `python (Python 3.11.2)` at its top, with no request to choose a kernel or to reload the window. If it asks for a kernel, or nothing runs, record that and what reloading the window changes.
+P2. Run the other two cells. Expected: a root locus with a toolbar under it. Click a point on the upper branch. Expected: the title shows `Clicked at: …`, a gain and a damping ratio, and squares mark the closed-loop poles. Record whether the whole title is readable with the Interactive Window beside the editor.
+P3. In a terminal in VS Code, run `python -c "import rtcbook; print(rtcbook.parameters('T1a').J)"`. Expected: `1.1e-05`.
+P4. In the same terminal, run `pip install sympy`, then `python -c "import sympy"`. Expected: no error.
+
 ## Removing the setup
 
 39. Delete the scratch repository first, while the GitHub login still exists: on github.com, open the repository, **Settings** > **Delete this repository**. Then follow the guide's [Removing the setup](https://rtcbook.org/d1a-setup#d1a-removing) for this computer, and delete the other workspace folders, `rtc-bootstrap` and `rtc José` in your home folder. Expected: each command finishes without an error, and `docker ps -a`, `docker images` and `docker volume ls` don't list the container, `ghcr.io/rtc-book/d1a` or `rtcbook-config`.

@@ -100,6 +100,13 @@ On a computer with NI's software for the myRIO, do these instead of steps 16 to 
 
 Not tested in this plan unless the course has changed since the workspace was made. If it has, run **RTC Book: update the workspace**. Expected: `rtcbook: updated the workspace with the course's changes`, and the student's folders are unchanged.
 
+## Python
+
+P1. In a newly created container (the first open after Get the Workspace, without reloading the window), open `course-originals/python-example/root_locus.py`. Expected: the status bar shows Python 3.11.2. Click **Run Cell** above the first cell. Expected: the Interactive Window opens beside the editor and shows `python (Python 3.11.2)` at its top, with no request to choose a kernel or to reload the window. If it asks for a kernel, or nothing runs, record that and what reloading the window changes.
+P2. Run the other two cells. Expected: a root locus with a toolbar under it. Click a point on the upper branch. Expected: the title shows `Clicked at: …`, a gain and a damping ratio, and squares mark the closed-loop poles. Record whether the whole title is readable with the Interactive Window beside the editor.
+P3. In a terminal in VS Code, run `python -c "import rtcbook; print(rtcbook.parameters('T1a').J)"`. Expected: `1.1e-05`.
+P4. In the same terminal, run `pip install sympy`, then `python -c "import sympy"`. Expected: no error.
+
 ## Profiles
 
 44. On a computer whose accounts use a roaming profile, before step 4, sign out and sign in again, and write down how long each took.
