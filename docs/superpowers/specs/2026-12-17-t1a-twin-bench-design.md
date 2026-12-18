@@ -165,6 +165,7 @@ Clicking the myRIO opens it. A, B and C are shown as their pin rows, with each p
 
 ### Model
 
+- With the switch at DIO3, the amplifier gets 0.056 A when DIO3 is high (measured; see Decided after review). With it at AO0, it gets 0.06 A/V from AO0. At NC it gets nothing.
 - The Amp Input switch is part of the twin's state, with a new input (`ampin dio3`, `ampin nc`, `ampin ao0`) for the panel and for `T1A_SCRIPT`. A fresh T1a starts with it at AO0 and no last lab.
 - The twin's state also keeps the last lab run (see Lab setup), and a new input sets it (`lab lab4`), for the panel's menu.
 - The amplifier's demand current comes from one input. At AO0 it's the gain for AO0 times C/AO0. At DIO3 it's the PWM's present average as now. At NC it's 0. Today the twin adds the two inputs.
@@ -196,9 +197,19 @@ Found along the way, for Rico to decide:
 
 - **Lab 5's Vdd is +5 V**, from connector A's `+5V` pin (pin 1), since the SN7438 is a 5 V TTL chip. The book's figure for the debounced circuit shows +3.3 V; that's an erratum (Rico, 2026-12-17). So the red jumper goes to A's pin 1, and A/DIO0 is 5 V high with the debouncing circuit. With the switch alone, A/DIO0 is pulled up inside the myRIO, to 3.3 V. The twin gives 5 V in both cases now. The lab 5 preset's 2.5 V trigger works with both.
 
-## Open questions
+- **The amplifier's gains, measured on a board** (2026-12-17). A program made from the lab 4 solution ran the motor at 20 %, 40 %, 60 % and 80 % duty (N = 5 `wait()` intervals of 5.05 ms) and timed the encoder with the board's clock, once through each position of the Amp Input switch, with "on" at 3.3 V either way. The same program ran on the twin.
 
-1. **The amplifier's gain for DIO3.** The amplifier's configuration (`T1a_v2.edc`, which A.1 has you load with ESCON Studio) sets its set-value input, AI1, to 0.06 A/V with no offset (1 V gives 60 mA), and its current limit to 0.6 A. Amp Trim's input, AI2, is 0.006 A/V. AO0 and DIO3 both reach AI1 through the switch, so DIO3 high (3.3 V) gives about 0.2 A. Lab 4's text and the twin use 0.05 A. The difference shows at low duty cycles: by the twin's model, at 20 % the motor turns at about 30 rpm with 0.05 A and about 1300 rpm with 0.2 A. At 40 % and above, both come out near 1300 to 1500 rpm, because the supply's 12 V limits the speed. A run of lab 4 at 20 % on a board settles it. If the board agrees with 0.2 A, the twin uses 0.06 A/V for whichever input the switch selects, and lab 4's "0.05 amps" is an erratum. Until then the twin keeps the book's values, and only the switch changes.
+  | Duty | Board, AO0 | Twin, AO0 at 0.06 A/V | Board, DIO3 | Twin, 0.050 A | Twin, 0.055 A | Twin, 0.060 A |
+  |---|---|---|---|---|---|---|
+  | 20 % | 1310 rpm | 1312 rpm | 186 rpm | 32 rpm | 157 rpm | 280 rpm |
+  | 40 % | 1459 | 1467 | 1462 | 1238 | 1465 | 1467 |
+  | 60 % | 1515 | 1523 | 1505 | 1523 | 1523 | 1523 |
+  | 80 % | 1545 | 1552 | 1539 | 1552 | 1552 | 1552 |
+
+  - Through AO0 the amplifier gives 0.06 A/V, as `T1a_v2.edc` sets, and the twin matches the board within 1 %. The coast-down from 1500 rpm to a stop also matches.
+  - Through DIO3 the motor gets about 0.056 A when DIO3 is high (interpolating the twin's runs to 186 rpm), a quarter of what 3.3 V on AO0 gives. So the EM boards in use bring DIO3 to the amplifier at about 0.94 V; the schematic we have (an earlier revision) doesn't show how. Lab 4's "0.05 amps" is close enough, and needs no erratum.
+  - The twin's DIO3 gain changes from 0.050 A to 0.056 A (`T1A_KPWM` 0.01515 to 0.0170 A/V). The twin's 40 % speed then matches the board's.
+  - Still open: what the Amp jack shows during lab 4. If the cut is before the switch, Amp shows about 0.94 V when DIO3 is high; if it's in the switch's path to the amplifier only, it shows 3.3 V. The panel's Amp signal follows whichever a scope reading shows; until then, the level after the cut (0.94 V).
 
 ## References
 
