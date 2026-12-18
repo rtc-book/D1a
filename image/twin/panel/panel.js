@@ -658,16 +658,32 @@ function drawShape() {
 // nose with its three jaws, and a mark that turns with the shaft. Faster than
 // the eye follows, the knurl, the jaws and the mark are a smear.
 function disk(g, x, y, radius, fill) { g.fillStyle = fill; g.beginPath(); g.arc(x, y, radius, 0, 7); g.fill(); }
-let lastTurns = 0;
-function drawMotor() {
+// The motor's views turn at the display's frame rate, showing the shaft where
+// it was LAG ms ago in the twin's time, between the states around then: the
+// states come about 12 times a second, too few for the knurl's lines to be
+// seen turning. The twin's time, not the states' arrival, keeps the motion even.
+const motorSamples = [], LAG = 150;
+function spin(now) {
+  // over the last half second: when the twin runs slower than real time, the offset drifts
+  const offset = Bench.boardOffset(motorSamples.slice(-6));
+  const turns = offset === null ? null : Bench.turnsAt(motorSamples, now - offset - LAG);
+  if (turns !== null) drawMotor(turns);
+  requestAnimationFrame(spin);
+}
+requestAnimationFrame(spin);
+let lastTurns = null, knurlNow = null;
+function drawMotor(turns) {
   const m = state.motor;
   $('wheel-speed').textContent = `${signed(m.speed, 0)} rad/s`;
   const [g, w, h] = canvas('wheel'), size = Math.min(w, h) / 2;
-  let swept = Math.min(Math.abs(m.turns - lastTurns), 1) * 2 * Math.PI;
-  lastTurns = m.turns;
+  const delta = lastTurns === null ? 0 : turns - lastTurns;
+  let swept = Math.min(Math.abs(delta), 1) * 2 * Math.PI;
+  lastTurns = turns;
+  knurlNow = Bench.knurl(turns, swept, 24, !!knurlNow?.band);
+  drawKnurl(knurlNow);
   if (!size) return;
   if (reduced.matches && swept > 0.6) swept = 2 * Math.PI;
-  const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(m.speed) * swept;
+  const looks = Math.min(90, Math.ceil(swept / 0.07) || 1), back = Math.sign(delta) * swept;
   g.translate(w / 2, h / 2);
   g.scale(size, size);
   const turned = g.createConicGradient(0.5, 0, 0);   // the light on a turned face doesn't turn with it
@@ -679,17 +695,43 @@ function drawMotor() {
   disk(g, 0, 0, 0.16, '#0b0d0e');                    // the bore
   for (let k = 0; k < looks; k++) {
     g.save();
-    g.rotate(-m.turns * 2 * Math.PI + (back * k) / looks);
+    g.rotate(-turns * 2 * Math.PI + (back * k) / looks);
     g.globalAlpha = 1 / (looks > 1 ? looks * 0.6 : 1);
-    g.fillStyle = '#5c6366';
-    for (let t = 0; t < 24; t++) { g.rotate(Math.PI / 12); g.fillRect(-0.02, -0.94, 0.04, 0.2); }
-    g.fillStyle = '#c3c9cc';
-    for (let jaw = 0; jaw < 3; jaw++) { g.rotate((2 * Math.PI) / 3); g.beginPath(); g.roundRect(-0.065, -0.4, 0.13, 0.26, 0.03); g.fill(); }
-    g.rotate(Math.PI / 3);                           // the mark, between two jaws
+    // One tick, across the nose and the sleeve: a single mark is the easiest to follow.
     g.fillStyle = '#f4f6f7';
-    g.beginPath(); g.roundRect(-0.05, -0.6, 0.1, 0.2, 0.03); g.fill();
+    g.beginPath(); g.roundRect(-0.055, -0.6, 0.11, 0.42, 0.04); g.fill();
+    g.fillStyle = '#2a2e30';
+    g.beginPath(); g.roundRect(-0.04, -0.93, 0.08, 0.25, 0.03); g.fill();
     g.restore();
   }
+}
+// The sleeve's knurl in the top view: its lines where Bench.knurl puts them,
+// darker toward the middle, or an even band.
+const knurlLines = [];
+function drawKnurl(k) {
+  const g = $('knurl');
+  if (!knurlLines.length) {
+    const ns = 'http://www.w3.org/2000/svg';
+    for (let i = 0; i < 25; i++) {
+      const r = document.createElementNS(ns, 'rect');
+      for (const [a, v] of [['y', 304], ['height', 22], ['fill', '#4f575b']]) r.setAttribute(a, v);
+      knurlLines.push(r);
+      g.append(r);
+    }
+    knurlLines[24].setAttribute('x', 455);
+    knurlLines[24].setAttribute('width', 50);
+  }
+  const lines = k.band ? [] : k.lines;
+  for (let i = 0; i < 24; i++) {
+    const r = knurlLines[i], l = lines[i];
+    r.setAttribute('display', l ? 'inline' : 'none');
+    if (!l) continue;
+    r.setAttribute('x', (454.2 + 50 * l.x).toFixed(2));
+    r.setAttribute('width', (0.6 + 1.0 * l.shade).toFixed(2));
+    r.setAttribute('opacity', (0.39 + 0.51 * l.shade).toFixed(2));
+  }
+  knurlLines[24].setAttribute('display', k.band ? 'inline' : 'none');
+  knurlLines[24].setAttribute('opacity', 0.32);
 }
 
 // ---- Cables ----
@@ -929,7 +971,10 @@ async function frame(now) {
   try {
     await ask();
     misses = 0;
-    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawMotor(); drawSpeeds(); drawPins(); drawCircuit();
+    // about a second of states, in the twin's time
+    motorSamples.push({ at: state.t * 1000, t: state.t, arrived: performance.now(), turns: state.motor.turns });
+    if (motorSamples.length > 12) motorSamples.shift();
+    words(); drawLcd(); drawShape(); drawScope(); drawMeasures(); drawSpeeds(); drawPins(); drawCircuit();
   } catch (e) {
     if (++misses > 3) {
       $('status').textContent = 'The twin isn\'t answering. Run a lab on the twin to start it.';

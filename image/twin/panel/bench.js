@@ -153,6 +153,36 @@ const Bench = (() => {
   }
   // Whether a program started since the panel last looked: a new run, not the first look.
   const started = (lastRuns, state) => typeof lastRuns === 'number' && !!state.running && state.runs !== lastRuns;
+  // The shaft's turns at time t, between the states received around then
+  // ({ at, turns }, oldest first); held at the first or last, never guessed ahead.
+  function turnsAt(samples, t) {
+    if (!samples.length) return null;
+    if (t <= samples[0].at) return samples[0].turns;
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1], b = samples[i];
+      if (t < b.at) return a.turns + ((b.turns - a.turns) * (t - a.at)) / (b.at - a.at);
+    }
+    return samples[samples.length - 1].turns;
+  }
+  // Display time (ms) minus board time (ms) for states that arrived ({ t, arrived }):
+  // the least of them, the state that came with the least delay.
+  const boardOffset = (got) => (got.length ? Math.min(...got.map((g) => g.arrived - g.t * 1000)) : null);
+  // The knurl on the chuck's sleeve, seen from above: n lines around it, each
+  // at x (0 to 1 across the sleeve) with its shade (1 facing the viewer, 0 at
+  // the edge). The near side moves the way the end view's top point does: left
+  // as the turns grow. A frame that moves the lines more than half their
+  // spacing would make them strobe; then they're an even band, as a camera
+  // would see them. From a band, they're lines again under 3/4 of that, so
+  // a speed near it doesn't flicker between the two.
+  function knurl(turns, swept, n, wasBand = false) {
+    if (swept > (wasBand ? 0.75 : 1) * Math.PI / n) return { band: true };
+    const lines = [];
+    for (let i = 0; i < n; i++) {
+      const a = 2 * Math.PI * (i / n - turns), shade = Math.cos(a);
+      if (shade > 1e-9) lines.push({ x: 0.5 + 0.5 * Math.sin(a), shade });
+    }
+    return { lines };
+  }
   // A font size that fits a text `scroll` wide into `width`, from `size` down to
   // `min`, with half a pixel to spare: text a fraction of a pixel too wide ends
   // in an ellipsis.
@@ -184,6 +214,6 @@ const Bench = (() => {
     return { vdd: 1, gnd: 0, nc: pressed ? 1 : 0, no: pressed ? 0 : 1, q: 1 - l, qn: l };
   }
 
-  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, fitSize, status, drawerOpen, levels };
+  return { SIGNALS, PARTS, SETUPS, setupOf, follow, choose, MEASURED_AT, cables, dimmed, describe, PINS, pinState, chip, started, boardNotice, turnsAt, boardOffset, knurl, fitSize, status, drawerOpen, levels };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Bench;

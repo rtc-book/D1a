@@ -350,3 +350,45 @@ test('cables show up to the EM board', () => {
     if (/background/.test(body)) for (const s of sel.split(',')) assert.ok(!/^\s*\.em\s*$/.test(s), `.em has a background: ${body.trim()}`);
   }
 });
+
+test('the knurl turns with the shaft', () => {
+  const xs = (turns) => Bench.knurl(turns, 0, 12).lines.map((l) => l.x).sort((a, b) => a - b);
+  const at0 = xs(0);
+  assert.equal(at0.length, 5, 'the near half of 12 lines, the edges not counted');
+  for (const x of at0) assert.ok(x > 0 && x < 1);
+  at0.forEach((x, k) => assert.ok(Math.abs(x - (1 - at0[at0.length - 1 - k])) < 1e-9, 'symmetric at turns 0'));
+  // The near side moves the way the end view's top point does: left as the turns grow.
+  const middle = (turns) => Bench.knurl(turns, 0, 12).lines.reduce((a, b) => (b.shade > a.shade ? b : a));
+  assert.ok(middle(0.01).x < middle(0).x, 'the line in front moves left');
+  assert.ok(middle(0).shade > 0.99 && Bench.knurl(0, 0, 12).lines.every((l) => l.shade > 0 && l.shade <= 1));
+  xs(1 / 12).forEach((x, k) => assert.ok(Math.abs(x - at0[k]) < 1e-9, 'a twelfth of a turn later, the same lines'));
+});
+
+test('the knurl blurs when a frame moves it more than half its spacing', () => {
+  assert.ok(Bench.knurl(0, Math.PI / 12 - 0.001, 12).lines, 'just under half the spacing: lines');
+  assert.deepEqual(Bench.knurl(0, Math.PI / 12 + 0.001, 12), { band: true });
+});
+
+test("the motor's views follow the shaft between states", () => {
+  const samples = [{ at: 1000, turns: 2 }, { at: 1080, turns: 2.4 }, { at: 1160, turns: 2.6 }];
+  assert.equal(Bench.turnsAt(samples, 1040), 2.2, 'halfway between two states');
+  assert.ok(Math.abs(Bench.turnsAt(samples, 1120) - 2.5) < 1e-12);
+  assert.equal(Bench.turnsAt(samples, 900), 2, 'before the first: the first');
+  assert.equal(Bench.turnsAt(samples, 1300), 2.6, 'after the last: the last, not guessed ahead');
+  assert.equal(Bench.turnsAt([], 1000), null);
+});
+
+test("the motor's views keep the twin's time, not the network's", () => {
+  // Each state's board time t (s) and when it arrived (ms): the earliest arrival
+  // for its board time is the one with the least delay.
+  const got = [{ t: 10, arrived: 5000 }, { t: 10.08, arrived: 5110 }, { t: 10.16, arrived: 5162 }];
+  assert.equal(Bench.boardOffset(got), 5000 - 10000);
+  assert.equal(Bench.boardOffset([]), null);
+});
+
+test('the knurl stays a band until a frame moves it well under half its spacing', () => {
+  const half = Math.PI / 12;
+  assert.deepEqual(Bench.knurl(0, 0.9 * half, 12, true), { band: true }, 'just under: still a band');
+  assert.ok(Bench.knurl(0, 0.7 * half, 12, true).lines, 'well under: lines again');
+  assert.ok(Bench.knurl(0, 0.9 * half, 12, false).lines, 'from lines, just under: lines');
+});
