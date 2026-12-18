@@ -392,3 +392,12 @@ test('the knurl stays a band until a frame moves it well under half its spacing'
   assert.ok(Bench.knurl(0, 0.7 * half, 12, true).lines, 'well under: lines again');
   assert.ok(Bench.knurl(0, 0.9 * half, 12, false).lines, 'from lines, just under: lines');
 });
+
+test('a held switch is ringed', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../image/twin/panel/panel.css'), 'utf8');
+  for (const sel of ['.tact.down', '.lever.down']) {
+    const rule = new RegExp(`(^|\\n)${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(css);
+    assert.ok(rule, `no ${sel} rule`);
+    assert.match(rule[2], /box-shadow:[^;]*var\(--active\)/, `${sel} has no ring in the selection color`);
+  }
+});

@@ -468,7 +468,11 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
   box-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
 }
 .tact:hover { background: radial-gradient(circle, #3a3f42 0 7.5px, #15181a 8px 8.8px, transparent 9.2px), linear-gradient(135deg, #e4e7e9, #b3b9bc); }
-.tact.down { background: radial-gradient(circle, #16191a 0 6.5px, #15181a 7px 8.8px, transparent 9.2px), linear-gradient(135deg, #c5cacc, #989ea1); }
+.tact.down {
+  /* Held: the cap sinks and darkens, and a ring shows around the switch. */
+  background: radial-gradient(circle, #0b0d0e 0 5.5px, #15181a 6px 8.8px, transparent 9.2px), linear-gradient(135deg, #b9bec1, #8c9295);
+  box-shadow: 0 0 0 3px var(--active), inset 0 1px 3px rgb(0 0 0 / 0.55); translate: 0 1px;
+}
 /* The Amp Input switch: a slide switch whose three positions are its radio buttons */
 .ampin { display: grid; grid-template-columns: repeat(3, 1fr); width: 68px; height: 18px; padding: 2px; border-radius: 2px; background: #1d2022; }
 .ampin label { position: relative; cursor: pointer; }
@@ -486,7 +490,7 @@ dd { font-size: 15px; line-height: 1.35; white-space: nowrap; }
 }
 .breadboard[data-debounced] .lever { left: calc(50 / 284 * 100%); top: 121px; }
 .lever:hover { background: rgb(0 0 0 / 0.07); }
-.lever.down { background: rgb(0 0 0 / 0.14); }
+.lever.down { background: rgb(0 0 0 / 0.22); box-shadow: 0 0 0 3px var(--active), inset 0 2px 6px rgb(0 0 0 / 0.4); }
 .breadboard .clip { left: calc(276 / 284 * 100%); top: 138px; }
 .breadboard[data-debounced] .clip { top: 76px; }
 .bb-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 13px; }
