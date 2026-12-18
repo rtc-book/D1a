@@ -28,14 +28,6 @@ const SIGNALS = Bench.SIGNALS;
 const VOLTS = ['0.1', '0.2', '0.5', '1', '2', '5'].map((v) => [v, v]);
 const TIMES = [['0.0001', '100 µs'], ['0.0002', '200 µs'], ['0.0005', '500 µs'], ['0.001', '1 ms'], ['0.002', '2 ms'], ['0.005', '5 ms'],
   ['0.01', '10 ms'], ['0.02', '20 ms'], ['0.05', '50 ms'], ['0.1', '100 ms'], ['0.2', '200 ms'], ['0.5', '500 ms']];
-const LABS = [['lab4', 'Lab 4: motor PWM'], ['lab5', 'Lab 5: switch bounce'], ['lab6', 'Lab 6: filter in and out'], ['lab7', 'Labs 7 and 8: control voltage']];
-const PRESETS = {
-  lab4: { a: '3', av: '1', b: '-1', div: '0.01', on: '0', rise: '1', level: '1.5', normal: false },
-  lab5: { a: '4', av: '2', b: '-1', div: '0.0005', on: '0', rise: '0', level: '2.5', normal: true },
-  lab6: { a: '0', av: '2', b: '2', bv: '2', div: '0.02', on: '0', rise: '1', level: '0', normal: false },
-  lab7: { a: '1', av: '0.5', b: '-1', div: '0.1', on: '0', rise: '1', level: '0.5', normal: false },
-};
-PRESETS.lab8 = PRESETS.lab7;
 const DEFAULTS = { a: '0', av: '2', aac: false, b: '2', bv: '2', bac: false, div: '0.02', on: '0', rise: '1', level: '0', normal: false };
 const kept = (k, otherwise) => { try { return JSON.parse(localStorage.getItem(k)) ?? otherwise; } catch { return otherwise; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is off */ } };
@@ -92,12 +84,35 @@ for (const k of Object.keys(DEFAULTS))
     if (k === 'level' && !Number.isFinite(e.target.valueAsNumber)) { showView(); return; }
     setView({ [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   });
-const setUpFor = (lab) => setView({ aac: false, bac: false, ...PRESETS[lab] });
-for (const [lab, text] of LABS) {
+// ---- The lab setup: what's in use, the Amp Input switch and the scope, for a lab ----
+
+// The panel follows the twin's last lab (Bench.follow): when it changes, the
+// scope is set up for it once. A choice from the menu sets the twin's last lab.
+let local = kept('bench', null), keptLocal = '';
+function setUp(r) {
+  local = r.local;
+  if (JSON.stringify(local) !== keptLocal) { keptLocal = JSON.stringify(local); keep('bench', local); }
+  if (r.preset) setView({ aac: false, bac: false, ...r.preset });
+  if (r.setup === $('bench').dataset.setup) return;
+  const s = Bench.SETUPS.find((x) => x.id === r.setup);
+  $('bench').dataset.setup = s.id;
+  $('setup-key').textContent = `Lab setup: ${s.name}`;
+  for (const b of $('menu-lab').children) b.setAttribute('aria-pressed', b.dataset.setup === s.id);
+  for (const p of document.querySelectorAll('[data-part]')) p.classList.toggle('unused', !s.inUse.includes(p.dataset.part));
+  setupId = s.id;
+  cablesSoon();
+}
+for (const s of Bench.SETUPS) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = text;
-  b.addEventListener('click', () => { setUpFor(lab); $('menu-lab').hidePopover(); });
+  b.textContent = s.name;
+  b.dataset.setup = s.id;
+  b.addEventListener('click', () => {
+    const r = Bench.choose(local, s.id);
+    if (r.post) post(r.post);
+    setUp(r);
+    $('menu-lab').hidePopover();
+  });
   $('menu-lab').append(b);
 }
 let holding = false;
@@ -722,7 +737,6 @@ function words() {
 
 // ---- The loop ----
 
-let lab = kept('lab', null);  // the lab the oscilloscope was last set up for by itself
 let misses = 0;
 async function ask() {
   const q = new URLSearchParams({
@@ -739,9 +753,7 @@ async function ask() {
     if (s.trigger >= 0 || !view.normal) shown = { ...s, div: +asked };
     else if (shown && shown.div !== +asked) shown = null;
   }
-  // Another lab than the last one sets up the oscilloscope for itself. Running the same one again leaves it as it is.
-  const name = state.running && /^lab[4-8]/i.exec(state.name)?.[0].toLowerCase();
-  if (name && name !== lab) { lab = name; keep('lab', lab); setUpFor(lab); }
+  setUp(Bench.follow(local, state.lab));
 }
 async function frame(now) {
   try {

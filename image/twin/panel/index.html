@@ -10,6 +10,7 @@
 <body>
 <header>
   <h1>T1a twin</h1>
+  <button type="button" class="menu-key" id="setup-key" popovertarget="menu-lab">Lab setup: All parts</button>
   <p id="status" role="status">Connecting…</p>
   <p id="clock"><span id="time"></span> <span id="pace"></span></p>
 </header>
@@ -214,7 +215,6 @@
     <div class="head">
       <span class="inputs"><span class="bnc one" title="Channel 1 input"><svg data-jack="scope.ch1" data-out="up" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" class="ring"/><circle cx="11" cy="11" r="7" fill="#c3c7c4" stroke="#8d928f"/><circle cx="11" cy="11" r="4.2" fill="#efe8cf"/><circle cx="11" cy="11" r="1.4" fill="#c49b3c"/></svg></span><span class="bnc two" title="Channel 2 input"><svg data-jack="scope.ch2" data-out="up" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" class="ring"/><circle cx="11" cy="11" r="7" fill="#c3c7c4" stroke="#8d928f"/><circle cx="11" cy="11" r="4.2" fill="#efe8cf"/><circle cx="11" cy="11" r="1.4" fill="#c49b3c"/></svg></span></span>
       <h2><button type="button">Oscilloscope</button></h2>
-      <button type="button" class="menu-key" popovertarget="menu-lab">Lab setup</button>
       <button type="button" id="measure" aria-pressed="false">Measure</button>
       <button type="button" id="hold" aria-pressed="false">Hold</button>
     </div>
@@ -237,7 +237,7 @@
   </section>
 </main>
 
-<div class="menu" popover id="menu-lab"></div>
+<div class="menu" popover id="menu-lab" aria-label="Lab setup"></div>
 <div class="menu" popover id="menu-a">
   <h3>Channel 1 signal</h3><div class="choices list" id="a"></div>
   <h3>Volts per division</h3><div class="choices" id="av"></div>

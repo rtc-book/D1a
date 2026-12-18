@@ -93,12 +93,12 @@ h2 button:hover::before { border-top-color: var(--ink); }
 .tip div { display: flex; align-items: center; gap: 7px; }
 
 /* Buttons, menus and fields */
-.head > button, .keys button, .choices span, .menu > button {
+.head > button, header > button, .keys button, .choices span, .menu > button {
   border: 1px solid var(--edge); border-radius: 4px; background: var(--field);
 }
-.head > button, .menu > button { height: 28px; padding: 0 11px; }
+.head > button, header > button, .menu > button { height: 28px; padding: 0 11px; }
 .menu > button { text-align: left; }
-.head > button:hover, .keys button:hover, .menu > button:hover, .choices label:hover span { border-color: var(--quiet); }
+.head > button:hover, header > button:hover, .keys button:hover, .menu > button:hover, .choices label:hover span { border-color: var(--quiet); }
 button[aria-pressed="true"], .choices input:checked + span { border-color: var(--active); background: var(--active); color: var(--active-ink); }
 .menu-key::after {
   content: ""; width: 5px; height: 5px; margin-left: 7px; flex: none;
@@ -252,6 +252,16 @@ dd { min-width: 7.6ch; font-size: 15px; line-height: 1.35; white-space: nowrap; 
   .scope .plot { min-height: 240px; }
   dd { font-size: 17px; }
 }
+
+/* A part the selected lab doesn't use is dimmed. It still works, and is shown
+   whole while it's pointed at or used. */
+.bench [data-part]::after {
+  content: ""; position: absolute; inset: -1px; z-index: 5; border-radius: inherit; pointer-events: none;
+  background: var(--bench); opacity: 0; transition: opacity 0.15s;
+}
+.bench [data-part].unused::after { opacity: 0.55; }
+.bench [data-part].unused:is(:hover, :focus-within)::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .bench [data-part]::after { transition: none; } }
 
 /* A cable's end: where the cable layer draws it. */
 .jack { position: absolute; width: 0; height: 0; }
