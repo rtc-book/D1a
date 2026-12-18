@@ -24,7 +24,8 @@ SUBCOMMANDS = {"build", "run", "debug", "stop", "fetch", "setup", "ssh", "usb", 
 # The rtcbook subcommands, from image/bin/rtcbook's usage.
 RTCBOOK = {"update", "labs", "lab", "restore"}
 RUN_ARGS = ["--cap-add=NET_ADMIN", "--device=/dev/net/tun", "--add-host=host.docker.internal:host-gateway"]
-EXTENSIONS = ["ms-vscode.cpptools", "rtc-book.d1a-link"]
+EXTENSIONS = ["ms-vscode.cpptools", "rtc-book.d1a-link", "ms-python.python", "ms-toolsai.jupyter"]
+PYTHON = "/opt/d1a/python/bin/python"
 
 
 def check(ok, what):
@@ -77,13 +78,28 @@ if dc is not None:
     check(dc.get("remoteUser") == "student", "devcontainer.json's user is student")
     check(dc.get("containerEnv", {}).get("D1A_WORKSPACE") == "${containerWorkspaceFolder}", "devcontainer.json sets D1A_WORKSPACE")
     exts = dc.get("customizations", {}).get("vscode", {}).get("extensions", [])
-    check(all(e in exts for e in EXTENSIONS), "devcontainer.json installs the C/C++ and D1a Link extensions")
+    check(all(e in exts for e in EXTENSIONS), "devcontainer.json installs the C/C++, D1a Link, Python and Jupyter extensions")
+    vs = dc.get("customizations", {}).get("vscode", {}).get("settings", {})
+    check(vs.get("python.defaultInterpreterPath") == PYTHON, f"devcontainer.json's Python is {PYTHON}")
+    print("image-path " + PYTHON)
+    check(vs.get("python.useEnvironmentsExtension") is False, "devcontainer.json turns off the Python Environments extension")
     check(dc.get("mounts") == ["source=rtcbook-config,target=/home/student/.config,type=volume"], "devcontainer.json mounts the rtcbook-config volume at /home/student/.config")
     check(dc.get("postStartCommand") == "rtcbook update --start", "devcontainer.json runs rtcbook update --start when the container starts")
 
 rec = load(".vscode/extensions.json")
 if rec is not None:
-    check(all(e in rec.get("recommendations", []) for e in EXTENSIONS), "extensions.json recommends the C/C++ and D1a Link extensions")
+    check(all(e in rec.get("recommendations", []) for e in EXTENSIONS), "extensions.json recommends the C/C++, D1a Link, Python and Jupyter extensions")
+
+req = os.path.join(ws, ".devcontainer/python-requirements.txt")
+if os.path.exists(req):
+    bad = None
+    for line in open(req, encoding="utf-8").read().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*==[A-Za-z0-9.!+*_-]+", line):
+            bad = line
+            break
+    check(bad is None, "python-requirements.txt pins each package with ==" if bad is None
+          else f"python-requirements.txt pins each package with ==: {bad} isn't name==version")
 
 settings = load(".vscode/settings.json")
 if settings is not None:
