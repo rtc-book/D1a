@@ -26,6 +26,14 @@ T1A_SCRIPT=inputs.txt T1A_UNPACED=1 MYRIO_TARGET=twin myrio run
 
 The status of `myrio run` is the program's. Files that the program writes, such as `Lab4_10.mat`, go in the lab's folder. Two runs with the same program and inputs write the same data.
 
+## The mark in data files
+
+When a program on the twin ends, `myrio` adds a string variable, `simulated_by = 'T1a twin'`, to each `.mat` file in the lab's folder that was written during the run. The file's other variables don't change. Data from a board has no such variable.
+
+- `myrio run` and `myrio debug` both do this, also after Ctrl-C. The command is `image/libexec/d1a-mark-mat`.
+- A file that isn't whole, such as one the program was writing when it was stopped, is left as it is. So are files in folders below the lab's, and files that aren't MATLAB level 5 files, the kind the T1 library writes.
+- It's a label, not a proof: it can be removed, and files from D1a.2.15 and older don't have it.
+
 | Command | Meaning |
 |---|---|
 | `key K` | Press and release a key of the keypad. `K` is `0` to `9`, `.`, `-`, `UP`, `DWN`, `ENT` or `DEL`. |

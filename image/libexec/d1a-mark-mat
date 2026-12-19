@@ -1,0 +1,91 @@
+#!/opt/d1a/python/bin/python -IS
+"""Mark the data files that a program wrote on the T1a twin.
+
+usage: d1a-mark-mat FOLDER SINCE
+
+Adds the string variable simulated_by = 'T1a twin' to each .mat file in FOLDER
+written since the file SINCE was, so data from the twin can be told from data
+from a board. The file's other variables aren't changed. myrio runs this after
+a program on the twin ends, however it ended, so it always exits 0.
+
+It leaves alone a file that has the variable, one that isn't a level 5 MAT-file
+(what the T1 library writes), and one that isn't whole, as when the program was
+stopped while writing it.
+"""
+import os
+import struct
+import sys
+import zlib
+
+NAME, TEXT = b"simulated_by", "T1a twin"
+MI_INT8, MI_INT32, MI_UINT32, MI_UINT16, MI_MATRIX, MI_COMPRESSED = 1, 5, 6, 4, 14, 15
+MX_CHAR = 4
+
+
+def element(kind, data):
+    """A data element: its type, its length, and its data padded to 8 bytes."""
+    return struct.pack("<II", kind, len(data)) + data + bytes(-len(data) % 8)
+
+
+MARK = element(MI_MATRIX, element(MI_UINT32, struct.pack("<II", MX_CHAR, 0))
+               + element(MI_INT32, struct.pack("<ii", 1, len(TEXT)))
+               + element(MI_INT8, NAME)
+               + element(MI_UINT16, TEXT.encode("utf-16-le")))
+
+
+def variables(data):
+    """The variables' elements, or None if this isn't a whole level 5 file."""
+    if len(data) < 128 or data[:6] != b"MATLAB" or data[126:128] != b"IM":
+        return None
+    found, at = [], 128
+    while at < len(data):
+        if at + 8 > len(data):
+            return None
+        kind, length = struct.unpack_from("<II", data, at)
+        at += 8 + length
+        if at > len(data):
+            return None
+        body = data[at - length:at]
+        if kind == MI_COMPRESSED:
+            try:
+                body = zlib.decompress(body)
+            except zlib.error:
+                return None
+        elif kind != MI_MATRIX:
+            return None
+        found.append(body)
+    return found
+
+
+def mark(path):
+    with open(path, "rb") as file:
+        data = file.read()
+    found = variables(data)
+    if not found or any(element(MI_INT8, NAME) in body for body in found):
+        return
+    with open(path, "r+b", buffering=0) as file:
+        try:
+            file.seek(len(data))
+            if file.write(MARK) != len(MARK):
+                raise OSError("the disk is full")
+        except OSError:
+            file.truncate(len(data))
+            raise
+
+
+def main(folder, since):
+    began = os.stat(since).st_mtime_ns
+    for entry in sorted(os.scandir(folder), key=lambda e: e.name):
+        try:
+            if (entry.name.lower().endswith(".mat") and entry.is_file()
+                    and entry.stat().st_mtime_ns >= began):
+                mark(entry.path)
+        except OSError as error:
+            print(f"myrio: couldn't mark {entry.name} as the twin's: {error.strerror or error}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:3])
+    except OSError:
+        pass   # the folder is gone

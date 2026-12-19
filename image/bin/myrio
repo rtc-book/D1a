@@ -489,6 +489,15 @@ copy_back() {
   trap - EXIT
 }
 
+# on_the_twin: run the program on the twin, then mark the .mat files it wrote as
+# the twin's (libexec/d1a-mark-mat). run-start is in the lab's folder, so its
+# time and theirs are from the same clock.
+on_the_twin() {
+  echo > "$lab/build/.run-start" || :
+  here "${on_twin[@]}"
+  /opt/d1a/libexec/d1a-mark-mat "$lab" "$lab/build/.run-start" || :
+}
+
 # say_ended NAME STATUS: name how a program ended, if a signal ended it.
 # (The board's shell reports a signal N as status 128+N.)
 say_ended() {
@@ -545,7 +554,7 @@ case $cmd in
       stop_here; record_current run twin
       use_twin
       echo "myrio: running $name on the T1a twin (Ctrl-C stops it)"
-      here "${on_twin[@]}"
+      on_the_twin
       [ -z "${own_t1a:-}" ] || rm -f "$own_t1a"
       say_ended "$name" $status
       exit $status
@@ -595,7 +604,7 @@ case $cmd in
          if [ -n "$(ss -Hltn "sport = :$gdb_port" 2>/dev/null)" ]; then echo "Listening on port $gdb_port"; break; fi
          sleep 0.05
        done) &
-      here "${on_twin[@]}"
+      on_the_twin
       case $status in
         130|137|143) echo "myrio: debugging stopped"; exit 0 ;;
       esac
