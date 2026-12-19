@@ -149,9 +149,16 @@ static uint8_t pins_c(const T1a *s, int64_t t) { /* pulled down */
 
 /* ---- interrupts ---- */
 
+/* While an interrupt waits for its acknowledgment, the myRIO keeps this many
+ * more of the same number, and drops the rest. Measured with edges on A/DIO0. */
+#define IRQ_KEPT 130
+
 static int assert_irq(T1a *s, uint32_t number) {
-  uint32_t bit = 1u << (number & 31);
-  if (s->irq & bit) { s->irq_pending |= bit; return 0; }
+  uint32_t n = number & 31, bit = 1u << n;
+  if (s->irq & bit) {
+    if (s->irq_kept[n] < IRQ_KEPT) s->irq_kept[n]++;
+    return 0;
+  }
   s->irq |= bit;
   return 1;
 }
@@ -173,8 +180,11 @@ static int edge_irq(T1a *s, int ch, int rising) {
 }
 void t1a_ack(T1a *s, int64_t t, uint32_t irqs) {
   (void)t;
-  s->irq = (s->irq & ~irqs) | (s->irq_pending & irqs);
-  s->irq_pending &= ~irqs;
+  for (int n = 0; n < 32; n++) {
+    if (!(irqs >> n & 1)) continue;
+    if (s->irq_kept[n]) s->irq_kept[n]--;      /* the next one is asserted at once */
+    else s->irq &= ~(1u << n);
+  }
 }
 
 /* ---- motor ---- */
@@ -553,7 +563,8 @@ static void reset_fpga(T1a *s, int64_t t) {
   memset(s->reg, 0, sizeof s->reg);
   s->ao[0] = s->ao[1] = 0;
   s->timer = T1A_NEVER;
-  s->irq = s->irq_pending = 0;
+  s->irq = 0;
+  memset(s->irq_kept, 0, sizeof s->irq_kept);
   memset(s->edges, 0, sizeof s->edges);
   s->enc_zero = (int64_t)floor(t1a_pos(s, t));
   s->enc_down = 0;

@@ -198,13 +198,15 @@ static void digital_irq(void) {
   CHECK(n >= 4, "a bouncing switch made %d interrupts", n);
   n = lab5("debounce on", &e);
   CHECK(n == 1 && e == 2, "the debounced switch made %d interrupts, %d edges", n, e);
-  /* An edge before the acknowledge is kept, once. */
+  /* Edges before the acknowledge are kept, and come one after the other. */
   fresh();
   wr(0x1809E, 2); wr(0x18098, 1); wr(0x180D2, 1); wr(0x180CE, 1);
   cmd(1, "switch on");
   run(MS(400));
-  CHECK(s->irq == 4 && s->irq_pending == 4, "irq %x, pending %x", s->irq, s->irq_pending);
-  t1a_ack(s, s->front, 4); CHECK(s->irq == 4, "the second edge was lost");
+  int falls = (s->sw_edges + 1) / 2;
+  CHECK(falls >= 4, "a press made %d falling edges", falls);
+  CHECK(s->irq == 4 && s->irq_kept[2] == falls - 1, "irq %x, %d kept of %d", s->irq, s->irq_kept[2], falls);
+  for (int k = 1; k < falls; k++) { t1a_ack(s, s->front, 4); CHECK(s->irq == 4, "edge %d was lost", k + 1); }
   t1a_ack(s, s->front, 4); CHECK(s->irq == 0, "still asserted");
   /* A count of 3. */
   fresh(); cmd(0, "debounce on");

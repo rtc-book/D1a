@@ -90,7 +90,8 @@ typedef struct {
   uint8_t open;
   int16_t ao[2];                      /* C/AO0 and AO1, in 4.883 mV steps */
   int64_t timer;                      /* when the timer interrupt fires */
-  uint32_t irq, irq_pending;          /* asserted; and kept until acknowledged */
+  uint32_t irq;                       /* asserted */
+  uint8_t irq_kept[32];               /* how many more of each wait for the acknowledgment */
   uint32_t edges[5];                  /* A/DIO0 to DIO3 and Button0 */
   int64_t enc_zero;                   /* encoder position the counter calls 0 */
   uint8_t enc_down;

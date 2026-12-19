@@ -58,6 +58,8 @@ When a program named `lab0` to `lab8` starts (a name such as `lab4-final` counts
 
 A file can have 1024 inputs. `type` is one input for each key.
 
+Edges on a digital input that come before the program has acknowledged the last interrupt are kept, up to 130 of them, and delivered one after the other. The number was measured on a board. So without the debouncing circuit, each falling edge of lab exercise 5's switch gives an interrupt.
+
 ## The panel's state
 
 `myrio` starts the panel's server, `twin-server`, with `--workspace` and the workspace's folder, and runs the program with `T1A_SOURCE` set to its source as the panel shows it: `lab4/main.c` when the lab's folder has a `main.c`, otherwise the folder's name. The server's `GET /state` gives the state as JSON; besides the parts' state, it has:
@@ -77,6 +79,7 @@ A file can have 1024 inputs. `type` is one input for each key.
 | `test/twin/run.sh crowd files` | Some of the clock's cases, by name (`test/twin/clock/clock.c`) |
 | `test/run.sh 80-twin` | `myrio` with the twin: run, stop, debug, pause, the panel's server |
 | `test/run.sh 81-twin-mat` | The mark in the data files |
+| `test/run.sh 82-twin-edges` | How many edges are kept before the acknowledgment, with the numbers from a board |
 | `node --test test/twin/bench.test.js` | The panel's bench data (`image/twin/panel/bench.js`): its parts, pins, lab setups, the cables each setup draws, the myRIO's chip, the motor's numbers (rpm on the can), its knurl and how the shaft is drawn between states, where the motor's speed card goes, how much the bench scales under 900 px, the circuit view's levels and how the panel follows the twin's last lab; in `index.html`, that the page says it's the twin, draws the motor on the EM board with its leads and ENC0 beside it, and puts the motor's numbers on its can as the button that opens the speed card; and in `panel.css`, the bench's layouts at every width (the EM board always right of the myRIO), the speed card's opening and closing, the can's ring and the ring on a held switch |
 | `node --test test/twin/breadboard.test.js` | The breadboard's debouncing circuit in `image/twin/panel/index.html` is the book's flip-flop, with Q* on A/DIO0, and so is the circuit view's schematic |
 | `test/twin/panel.sh` | Not a test: starts a twin with its panel on `127.0.0.1:4770` (or `PORT`), running a program that sleeps, for checking the panel in a browser. `IMG` names the image (default `d1a:test`). Stop it with `docker stop` and the name it prints. |
