@@ -32,6 +32,7 @@ When a program on the twin ends, `myrio` adds a string variable, `simulated_by =
 
 - `myrio run` and `myrio debug` both do this, also after Ctrl-C. The command is `image/libexec/d1a-mark-mat`.
 - A file that isn't whole, such as one the program was writing when it was stopped, is left as it is. So are files in folders below the lab's, and files that aren't MATLAB level 5 files, the kind the T1 library writes.
+- It marks the `.mat` files that are new or changed since the run began, whatever wrote them. So a file copied into the lab's folder while a program runs on the twin, such as one from a board, is marked too when the program ends.
 - It's a label, not a proof: it can be removed, and files from D1a.2.15 and older don't have it.
 
 | Command | Meaning |
