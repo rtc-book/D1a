@@ -21,9 +21,14 @@ test('the zone is written when the file is missing or says another zone', () => 
   assert.equal(timezoneToWrite('America/Los_Angeles', ''), 'America/Los_Angeles\n');
 });
 
-test('nothing is written when the file already says the zone', () => {
+test('nothing is written when the file already says the zone, exactly', () => {
   assert.equal(timezoneToWrite('America/Los_Angeles', 'America/Los_Angeles\n'), undefined);
-  assert.equal(timezoneToWrite('America/Los_Angeles', ' America/Los_Angeles \r\n'), undefined);
+});
+
+test('a file that says it some other way is written again, so the container reads it one way', () => {
+  for (const current of [' America/Los_Angeles \r\n', 'America/Los_Angeles', '\nAmerica/Los_Angeles\n', '\ufeffAmerica/Los_Angeles\n']) {
+    assert.equal(timezoneToWrite('America/Los_Angeles', current), 'America/Los_Angeles\n', JSON.stringify(current));
+  }
 });
 
 test('nothing is written for a zone that isn\'t a name', () => {

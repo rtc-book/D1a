@@ -79,6 +79,19 @@ check "d1a-timezone sets the workspace's zone, quietly" bash -c 'out=$(/opt/d1a/
 check "a build's __TIME__ is in that zone" bash -c 'la() { TZ=America/Los_Angeles date +%H; }; h1=$(la); t=$(printf "__TIME__\n" | arm-linux-gnueabi-gcc -E -P -x c - | tail -1); h2=$(la); [ "${t:1:2}" = "$h1" ] || [ "${t:1:2}" = "$h2" ]'
 check "and Python's time"           python -c 'import datetime, sys; sys.exit(datetime.datetime.now().astimezone().tzname() not in ("PST", "PDT"))'
 check "Python sets the workspace's zone as it starts" env D1A_WORKSPACE=/tmp/ws2 python -c 'import datetime, sys; sys.exit(datetime.datetime.now().astimezone().tzname() not in ("EST", "EDT"))'
+# d1a-timezone and Python read a file the same way, white space aside, as myrio reads .myrio/target.
+agree() { printf "$2" > /tmp/ws3/.myrio/timezone && /opt/d1a/libexec/d1a-timezone /tmp/ws3 && [ "$(cat /etc/timezone)" = "$1" ] && /opt/d1a/libexec/d1a-timezone /tmp/ws && D1A_WORKSPACE=/tmp/ws3 python -c 'pass' && [ "$(cat /etc/timezone)" = "$1" ]; }
+mkdir -p /tmp/ws3/.myrio
+check "d1a-timezone and Python agree on spaces and a carriage return" agree America/New_York ' America/New_York \r\n'
+check "and on a blank line first" agree Europe/Berlin '\nEurope/Berlin\n'
+check "Python takes a zone that another program set as it started" env -u D1A_WORKSPACE python -c '
+import importlib, os, subprocess, sys, time
+import d1a_timezone
+subprocess.run(["/opt/d1a/libexec/d1a-timezone", "/tmp/nf"]); time.tzset()
+assert time.localtime().tm_zone == "UTC"
+subprocess.run(["/opt/d1a/libexec/d1a-timezone", "/tmp/ws"])   # Los Angeles, before the hook looks
+os.environ["D1A_WORKSPACE"] = "/tmp/ws"; importlib.reload(d1a_timezone)
+sys.exit(time.localtime().tm_zone not in ("PST", "PDT"))'
 check "an interactive shell sets it" bash -c 'D1A_WORKSPACE=/tmp/ws bash -ic "date +%Z" 2>/dev/null | grep -qx "P[SD]T"'
 check "a name that climbs out of zoneinfo means UTC" bad ../../etc/passwd
 check "so does a path"              bad /etc/shadow

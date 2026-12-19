@@ -17,9 +17,8 @@ ws=${1:-${D1A_WORKSPACE:-}}
 dir=/opt/d1a/timezone
 zoneinfo=/usr/share/zoneinfo
 
-zone=
-read -r zone < "$ws/.myrio/timezone"
-zone=${zone%$'\r'}
+# Read as myrio reads .myrio/target: white space doesn't count.
+zone=$(tr -d '[:space:]' < "$ws/.myrio/timezone")
 # A name such as America/Los_Angeles: no "." or "..", no leading or doubled "/",
 # and a TZif file in zoneinfo.
 if ! [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || [ "$(head -c 4 "$zoneinfo/$zone")" != TZif ]; then

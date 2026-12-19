@@ -17,12 +17,14 @@ export function isZoneName(name: string): boolean {
 /**
  * The text to write for the computer's zone, or undefined if there's nothing
  * to write: the zone isn't a name, or the file (current, undefined if there's
- * none) already says it, white space aside.
+ * none) already says it, exactly. A file that says it any other way (white
+ * space, a blank line, a byte-order mark) is written again, so the container
+ * never has to guess.
  */
 export function timezoneToWrite(zone: string | undefined, current: string | undefined): string | undefined {
   if (zone === undefined || !isZoneName(zone)) return undefined;
-  if (current !== undefined && current.trim() === zone) return undefined;
-  return `${zone}\n`;
+  const text = `${zone}\n`;
+  return current === text ? undefined : text;
 }
 
 /** The computer's zone, as the extension host's ICU knows it. */

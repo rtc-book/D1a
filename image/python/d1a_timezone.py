@@ -6,9 +6,10 @@ the zone named in the workspace's .myrio/timezone ($D1A_WORKSPACE), which the RT
 D1a Link extension writes on the computer. A missing file, or a name that isn't a zone,
 means Etc/UTC; with no workspace, nothing changes.
 
-Python has read the zone by the time a .pth file runs, so after a change this calls
-time.tzset(), and datetime.now() and rtcbook.sos2header()'s time stamp use the new zone.
-It never raises and never prints.
+Python has read the zone by the time a .pth file runs, so this then calls time.tzset(),
+and datetime.now() and rtcbook.sos2header()'s time stamp use the zone. It does whether or
+not it changed the link: another program (such as rtcbook update --start) may have changed
+it since this Python started. It never raises and never prints.
 """
 
 import os
@@ -18,13 +19,15 @@ import time
 DIR = "/opt/d1a/timezone"
 ZONEINFO = "/usr/share/zoneinfo"
 _NAME = re.compile(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*")
+_SPACE = {ord(c): None for c in " \t\n\v\f\r"}
 
 
 def zone_of(workspace: str) -> str:
     """The zone the workspace names, or Etc/UTC."""
     try:
         with open(os.path.join(workspace, ".myrio", "timezone"), encoding="utf-8", errors="replace") as f:
-            name = f.readline().strip()
+            # As d1a-timezone reads it (tr -d '[:space:]'): white space doesn't count.
+            name = f.read().translate(_SPACE)
     except OSError:
         return "Etc/UTC"
     if not _NAME.fullmatch(name):
@@ -78,7 +81,7 @@ def sync(workspace: "str | None" = None) -> bool:
 
 
 try:
-    if sync():
-        time.tzset()
+    sync()
+    time.tzset()
 except Exception:
     pass
